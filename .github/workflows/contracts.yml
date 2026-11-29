@@ -1,0 +1,61 @@
+name: contracts
+
+on:
+  pull_request:
+    paths:
+      - 'shared/contracts/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: contracts:check (stale outputs, invalid or unregistered mocks, Contract.md drift)
+        run: pnpm contracts:check
+
+      - name: Breaking-change report (oasdiff vs main)
+        id: oasdiff
+        run: |
+          git show origin/main:shared/contracts/openapi.yaml > /tmp/base.yaml 2>/dev/null || echo 'openapi: 3.1.0
+          info: { title: empty, version: "0" }
+          paths: {}' > /tmp/base.yaml
+          docker run --rm -v /tmp:/base -v "$PWD/shared/contracts:/head" tufin/oasdiff:v1.41.0 \
+            breaking /base/base.yaml /head/openapi.yaml --format markdown > /tmp/breaking.md || true
+          if [ -s /tmp/breaking.md ]; then echo "breaking=true" >> "$GITHUB_OUTPUT"; else echo "breaking=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Comment the report on the PR
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          BREAKING: ${{ steps.oasdiff.outputs.breaking }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const marker = '<!-- ahal-oasdiff -->';
+            const report = fs.existsSync('/tmp/breaking.md') ? fs.readFileSync('/tmp/breaking.md', 'utf8').trim() : '';
+            const body = [marker, '### Contract breaking-change report (oasdiff vs main)', '',
+              report || 'No breaking changes detected.', '',
+              process.env.BREAKING === 'true' ? 'Breaking changes need the `breaking-contract` label and a same-day frontend update (Contract.md §16).' : ''].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body?.includes(marker));
+            if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+      - name: Fail on unlabelled breaking changes
+        if: steps.oasdiff.outputs.breaking == 'true' && !contains(github.event.pull_request.labels.*.name, 'breaking-contract')
+        run: |
+          echo "::error::Breaking contract change without the 'breaking-contract' label (Contract.md §16)."
+          exit 1

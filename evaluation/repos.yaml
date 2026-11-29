@@ -1,0 +1,15 @@
+# Benchmark repositories, pinned to commits. Frozen together with preregistration.md before the
+# first published run (milestone B5). Changing this list after freezing requires a new preregistration.
+#
+# Schema (one entry per repo):
+#   - name: string            # short id used by `pnpm bench --repo <name>`
+#     url: string             # https clone URL of a public repository
+#     commit: string          # full 40-char SHA the backtest replays up to
+#     reason: string          # why this repo was chosen (size, test suite, monorepo tooling, …)
+#
+# Example:
+#   - name: example-ts-app
+#     url: https://github.com/example/example-ts-app
+#     commit: 0000000000000000000000000000000000000000
+#     reason: Mid-size TypeScript service with a Vitest suite and Turborepo
+repos: []

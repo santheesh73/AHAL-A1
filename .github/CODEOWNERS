@@ -1,0 +1,6 @@
+# Replace @OWNER with the real GitHub user or team before enabling "Require review from Code Owners".
+*                    @OWNER
+/frontend/           @OWNER
+/shared/contracts/   @OWNER
+/backend/            @OWNER
+/docs/               @OWNER

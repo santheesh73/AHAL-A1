@@ -1,0 +1,28 @@
+name: deploy
+
+# Placeholder until B9. Manual trigger only; uses no secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Build images (placeholder)
+        run: echo "TODO(B9) docker build -f infra/docker/Dockerfile.api / Dockerfile.worker"
+      - name: Run migrations (placeholder)
+        run: echo "TODO(B9) fly deploy runs release_command (node node_modules/@ahal/db/dist/bin/migrate.js)"
+      - name: Deploy (placeholder)
+        run: echo "TODO(B9) fly deploy -c infra/fly/fly.api.toml && fly deploy -c infra/fly/fly.worker.toml"
+      - name: Smoke tests (placeholder)
+        run: echo "TODO(B9) curl -fsS https://api.staging.ahal.dev/readyz"

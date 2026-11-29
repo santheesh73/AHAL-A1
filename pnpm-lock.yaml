@@ -834,6 +834,15 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  evaluation:
+    devDependencies:
+      '@ahal/eslint-config':
+        specifier: workspace:*
+        version: link:../tooling/eslint
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0(supports-color@10.2.2)
+
   shared/contracts:
     dependencies:
       '@asteasolutions/zod-to-openapi':

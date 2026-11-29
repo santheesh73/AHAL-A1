@@ -1,0 +1,85 @@
+# Local development services.
+#   docker compose -f infra/docker-compose.yml up -d                 # Postgres 16 + Redis 7 only
+#   docker compose -f infra/docker-compose.yml --profile app up -d   # + migrate, api and worker containers
+name: ahal
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ahal
+      POSTGRES_PASSWORD: ahal
+      POSTGRES_DB: ahal
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ahal -d ahal']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile.api
+    command: ['node', 'node_modules/@ahal/db/dist/bin/migrate.js']
+    environment:
+      DATABASE_URL: postgres://ahal:ahal@postgres:5432/ahal
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile.api
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://ahal:ahal@postgres:5432/ahal
+      REDIS_URL: redis://redis:6379
+    ports:
+      - '4000:4000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile.worker
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:

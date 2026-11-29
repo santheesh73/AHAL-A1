@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1.7
+# @ahal/worker — multi-stage: turbo prune → install → build → pnpm deploy (prod deps only) → slim runtime.
+# Build from the repo root: docker build -f infra/docker/Dockerfile.worker -t ahal-worker .
+ARG NODE_VERSION=26
+
+FROM node:${NODE_VERSION}-slim AS base
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+WORKDIR /repo
+
+FROM base AS prune
+COPY . .
+RUN npm install -g turbo@2.11.13 && turbo prune @ahal/worker --docker
+
+FROM base AS build
+RUN npm install -g turbo@2.11.13
+COPY --from=prune /repo/out/json/ ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+COPY --from=prune /repo/out/full/ ./
+RUN turbo run build --filter=@ahal/worker...
+RUN pnpm --filter @ahal/worker deploy --prod --legacy /out
+
+FROM node:${NODE_VERSION}-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /out ./
+USER node
+# No HTTP port: liveness is the process itself (BullMQ stalled-job detection covers hung jobs).
+CMD ["node", "dist/main.js"]

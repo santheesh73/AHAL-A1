@@ -1,0 +1,14 @@
+# Fly.io config for @ahal/worker — PLACEHOLDER (deploys are wired up in B9).
+# TODO(B9): autoscale on queue depth (plan §10); one temp working directory per job; locked-down container.
+app = "ahal-worker-staging"       # TODO(B9)
+primary_region = "fra"            # TODO(B9)
+
+[build]
+  dockerfile = "../docker/Dockerfile.worker"
+
+[env]
+  NODE_ENV = "production"
+  WORKER_CONCURRENCY = "4"
+
+[[vm]]
+  size = "shared-cpu-2x"          # TODO(B9)

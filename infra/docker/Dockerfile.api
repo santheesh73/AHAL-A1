@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+# @ahal/api — multi-stage: turbo prune → install → build → pnpm deploy (prod deps only) → slim runtime.
+# Build from the repo root: docker build -f infra/docker/Dockerfile.api -t ahal-api .
+ARG NODE_VERSION=26
+
+FROM node:${NODE_VERSION}-slim AS base
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
+WORKDIR /repo
+
+FROM base AS prune
+COPY . .
+RUN npm install -g turbo@2.11.13 && turbo prune @ahal/api --docker
+
+FROM base AS build
+RUN npm install -g turbo@2.11.13
+COPY --from=prune /repo/out/json/ ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+COPY --from=prune /repo/out/full/ ./
+RUN turbo run build --filter=@ahal/api...
+RUN pnpm --filter @ahal/api deploy --prod --legacy /out
+
+FROM node:${NODE_VERSION}-slim AS runtime
+ENV NODE_ENV=production API_PORT=4000
+WORKDIR /app
+COPY --from=build --chown=node:node /out ./
+USER node
+EXPOSE 4000
+HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.API_PORT || 4000) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["node", "dist/server.js"]
