@@ -281,9 +281,14 @@ function viaScip(ctx: ClassifyContext, file: FileSites, site: CallSite): Classif
   if (isLocalSymbol(symbol)) {
     // A local function/class declaration is a real target; a parameter, callback or variable is not.
     const decl = def ? declarationAt(ctx, file.path, def.at) : null;
-    return decl && CALLABLE.has(decl.kind)
-      ? resolved(site, 'SEMANTIC', decl.id, 'scip-local')
-      : unresolved(site, 'computed_call');
+    if (decl && CALLABLE.has(decl.kind)) return resolved(site, 'SEMANTIC', decl.id, 'scip-local');
+    // TypeScript gives an import whose module it cannot resolve (dependencies not installed, unknown
+    // alias) a local symbol. That is not a runtime value: let the syntactic tier follow the import.
+    if (site.rootKind === 'identifier' && site.rootName !== null) {
+      const binding = lookupBinding(file, site.rootName, site.rootAt ?? site.nameAt);
+      if (binding && 'imported' in binding) return null;
+    }
+    return unresolved(site, 'computed_call');
   }
   if (def) {
     const decl = declarationAt(ctx, def.path, def.at);

@@ -292,4 +292,31 @@ describe('classifyFile — with SCIP', () => {
     });
     expect(by('lib.helper')).toMatchObject({ resolution: 'SYNTACTIC' }); // no occurrence → syntactic tier
   });
+
+  it('follows imports that SCIP could only label as locals (module not resolvable without dependencies)', async () => {
+    const { files, ctx } = await snapshot();
+    const b = files.get('src/b.ts')!;
+    const occ = (callee: string, symbol: string) => {
+      const s = b.callSites.find((c) => c.callee === callee)!;
+      return {
+        range: [s.nameAt.line, s.nameAt.col, s.nameAt.col + 1] as [number, number, number],
+        symbol,
+      };
+    };
+    const scip = decodeScipIndex(
+      scipBytes({
+        'src/b.ts': [
+          occ('helper', 'local 4'),
+          occ('lib.helper', 'local 5'),
+          occ('React.useState', 'local 6'),
+          occ('cb', 'local 7'),
+        ],
+      }),
+    );
+    const by = rows({ ...ctx, scip }, b);
+    expect(by('helper')).toMatchObject({ resolution: 'SYNTACTIC', target: 'src/a.ts#helper' });
+    expect(by('lib.helper')).toMatchObject({ resolution: 'SYNTACTIC', target: 'src/a.ts#helper' });
+    expect(by('React.useState')).toMatchObject({ resolution: 'EXTERNAL', via: 'import' });
+    expect(by('cb')).toMatchObject({ resolution: 'UNRESOLVED', reason: 'computed_call' });
+  });
 });
