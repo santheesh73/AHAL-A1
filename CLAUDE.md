@@ -8,8 +8,8 @@ Spec: docs/prd.md. Plan: docs/implementation-plan.md. API: shared/contracts/Cont
 frontend/              Antigravity owns this. Never edit.
 backend/apps/          api (Fastify), worker (BullMQ), cli
 backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/)
-backend/adapters/      db, github, history, outcomes, llm — the only I/O code
-backend/lib/           observability and shared server utilities
+backend/adapters/      db, github, history, indexer, outcomes, llm — the only I/O code
+backend/lib/           config, errors, observability, queues (shared server utilities)
 backend/calibration/   Python (uv) weight fitting
 shared/contracts/      Zod schemas, openapi.yaml, generated types, mocks, Contract.md
 evaluation/            backtests, baselines, mutation, reports
@@ -24,9 +24,10 @@ infra/  tooling/  docs/  .github/
 6. Same inputs → byte-identical report. No Date.now() or randomness in core.
 
 ## Commands
-pnpm i | pnpm be:dev | pnpm test | pnpm test:int | pnpm lint | pnpm typecheck
+pnpm i | pnpm be:dev | pnpm test | pnpm test:int | pnpm lint | pnpm typecheck | pnpm run ci (`pnpm ci` is a pnpm built-in)
 pnpm contracts:build | pnpm fixtures:update | pnpm bench --repo <name>
 docker compose -f infra/docker-compose.yml up -d
+pnpm --filter @ahal/indexer spike --repo <name> --mode no-deps|with-deps   (B1 resolver spike; --report re-renders)
 
 ## Definition of done
 Tests added; golden fixtures updated only with a reason in the PR; CI green; ADR written for any architecture change.

@@ -42,7 +42,7 @@ with `API_SERVE_MOCKS=true` to serve the contract mocks instead.
 | `frontend/` | Antigravity | React dashboard (`@ahal/web`, scaffolded in F0) |
 | `backend/apps/` | Claude Code | `api` (Fastify), `worker` (BullMQ), `cli` (`ahal`) |
 | `backend/core/` | Claude Code | Pure engine: `parser`, `graph`, `impact`, `risk`, `fixtures/` |
-| `backend/adapters/` | Claude Code | `db`, `github`, `history`, `outcomes`, `llm` — the only I/O code |
+| `backend/adapters/` | Claude Code | `db`, `github`, `history`, `indexer`, `outcomes`, `llm` — the only I/O code |
 | `backend/lib/` | Claude Code | `config`, `observability`, `queues` |
 | `backend/calibration/` | Claude Code | Python (uv) weight fitting |
 | `shared/contracts/` | Claude Code writes, both read | Zod schemas, `openapi.yaml`, generated types, mocks, `Contract.md` |

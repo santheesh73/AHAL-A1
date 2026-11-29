@@ -43,6 +43,18 @@ peer compatibility.
 | Scripts | tsx 4.23.15, @types/node 22.20.7 (matches the `engines` floor) |
 | CI actions | pinned by commit SHA: actions/checkout v7.0.1, actions/setup-node v7.1.0, pnpm/action-setup v6.1.1, astral-sh/setup-uv v10.4.0, actions/github-script v9.0.0; oasdiff image `tufin/oasdiff:v1.41.0` |
 
+### Added in B1 (resolver spike)
+
+| Package | Version | Where | Notes |
+| --- | --- | --- | --- |
+| web-tree-sitter | 0.27.2 | core-parser, indexer | Initialised from injected wasm bytes (`wasmBinary`), so core does no I/O; grammar ABI 14 works |
+| tree-sitter-typescript | 0.23.2 | indexer (+ core-parser dev) | Only its prebuilt `.wasm` files are used; its native build scripts (and `tree-sitter`, `tree-sitter-javascript`) are denied in `allowBuilds` |
+| @scip-code/scip | 0.10.0 | core-parser | Maintained protobuf-es bindings for `scip.proto` (the ones `scip-typescript` itself uses) — no codegen needed |
+| @bufbuild/protobuf | 2.17.0 | core-parser | Peer of @scip-code/scip |
+| @sourcegraph/scip-typescript | 0.6.2 | indexer | Run as a child process; brings its own TypeScript 6.0 (separate from the workspace's 5.9.3) |
+| execa | 10.2.1 | indexer | git / scip-typescript / package-manager processes |
+| fast-check | 4.11.0 | core-parser (dev) | Property tests |
+
 No LLM SDK is installed (B10).
 
 ## Consequences

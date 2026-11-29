@@ -6,14 +6,14 @@ const pkg = (names) => [`^(${names})`, `(^|/)node_modules/(${names})`];
 
 /** Backend workspace packages core must never import (matched by name even when unresolvable). */
 const BACKEND_PACKAGES =
-  '^@ahal/(db|github|history|outcomes|llm|api|worker|cli|config|observability|queues|errors)(/|$)';
+  '^@ahal/(db|github|history|indexer|outcomes|llm|api|worker|cli|config|observability|queues|errors)(/|$)';
 
 const NODE_IO_BUILTINS =
   '^(node:)?(fs|fs/promises|net|http|https|http2|child_process|dgram|worker_threads|cluster|dns|tls|inspector)$';
 
 // Database, queue, HTTP/network and process clients that core must never touch.
 const IO_PACKAGES =
-  'pg|postgres|drizzle-orm|ioredis|redis|bullmq|@octokit/|undici|axios|node-fetch|got|ky|execa|simple-git|testcontainers|@testcontainers/|fastify|@fastify/|pino';
+  'pg|postgres|drizzle-orm|ioredis|redis|bullmq|@octokit/|undici|axios|node-fetch|got|ky|execa|simple-git|testcontainers|@testcontainers/|fastify|@fastify/|pino|@sourcegraph/scip-typescript';
 
 // LLM SDKs (B0 prompt, rule `llm-sdk-isolated`).
 const LLM_SDKS =
