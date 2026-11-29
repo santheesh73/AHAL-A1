@@ -18,6 +18,7 @@ import {
   renderSummaryTable,
   reverseBfs,
   summarize,
+  topUnresolvedRoots,
   verdictFor,
   type RepoSpikeResult,
 } from './index.js';
@@ -239,6 +240,26 @@ describe('metrics and report', () => {
     expect(summarize([], []).unresolvedRate).toBe(0);
   });
 
+  it('ranks the roots of UNRESOLVED sites', async () => {
+    const s = await sitesOf(
+      'src/r.ts',
+      'function f(p: any) { p.a(); p.b(); q.c(); obj[k](); }\nclass C { m() { this.store.get(); } }',
+    );
+    const ctx: ClassifyContext = {
+      scip: null,
+      modules: createModuleResolver({ files: ['src/r.ts'] }),
+      declarations: new Map([['src/r.ts', s.declarations]]),
+    };
+    const rows = classifyFile(ctx, s);
+    expect(topUnresolvedRoots(rows)).toEqual([
+      { root: 'p', count: 2 },
+      { root: 'obj', count: 1 },
+      { root: 'q', count: 1 },
+      { root: 'this.store', count: 1 },
+    ]);
+    expect(topUnresolvedRoots(rows, 1)).toHaveLength(1);
+  });
+
   it('applies the ADR decision rule and percentiles', () => {
     expect(verdictFor(0.15)).toBe('proceed');
     expect(verdictFor(0.2)).toBe('proceed-with-mitigations');
@@ -312,6 +333,9 @@ describe('metrics and report', () => {
     expect(md).toContain('**UNRESOLVED** | **1 (20.0% of in-repo)**');
     expect(md).toContain('| #7 |');
     expect(md).toContain('1 of 2 parsed files (50.0%)');
+    expect(
+      renderRepoSection({ ...result, topUnresolvedRoots: [{ root: 'prisma', count: 3 }] }),
+    ).toContain('`prisma` 3');
     expect(md).toContain('Hybrid vs full index');
     expect(md).toContain('`src/b.ts:2`');
     expect(renderSummaryTable([result])).toContain('proceed-with-mitigations');

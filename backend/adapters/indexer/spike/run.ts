@@ -43,6 +43,7 @@ import {
   renderSummaryTable,
   reverseBfs,
   summarize,
+  topUnresolvedRoots,
   verdictFor,
   type AccuracySample,
   type IndexRun,
@@ -464,6 +465,7 @@ async function run(
       buildMs: Math.round(buildMs),
     },
     examples: sampleExamples(snap.classified, 12),
+    topUnresolvedRoots: topUnresolvedRoots([...snap.classified.values()].flat(), 15),
     prs: prSamples.map((p) => ({
       ...p,
       timings: {

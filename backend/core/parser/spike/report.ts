@@ -72,6 +72,8 @@ export interface RepoSpikeResult {
   metrics: ResolutionMetrics;
   baseGraph: { nodesWithCallers: number; edges: number; buildMs: number };
   examples: UnresolvedExample[];
+  /** Diagnostic: most frequent roots of UNRESOLVED call sites (absent in older result files). */
+  topUnresolvedRoots?: { root: string; count: number }[];
   prs: PrSample[];
   accuracy: AccuracySample[];
 }
@@ -196,6 +198,12 @@ export function renderRepoSection(r: RepoSpikeResult): string {
       );
     }
     lines.push('');
+  }
+  if (r.topUnresolvedRoots && r.topUnresolvedRoots.length > 0) {
+    lines.push(
+      `**Most frequent UNRESOLVED roots:** ${r.topUnresolvedRoots.map((x) => `\`${x.root}\` ${int(x.count)}`).join(' · ')}`,
+      '',
+    );
   }
   if (r.examples.length > 0) {
     lines.push('<details><summary>Sampled UNRESOLVED call sites</summary>', '');

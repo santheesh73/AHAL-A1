@@ -108,3 +108,23 @@ export function summarize(
     byShape: Object.fromEntries(Object.entries(byShape).sort(([a], [b]) => a.localeCompare(b))),
   };
 }
+
+/** Most frequent receivers/roots among UNRESOLVED sites (`prisma` in `prisma.user.findMany()`). Diagnostic. */
+export function topUnresolvedRoots(
+  classified: readonly ClassifiedSite[],
+  n = 15,
+): { root: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const c of classified) {
+    if (c.resolution !== 'UNRESOLVED') continue;
+    const root =
+      c.site.rootKind === 'this'
+        ? `this.${c.site.callee.split('.')[1] ?? ''}`
+        : (c.site.rootName ?? `(${c.site.shape})`);
+    counts.set(root, (counts.get(root) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([root, count]) => ({ root, count }))
+    .sort((a, b) => b.count - a.count || a.root.localeCompare(b.root))
+    .slice(0, n);
+}
