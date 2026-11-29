@@ -1,0 +1,39 @@
+{
+  "name": "ahal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "fe:dev": "node scripts/fe-dev.mjs",
+    "be:dev": "turbo run dev --filter=@ahal/api --filter=@ahal/worker",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:int": "turbo run test:int --concurrency=1",
+    "depcruise": "node scripts/depcruise.mjs",
+    "contracts:build": "pnpm --filter @ahal/contracts run contracts:build",
+    "contracts:check": "pnpm --filter @ahal/contracts run contracts:check",
+    "db:generate": "pnpm --filter @ahal/db run db:generate",
+    "db:migrate": "pnpm --filter @ahal/db run db:migrate",
+    "fixtures:update": "node scripts/stub.mjs \"fixtures:update is available from milestone B2\"",
+    "bench": "pnpm --filter @ahal/bench run bench",
+    "calibration:test": "cd backend/calibration && uv run pytest && uv run ruff check .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "ci": "node scripts/ci.mjs"
+  },
+  "devDependencies": {
+    "@ahal/eslint-config": "workspace:*",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.16.0",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13",
+    "typescript": "5.9.3"
+  }
+}

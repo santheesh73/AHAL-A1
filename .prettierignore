@@ -1,0 +1,16 @@
+node_modules
+dist
+coverage
+.turbo
+pnpm-lock.yaml
+uv.lock
+frontend
+docs
+backend/calibration
+backend/core/fixtures/*/repo
+shared/contracts/openapi.yaml
+shared/contracts/generated
+shared/contracts/mocks/E11/large.json
+shared/contracts/mocks/E11/truncated.json
+shared/contracts/Contract.md
+*.md

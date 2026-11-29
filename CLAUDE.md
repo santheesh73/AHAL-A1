@@ -1,0 +1,32 @@
+# AHAL AI — Claude Code instructions
+
+## What this is
+AHAL predicts a PR's blast radius, risk and tests from the repo's code graph and git history.
+Spec: docs/prd.md. Plan: docs/implementation-plan.md. API: shared/contracts/Contract.md.
+
+## Repo map
+frontend/              Antigravity owns this. Never edit.
+backend/apps/          api (Fastify), worker (BullMQ), cli
+backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/)
+backend/adapters/      db, github, history, outcomes, llm — the only I/O code
+backend/lib/           observability and shared server utilities
+backend/calibration/   Python (uv) weight fitting
+shared/contracts/      Zod schemas, openapi.yaml, generated types, mocks, Contract.md
+evaluation/            backtests, baselines, mutation, reports
+infra/  tooling/  docs/  .github/
+
+## Hard rules
+1. backend/core/* is pure: no imports from adapters or apps, no db, network, fs side effects or LLM SDKs.
+2. Nothing is guessed. If a call can't be resolved, emit an UNRESOLVED edge with a reason.
+3. Only backend/adapters/llm may import an LLM SDK. Every LLM sentence is verified against the graph or dropped.
+4. Contract first: edit Zod schemas in shared/contracts, run `pnpm contracts:build`, and commit openapi.yaml, generated types, mocks and Contract.md together.
+5. History used for a PR's prediction must predate its base commit.
+6. Same inputs → byte-identical report. No Date.now() or randomness in core.
+
+## Commands
+pnpm i | pnpm be:dev | pnpm test | pnpm test:int | pnpm lint | pnpm typecheck
+pnpm contracts:build | pnpm fixtures:update | pnpm bench --repo <name>
+docker compose -f infra/docker-compose.yml up -d
+
+## Definition of done
+Tests added; golden fixtures updated only with a reason in the PR; CI green; ADR written for any architecture change.

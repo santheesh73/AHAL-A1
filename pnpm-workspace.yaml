@@ -1,0 +1,10 @@
+packages:
+  - frontend
+  - backend/apps/*
+  - backend/core/*
+  - backend/adapters/*
+  - backend/lib/*
+  - shared/*
+  - evaluation
+  - tooling/*
+  - '!backend/core/fixtures'

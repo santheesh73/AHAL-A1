@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+pnpm-lock.yaml linguist-generated=true -diff
+uv.lock linguist-generated=true -diff
+shared/contracts/openapi.yaml linguist-generated=true
+shared/contracts/generated/** linguist-generated=true
+shared/contracts/mocks/E11/large.json linguist-generated=true -diff
+shared/contracts/mocks/E11/truncated.json linguist-generated=true -diff
