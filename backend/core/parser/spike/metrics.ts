@@ -40,7 +40,18 @@ export interface ResolutionMetrics {
   /** Share of all sites whose target is outside the repo. */
   externalShare: number;
   byShape: Record<string, ResolutionCounts>;
+  /** The same counts split by file class: test files (`*.test.*`, `*.spec.*`, `__tests__/`) vs everything else. */
+  byFileClass: { source: ResolutionCounts; test: ResolutionCounts };
 }
+
+/** Test-file rule shared with B2's node classification: `*.test.*`, `*.spec.*` or a `__tests__/` folder. */
+export const isTestPath = (path: string) =>
+  /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
+
+const pathOfSymbol = (id: string) => {
+  const hash = id.indexOf('#');
+  return hash === -1 ? id : id.slice(0, hash);
+};
 
 export const emptyCounts = (): ResolutionCounts => ({
   total: 0,
@@ -68,6 +79,10 @@ export const internalTotal = (c: ResolutionCounts) => c.SEMANTIC + c.SYNTACTIC +
 const ratio = (n: number, d: number) => (d === 0 ? 0 : n / d);
 export const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
+/** UNRESOLVED / in-repo for one set of counts (0 when there are none). */
+export const unresolvedRateOf = (c: ResolutionCounts) =>
+  round4(ratio(c.UNRESOLVED, internalTotal(c)));
+
 export function summarize(
   files: readonly FileSites[],
   classified: readonly ClassifiedSite[],
@@ -76,8 +91,14 @@ export function summarize(
   const counts = emptyCounts();
   const byShape: Record<string, ResolutionCounts> = {};
   const byKind = { call: 0, new: 0, jsx: 0 };
+  const byFileClass = { source: emptyCounts(), test: emptyCounts() };
   for (const c of classified) {
     addTo(counts, c.resolution, c.reason);
+    addTo(
+      isTestPath(pathOfSymbol(c.site.enclosing)) ? byFileClass.test : byFileClass.source,
+      c.resolution,
+      c.reason,
+    );
     byShape[c.site.shape] ??= emptyCounts();
     addTo(byShape[c.site.shape]!, c.resolution, c.reason);
     byKind[c.site.kind] += 1;
@@ -107,6 +128,7 @@ export function summarize(
     syntacticRate: round4(ratio(counts.SYNTACTIC, internal)),
     externalShare: round4(ratio(counts.EXTERNAL, counts.total)),
     byShape: Object.fromEntries(Object.entries(byShape).sort(([a], [b]) => compareStrings(a, b))),
+    byFileClass,
   };
 }
 

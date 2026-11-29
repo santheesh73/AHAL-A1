@@ -12,9 +12,11 @@ import {
   buildBaseSnapshot,
   changedSymbols,
   compareToTruth,
+  emptyCounts,
   hybridClassifyFile,
   idSurvival,
   int,
+  isTestPath,
   lineIds,
   linesChanged,
   parseDiffHunks,
@@ -27,6 +29,7 @@ import {
   summarize,
   topUnresolvedRoots,
   touchedSurvival,
+  unresolvedRateOf,
   verdictFor,
   type PrSample,
   type RepoSpikeResult,
@@ -266,7 +269,31 @@ describe('metrics and report', () => {
     expect(m.counts.byReason.computed_call).toBe(1);
     expect(m.unresolvedRate).toBe(0.2);
     expect(Object.keys(m.byShape)).toEqual(['computed', 'identifier']);
+    expect(m.byFileClass.source.total).toBe(5);
+    expect(m.byFileClass.test.total).toBe(0);
     expect(summarize([], []).unresolvedRate).toBe(0);
+  });
+
+  it('splits counts into product code and test files', async () => {
+    const t = await sitesOf('src/__tests__/x.ts', 'function f(p: any) { p(); g(); }');
+    const u = await sitesOf('src/y.spec.tsx', 'function h() { k(); }');
+    const ctx: ClassifyContext = {
+      scip: null,
+      modules: createModuleResolver({ files: [t.path, u.path] }),
+      files: new Map([
+        [t.path, t],
+        [u.path, u],
+      ]),
+    };
+    const m = summarize([t, u], [...classifyFile(ctx, t), ...classifyFile(ctx, u)]);
+    expect(m.byFileClass.source.total).toBe(0);
+    expect(m.byFileClass.test.total).toBe(3);
+    expect(unresolvedRateOf(m.byFileClass.test)).toBe(1);
+    expect(unresolvedRateOf(emptyCounts())).toBe(0);
+    expect(isTestPath('a/b.test.ts')).toBe(true);
+    expect(isTestPath('a/__tests__/b.ts')).toBe(true);
+    expect(isTestPath('a/b.spec.mjs')).toBe(true);
+    expect(isTestPath('a/testing.ts')).toBe(false);
   });
 
   it('ranks the roots of UNRESOLVED sites', async () => {
@@ -396,6 +423,9 @@ describe('metrics and report', () => {
     expect(pooledUnresolvedRate([result, withDeps], 'no-deps')).toBe(0.2);
     expect(pooledUnresolvedRate([result, withDeps], 'with-deps')).toBe(0);
     expect(pooledUnresolvedRate([], 'no-deps')).toBe(0);
+    expect(pooledUnresolvedRate([result, withDeps], 'no-deps', 'source')).toBe(0.2);
+    expect(renderSummaryTable([result])).toContain('| **20.0%** | 20.0% |');
+    expect(md).toContain('UNRESOLVED by file class | product code 20.0% (1 of 5)');
     const failed = renderRepoSection({
       ...result,
       index: { ...result.index, ok: false, note: 'OOM', install: null },

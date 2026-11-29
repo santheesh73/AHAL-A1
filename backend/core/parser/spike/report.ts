@@ -2,7 +2,13 @@
 // report renderer. Pure. Results never contain source text: call sites are reported as path:line + shape +
 // identifier name.
 import type { Agreement, Survival } from './hybrid.js';
-import { round4, UNRESOLVED_REASONS, type ResolutionMetrics } from './metrics.js';
+import {
+  round4,
+  UNRESOLVED_REASONS,
+  unresolvedRateOf,
+  type ResolutionCounts,
+  type ResolutionMetrics,
+} from './metrics.js';
 
 export type SpikeMode = 'no-deps' | 'with-deps';
 
@@ -162,6 +168,11 @@ export function renderRepoSection(r: RepoSpikeResult): string {
   lines.push(`| SEMANTIC | ${int(c.SEMANTIC)} (${pct(m.semanticRate)} of in-repo) |`);
   lines.push(`| SYNTACTIC | ${int(c.SYNTACTIC)} (${pct(m.syntacticRate)} of in-repo) |`);
   lines.push(`| **UNRESOLVED** | **${int(c.UNRESOLVED)} (${pct(m.unresolvedRate)} of in-repo)** |`);
+  const cls = (x: ResolutionCounts) =>
+    `${pct(unresolvedRateOf(x))} (${int(x.UNRESOLVED)} of ${int(x.SEMANTIC + x.SYNTACTIC + x.UNRESOLVED)})`;
+  lines.push(
+    `| UNRESOLVED by file class | product code ${cls(m.byFileClass.source)} · test files ${cls(m.byFileClass.test)} |`,
+  );
   lines.push(
     `| EXTERNAL (excluded from the rate) | ${int(c.EXTERNAL)} (${pct(m.externalShare)} of all sites) |`,
   );
@@ -251,8 +262,8 @@ export function renderRepoSection(r: RepoSpikeResult): string {
 
 export function renderSummaryTable(results: readonly RepoSpikeResult[]): string {
   const lines = [
-    '| Repo | Mode | Files | SCIP coverage | Call sites | SEMANTIC | SYNTACTIC | UNRESOLVED | EXTERNAL | Full index | SCIP peak RSS | PR p95 | Verdict |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Repo | Mode | Files | SCIP coverage | Call sites | SEMANTIC | SYNTACTIC | UNRESOLVED | UNRESOLVED (product code) | EXTERNAL | Full index | SCIP peak RSS | PR p95 | Verdict |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const r of results) {
     const m = r.metrics;
@@ -265,19 +276,25 @@ export function renderSummaryTable(results: readonly RepoSpikeResult[]): string 
         )
       : '—';
     lines.push(
-      `| ${r.repo} | ${r.index.mode} | ${int(m.files)} | ${pct(ratio(r.scipCoverage.covered, r.scipCoverage.files))} | ${int(m.callSites)} | ${pct(m.semanticRate)} | ${pct(m.syntacticRate)} | **${pct(m.unresolvedRate)}** | ${pct(m.externalShare)} | ${r.index.ok ? ms(r.index.durationMs) : 'failed'} | ${r.index.peakRssMb ?? '?'} MB | ${p95} | ${verdictFor(m.unresolvedRate)} |`,
+      `| ${r.repo} | ${r.index.mode} | ${int(m.files)} | ${pct(ratio(r.scipCoverage.covered, r.scipCoverage.files))} | ${int(m.callSites)} | ${pct(m.semanticRate)} | ${pct(m.syntacticRate)} | **${pct(m.unresolvedRate)}** | ${pct(unresolvedRateOf(m.byFileClass.source))} | ${pct(m.externalShare)} | ${r.index.ok ? ms(r.index.durationMs) : 'failed'} | ${r.index.peakRssMb ?? '?'} MB | ${p95} | ${verdictFor(m.unresolvedRate)} |`,
     );
   }
   return lines.join('\n');
 }
 
-/** Pooled UNRESOLVED rate over the runs of one mode (each repo counted once). */
-export const pooledUnresolvedRate = (results: readonly RepoSpikeResult[], mode: SpikeMode) => {
-  const runs = results.filter((r) => r.index.mode === mode);
-  const u = sum(runs, (r) => r.metrics.counts.UNRESOLVED);
-  const t = sum(
-    runs,
-    (r) => r.metrics.counts.SEMANTIC + r.metrics.counts.SYNTACTIC + r.metrics.counts.UNRESOLVED,
-  );
+/**
+ * Pooled UNRESOLVED rate over the runs of one mode (each repo counted once). `scope` 'source' pools product
+ * code only (test files excluded).
+ */
+export const pooledUnresolvedRate = (
+  results: readonly RepoSpikeResult[],
+  mode: SpikeMode,
+  scope: 'all' | 'source' = 'all',
+) => {
+  const counts = results
+    .filter((r) => r.index.mode === mode)
+    .map((r) => (scope === 'all' ? r.metrics.counts : r.metrics.byFileClass.source));
+  const u = sum(counts, (c) => c.UNRESOLVED);
+  const t = sum(counts, (c) => c.SEMANTIC + c.SYNTACTIC + c.UNRESOLVED);
   return round4(ratio(u, t));
 };

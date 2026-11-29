@@ -535,7 +535,8 @@ async function renderReport() {
   const order = (r: RepoSpikeResult) =>
     `${['trpc', 'tanstack-query', 'cal-com'].indexOf(r.repo)}${r.index.mode}`;
   results.sort((a, b) => byString(order(a), order(b)));
-  const pooled = (mode: SpikeMode) => `${(pooledUnresolvedRate(results, mode) * 100).toFixed(1)}%`;
+  const pooled = (mode: SpikeMode, scope: 'all' | 'source' = 'all') =>
+    `${(pooledUnresolvedRate(results, mode, scope) * 100).toFixed(1)}%`;
   const md = [
     '# B1 resolver spike — measurements',
     '',
@@ -548,7 +549,7 @@ async function renderReport() {
     '',
     renderSummaryTable(results),
     '',
-    `Pooled UNRESOLVED rate (each repo once): **${pooled('no-deps')}** without dependencies, **${pooled('with-deps')}** with dependencies installed.`,
+    `Pooled UNRESOLVED rate (each repo once): **${pooled('no-deps')}** without dependencies, **${pooled('with-deps')}** with dependencies installed. Product code only (test files excluded): ${pooled('no-deps', 'source')} / ${pooled('with-deps', 'source')}.`,
     '',
     '## Per repo',
     '',
