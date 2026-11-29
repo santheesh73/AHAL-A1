@@ -12,4 +12,27 @@
 #     url: https://github.com/example/example-ts-app
 #     commit: 0000000000000000000000000000000000000000
 #     reason: Mid-size TypeScript service with a Vitest suite and Turborepo
-repos: []
+repos:
+  - name: trpc
+    url: https://github.com/trpc/trpc
+    commit: 07180f3a07094649340d864db9f5cb4a22dfbe7b # main @ 2026-11-28
+    reason: >-
+      pnpm library monorepo (5,358 commits, 1,498 TS files) with server adapters (Express, Fastify, Next.js) and
+      heavy generic typing; 102 issues labelled "🐛 bug" (template label "🐛 bug: unconfirmed"); squash merges carry (#PR).
+  - name: tanstack-query
+    url: https://github.com/TanStack/query
+    commit: e7916a9e2eb695531fe3aa7bc9983e3bc734889a # main @ 2026-11-27
+    reason: >-
+      pnpm multi-framework monorepo (6,124 commits, 2,107 TS files): shared core with React/Vue/Solid/Svelte/Angular
+      adapters, barrel files and re-exports; 204 issues labelled "bug"; squash merges carry (#PR).
+  - name: cal-com
+    url: https://github.com/calcom/cal.com
+    commit: ae027bb70e694e2d2c44569f398d6cbcee0389b1 # main @ 2026-11-13
+    reason: >-
+      Large Yarn product monorepo (16,517 commits, 5,037 TS files): Next.js app/pages routers, API routes, tRPC
+      routers, React components and generated Prisma types — the hardest realistic case; bug template applies
+      "🐛 bug"; 2,228 "fix" squash merges with (#PR) in the last two years.
+# Evaluated and not chosen (B1, 2026-11-29):
+#   excalidraw/excalidraw — 4,173 commits (< 5,000 required).
+#   n8n-io/n8n — 28,379 commits but bugs are tracked in Linear: 2 GitHub issues labelled bug, 0 closing references
+#                in two years of commit messages, so SZZ (B3) would have no labelled ground truth.
