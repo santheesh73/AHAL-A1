@@ -1,0 +1,7 @@
+{
+  "extends": "@ahal/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src", "test", "spike", "*.ts"]
+}

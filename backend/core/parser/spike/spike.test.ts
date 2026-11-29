@@ -268,6 +268,7 @@ describe('metrics and report', () => {
         note: null,
       },
       parse: { durationMs: 50, files: 2, bytes: 300 },
+      scipCoverage: { files: 2, covered: 1 },
       classifyMs: 5,
       metrics,
       baseGraph: { nodesWithCallers: 2, edges: 4, buildMs: 1 },
@@ -310,6 +311,7 @@ describe('metrics and report', () => {
     expect(md).toContain('### demo — no-deps');
     expect(md).toContain('**UNRESOLVED** | **1 (20.0% of in-repo)**');
     expect(md).toContain('| #7 |');
+    expect(md).toContain('1 of 2 parsed files (50.0%)');
     expect(md).toContain('Hybrid vs full index');
     expect(md).toContain('`src/b.ts:2`');
     expect(renderSummaryTable([result])).toContain('proceed-with-mitigations');

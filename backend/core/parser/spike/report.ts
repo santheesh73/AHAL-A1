@@ -66,6 +66,8 @@ export interface RepoSpikeResult {
   baseCommit: string;
   index: IndexRun;
   parse: { durationMs: number; files: number; bytes: number };
+  /** Parsed files that have a SCIP document (were part of an indexed TypeScript project). */
+  scipCoverage: { files: number; covered: number };
   classifyMs: number;
   metrics: ResolutionMetrics;
   baseGraph: { nodesWithCallers: number; edges: number; buildMs: number };
@@ -138,6 +140,9 @@ export function renderRepoSection(r: RepoSpikeResult): string {
       `| Dependency install | ${r.index.install.ok ? 'ok' : 'failed'} in ${ms(r.index.install.durationMs)}${r.index.install.note ? ` — ${r.index.install.note}` : ''} |`,
     );
   lines.push(
+    `| SCIP coverage | ${int(r.scipCoverage.covered)} of ${int(r.scipCoverage.files)} parsed files (${pct(r.scipCoverage.covered / Math.max(1, r.scipCoverage.files))}) are in an indexed TS project |`,
+  );
+  lines.push(
     `| Tree-sitter parse + extract | ${ms(r.parse.durationMs)} for ${(r.parse.bytes / 1e6).toFixed(1)} MB |`,
   );
   lines.push(`| Classification | ${ms(r.classifyMs)} |`);
@@ -206,8 +211,8 @@ export function renderRepoSection(r: RepoSpikeResult): string {
 
 export function renderSummaryTable(results: readonly RepoSpikeResult[]): string {
   const lines = [
-    '| Repo | Mode | Files | Call sites | SEMANTIC | SYNTACTIC | UNRESOLVED | EXTERNAL | Full index | Peak RSS | PR p95 | Verdict |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Repo | Mode | Files | SCIP coverage | Call sites | SEMANTIC | SYNTACTIC | UNRESOLVED | EXTERNAL | Full index | Peak RSS | PR p95 | Verdict |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const r of results) {
     const m = r.metrics;
@@ -220,7 +225,7 @@ export function renderSummaryTable(results: readonly RepoSpikeResult[]): string 
         )
       : '—';
     lines.push(
-      `| ${r.repo} | ${r.index.mode} | ${int(m.files)} | ${int(m.callSites)} | ${pct(m.semanticRate)} | ${pct(m.syntacticRate)} | **${pct(m.unresolvedRate)}** | ${pct(m.externalShare)} | ${r.index.ok ? ms(r.index.durationMs) : 'failed'} | ${r.index.peakRssMb ?? '?'} MB | ${p95} | ${verdictFor(m.unresolvedRate)} |`,
+      `| ${r.repo} | ${r.index.mode} | ${int(m.files)} | ${pct(r.scipCoverage.covered / Math.max(1, r.scipCoverage.files))} | ${int(m.callSites)} | ${pct(m.semanticRate)} | ${pct(m.syntacticRate)} | **${pct(m.unresolvedRate)}** | ${pct(m.externalShare)} | ${r.index.ok ? ms(r.index.durationMs) : 'failed'} | ${r.index.peakRssMb ?? '?'} MB | ${p95} | ${verdictFor(m.unresolvedRate)} |`,
     );
   }
   return lines.join('\n');

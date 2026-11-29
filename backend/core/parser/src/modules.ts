@@ -13,6 +13,8 @@ export interface PathAlias {
   pattern: string;
   /** Repo-relative targets, e.g. `apps/web/src/*`. */
   targets: string[];
+  /** Directory of the tsconfig that declares the alias: it applies only to files under it ('' = repo-wide). */
+  scope?: string;
 }
 
 export type ModuleResolution =
@@ -39,7 +41,11 @@ export function createModuleResolver(input: {
   const packages = [...(input.workspacePackages ?? [])].sort(
     (a, b) => b.name.length - a.name.length,
   );
-  const aliases = [...(input.aliases ?? [])].sort((a, b) => b.pattern.length - a.pattern.length);
+  // Most specific first: deeper scopes, then longer patterns.
+  const aliases = [...(input.aliases ?? [])].sort(
+    (a, b) =>
+      (b.scope ?? '').length - (a.scope ?? '').length || b.pattern.length - a.pattern.length,
+  );
 
   const probe = (base: string): string | null => {
     const normal = posix.normalize(base).replace(/^\.\//, '');
@@ -65,6 +71,7 @@ export function createModuleResolver(input: {
       }
       if (specifier.startsWith('/')) return { kind: 'internal', path: probe(specifier.slice(1)) };
       for (const alias of aliases) {
+        if (alias.scope && !fromPath.startsWith(`${alias.scope}/`)) continue;
         const star = alias.pattern.indexOf('*');
         const prefix = star >= 0 ? alias.pattern.slice(0, star) : alias.pattern;
         const matches = star >= 0 ? specifier.startsWith(prefix) : specifier === alias.pattern;

@@ -1,0 +1,45 @@
+{
+  "name": "@ahal/indexer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Indexing I/O: per-job temp dirs, git checkout, scip-typescript runs, source and grammar loading (ADR 0009).",
+  "exports": {
+    ".": {
+      "@ahal/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "spike": "tsx --conditions=@ahal/source spike/run.ts"
+  },
+  "dependencies": {
+    "@ahal/core-parser": "workspace:*",
+    "@ahal/errors": "workspace:*",
+    "@sourcegraph/scip-typescript": "0.6.2",
+    "execa": "10.2.1",
+    "tree-sitter-typescript": "0.23.2",
+    "web-tree-sitter": "0.27.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ahal/eslint-config": "workspace:*",
+    "@ahal/tsconfig": "workspace:*",
+    "@ahal/vitest-config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

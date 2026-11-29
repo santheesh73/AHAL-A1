@@ -67,6 +67,28 @@ describe('createModuleResolver', () => {
     expect(resolver.resolve('@acme/empty', 'x.ts')).toEqual({ kind: 'internal', path: null });
   });
 
+  it('applies scoped aliases only inside their tsconfig directory', () => {
+    const scoped = createModuleResolver({
+      files: ['apps/web/lib/a.ts', 'apps/api/lib/a.ts'],
+      aliases: [
+        { pattern: '~/*', targets: ['apps/web/*'], scope: 'apps/web' },
+        { pattern: '~/*', targets: ['apps/api/*'], scope: 'apps/api' },
+      ],
+    });
+    expect(scoped.resolve('~/lib/a', 'apps/web/page.ts')).toEqual({
+      kind: 'internal',
+      path: 'apps/web/lib/a.ts',
+    });
+    expect(scoped.resolve('~/lib/a', 'apps/api/route.ts')).toEqual({
+      kind: 'internal',
+      path: 'apps/api/lib/a.ts',
+    });
+    expect(scoped.resolve('~/lib/a', 'packages/x.ts')).toEqual({
+      kind: 'external',
+      packageName: '~',
+    });
+  });
+
   it('treats everything else as external packages', () => {
     expect(resolver.resolve('react', 'x.ts')).toEqual({ kind: 'external', packageName: 'react' });
     expect(resolver.resolve('@tanstack/query-core/build', 'x.ts')).toEqual({
