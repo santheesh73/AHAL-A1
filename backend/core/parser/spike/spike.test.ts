@@ -1,0 +1,327 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import { classifyFile, createModuleResolver, type ClassifyContext } from '../src/index.js';
+import { sitesOf } from '../test/helpers.js';
+import {
+  buildBaseSnapshot,
+  changedSymbols,
+  compareToTruth,
+  hybridClassifyFile,
+  idSurvival,
+  lineIds,
+  linesChanged,
+  parseDiffHunks,
+  percentile,
+  pooledUnresolvedRate,
+  renderRepoSection,
+  renderSummaryTable,
+  reverseBfs,
+  summarize,
+  verdictFor,
+  type RepoSpikeResult,
+} from './index.js';
+
+const DIFF = `diff --git a/src/a.ts b/src/a.ts
+index 1..2 100644
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -2 +2,2 @@ x
+-old
++new
++new2
+@@ -10,0 +12 @@
++added
+diff --git a/src/gone.ts b/src/gone.ts
+deleted file mode 100644
+@@ -1,3 +0,0 @@
+diff --git a/src/new.ts b/src/new.ts
+new file mode 100644
+@@ -0,0 +1,2 @@
+diff --git a/src/old.ts b/src/moved.ts
+similarity index 90%
+rename from src/old.ts
+rename to src/moved.ts
+@@ -5 +5 @@
+`;
+
+describe('parseDiffHunks', () => {
+  it('reads statuses, renames and 0-based ranges', () => {
+    const files = parseDiffHunks(DIFF);
+    expect(files.map((f) => [f.status, f.oldPath, f.path])).toEqual([
+      ['modified', 'src/a.ts', 'src/a.ts'],
+      ['deleted', 'src/gone.ts', 'src/gone.ts'],
+      ['added', 'src/new.ts', 'src/new.ts'],
+      ['renamed', 'src/old.ts', 'src/moved.ts'],
+    ]);
+    expect(files[0]).toMatchObject({
+      added: [
+        [1, 2],
+        [11, 11],
+      ],
+      removed: [[1, 1]],
+    });
+    expect(files[1]).toMatchObject({ removed: [[0, 2]], added: [] });
+    expect(linesChanged(files)).toBe(3 + 1 + 3 + 2 + 2);
+    expect(parseDiffHunks('garbage\n')).toEqual([]);
+  });
+});
+
+const BASE_A = `export function helper() { return 1; }
+export function caller() { helper(); }
+export class K { m() { caller(); } }`;
+const BASE_B = `import { caller, helper } from './a';
+export function top() { caller(); helper(); dyn[x](); }
+`;
+
+async function base() {
+  const a = await sitesOf('src/a.ts', BASE_A);
+  const b = await sitesOf('src/b.ts', BASE_B);
+  const ctx: ClassifyContext = {
+    scip: null,
+    modules: createModuleResolver({ files: ['src/a.ts', 'src/b.ts'] }),
+    declarations: new Map([
+      ['src/a.ts', a.declarations],
+      ['src/b.ts', b.declarations],
+    ]),
+  };
+  const classified = new Map([
+    ['src/a.ts', classifyFile(ctx, a)],
+    ['src/b.ts', classifyFile(ctx, b)],
+  ]);
+  return { a, b, ctx, classified, snapshot: buildBaseSnapshot([a, b], classified) };
+}
+
+describe('hybrid PR-time model', () => {
+  it('builds a reverse call graph and carry table from the base', async () => {
+    const { snapshot } = await base();
+    expect(snapshot.reverse.get('src/a.ts#helper')).toEqual(['src/a.ts#caller', 'src/b.ts#top']);
+    expect(snapshot.reverse.get('src/a.ts#caller')).toEqual(['src/a.ts#K.m', 'src/b.ts#top']);
+    expect(snapshot.edges).toBe(4);
+    expect(snapshot.carry.get('src/b.ts#top|caller|1')?.resolution).toBe('SYNTACTIC');
+  });
+
+  it('carries unchanged sites and re-binds new ones', async () => {
+    const { ctx, snapshot } = await base();
+    const head = await sitesOf(
+      'src/b.ts',
+      `import { caller, helper } from './a';\n\nexport function top() { caller(); caller(); helper(); dyn[x](); }\n`,
+    );
+    const rows = hybridClassifyFile(snapshot, ctx, head);
+    expect(rows.map((r) => [r.site.callee, r.via, r.resolution])).toEqual([
+      ['caller', 'carry', 'SYNTACTIC'],
+      ['caller', 'import', 'SYNTACTIC'],
+      ['helper', 'carry', 'SYNTACTIC'],
+      ['dyn[x]', null, 'UNRESOLVED'],
+    ]);
+  });
+
+  it('maps diffs to innermost changed symbols, deletions and file-level changes', async () => {
+    const { a } = await base();
+    const head = await sitesOf(
+      'src/a.ts',
+      BASE_A.replace('caller(); } }', 'caller(); caller(); } }'),
+    );
+    const [modified] = parseDiffHunks('diff --git a/src/a.ts b/src/a.ts\n@@ -3 +3 @@\n');
+    expect(changedSymbols(modified!, a, head)).toEqual(['src/a.ts#K.m']);
+    expect(
+      changedSymbols(
+        { path: 'src/a.ts', oldPath: 'src/a.ts', status: 'added', added: [], removed: [] },
+        undefined,
+        a,
+      ),
+    ).toHaveLength(4);
+    expect(
+      changedSymbols(
+        { path: 'src/a.ts', oldPath: 'src/a.ts', status: 'deleted', added: [], removed: [] },
+        a,
+        undefined,
+      ),
+    ).toHaveLength(4);
+    expect(
+      changedSymbols(
+        { path: 'x.json', oldPath: 'x.json', status: 'modified', added: [[0, 0]], removed: [] },
+        undefined,
+        undefined,
+      ),
+    ).toEqual(['x.json']);
+    expect(
+      changedSymbols(
+        { path: 'gone.ts', oldPath: 'gone.ts', status: 'deleted', added: [], removed: [] },
+        undefined,
+        undefined,
+      ),
+    ).toEqual(['gone.ts']);
+  });
+
+  it('traverses callers breadth-first with a depth cap', async () => {
+    const { snapshot } = await base();
+    expect(reverseBfs(snapshot.reverse, ['src/a.ts#helper'])).toEqual([
+      { id: 'src/a.ts#helper', depth: 0 },
+      { id: 'src/a.ts#caller', depth: 1 },
+      { id: 'src/b.ts#top', depth: 1 },
+      { id: 'src/a.ts#K.m', depth: 2 },
+    ]);
+    expect(reverseBfs(snapshot.reverse, ['src/a.ts#helper'], 1)).toHaveLength(3);
+  });
+
+  it('reverse traversal properties: deterministic, no duplicates, depth ≤ cap, monotonic in the cap', () => {
+    const graph = fc
+      .array(fc.tuple(fc.integer({ min: 0, max: 15 }), fc.integer({ min: 0, max: 15 })), {
+        maxLength: 60,
+      })
+      .map((edges) => {
+        const rev = new Map<string, string[]>();
+        for (const [from, to] of edges) {
+          const list = rev.get(`n${to}`) ?? [];
+          if (!list.includes(`n${from}`)) list.push(`n${from}`);
+          rev.set(`n${to}`, list.sort());
+        }
+        return rev;
+      });
+    fc.assert(
+      fc.property(
+        graph,
+        fc.array(fc.integer({ min: 0, max: 15 }), { minLength: 1, maxLength: 3 }),
+        fc.integer({ min: 1, max: 5 }),
+        (rev, starts, cap) => {
+          const s = starts.map((i) => `n${i}`);
+          const r = reverseBfs(rev, s, cap);
+          expect(reverseBfs(rev, [...s].reverse(), cap)).toEqual(r);
+          expect(new Set(r.map((x) => x.id)).size).toBe(r.length);
+          expect(Math.max(...r.map((x) => x.depth))).toBeLessThanOrEqual(cap);
+          const wider = new Set(reverseBfs(rev, s, cap + 1).map((x) => x.id));
+          for (const x of r) expect(wider.has(x.id)).toBe(true);
+        },
+      ),
+    );
+  });
+
+  it('compares hybrid results with the full index and measures ID survival', async () => {
+    const { classified } = await base();
+    const truth = classified.get('src/b.ts')!;
+    const hybrid = truth.map((c, i) =>
+      i === 0
+        ? { ...c, resolution: 'UNRESOLVED' as const, target: null, reason: 'untyped_any' as const }
+        : c,
+    );
+    expect(compareToTruth(hybrid, truth)).toEqual({
+      sites: 3,
+      truthResolved: 2,
+      sameTarget: 1,
+      sameResolution: 2,
+      missed: 1,
+    });
+    expect(compareToTruth([], truth).sites).toBe(0);
+    const before = await sitesOf('src/a.ts', BASE_A);
+    const after = await sitesOf('src/a.ts', `// header\n\n${BASE_A}`);
+    expect(
+      idSurvival(
+        before.declarations.map((d) => d.id),
+        after.declarations.map((d) => d.id),
+      ),
+    ).toEqual({ before: 4, survived: 4 });
+    expect(idSurvival(lineIds(before), lineIds(after))).toEqual({ before: 4, survived: 0 });
+  });
+});
+
+describe('metrics and report', () => {
+  it('summarises resolution counts with the in-repo denominator', async () => {
+    const { a, b, classified } = await base();
+    const m = summarize([a, b], [...classified.values()].flat(), 2);
+    expect(m.files).toBe(4);
+    expect(m.filesTooLarge).toBe(2);
+    expect(m.callSites).toBe(5);
+    expect(m.counts).toMatchObject({ SYNTACTIC: 4, UNRESOLVED: 1, EXTERNAL: 0 });
+    expect(m.counts.byReason.computed_call).toBe(1);
+    expect(m.unresolvedRate).toBe(0.2);
+    expect(Object.keys(m.byShape)).toEqual(['computed', 'identifier']);
+    expect(summarize([], []).unresolvedRate).toBe(0);
+  });
+
+  it('applies the ADR decision rule and percentiles', () => {
+    expect(verdictFor(0.15)).toBe('proceed');
+    expect(verdictFor(0.2)).toBe('proceed-with-mitigations');
+    expect(verdictFor(0.31)).toBe('stop-and-ask');
+    expect(percentile([5, 1, 4, 2, 3], 50)).toBe(3);
+    expect(percentile([5, 1, 4, 2, 3], 95)).toBe(5);
+    expect(percentile([], 95)).toBe(0);
+  });
+
+  it('renders a markdown report', async () => {
+    const { a, b, classified } = await base();
+    const metrics = summarize([a, b], [...classified.values()].flat());
+    const result: RepoSpikeResult = {
+      repo: 'demo',
+      url: 'https://example.com/demo',
+      pinned: 'a'.repeat(40),
+      baseCommit: 'b'.repeat(40),
+      index: {
+        mode: 'no-deps',
+        ok: true,
+        exitCode: 0,
+        durationMs: 12_345,
+        peakRssMb: 512,
+        indexBytes: 2_000_000,
+        documents: 2,
+        install: { ok: true, durationMs: 900, note: null },
+        note: null,
+      },
+      parse: { durationMs: 50, files: 2, bytes: 300 },
+      classifyMs: 5,
+      metrics,
+      baseGraph: { nodesWithCallers: 2, edges: 4, buildMs: 1 },
+      examples: [{ path: 'src/b.ts', line: 1, callee: 'dyn[x]', reason: 'computed_call' }],
+      prs: [
+        {
+          number: 7,
+          sha: 'c'.repeat(40),
+          parent: 'd'.repeat(40),
+          stalenessCommits: 3,
+          changedFiles: 2,
+          changedSourceFiles: 1,
+          linesChanged: 9,
+          timings: { readMs: 1, parseMs: 2, resolveMs: 3, traverseMs: 4, totalMs: 10 },
+          sites: 4,
+          carried: 3,
+          resolvedSyntactic: 1,
+          external: 0,
+          unresolved: 0,
+          changedSymbols: 1,
+          reached: 3,
+          maxDepthReached: 2,
+          idSurvival: { before: 4, survived: 4 },
+          lineIdSurvival: { before: 4, survived: 1 },
+        },
+      ],
+      accuracy: [
+        {
+          pr: 7,
+          sites: 4,
+          truthResolved: 3,
+          sameTarget: 3,
+          sameResolution: 4,
+          missed: 0,
+          headIndexMs: 1500,
+        },
+      ],
+    };
+    const md = renderRepoSection(result);
+    expect(md).toContain('### demo — no-deps');
+    expect(md).toContain('**UNRESOLVED** | **1 (20.0% of in-repo)**');
+    expect(md).toContain('| #7 |');
+    expect(md).toContain('Hybrid vs full index');
+    expect(md).toContain('`src/b.ts:2`');
+    expect(renderSummaryTable([result])).toContain('proceed-with-mitigations');
+    expect(pooledUnresolvedRate([result])).toBe(0.2);
+    expect(pooledUnresolvedRate([])).toBe(0);
+    const failed = renderRepoSection({
+      ...result,
+      index: { ...result.index, ok: false, note: 'OOM', install: null },
+      prs: [],
+      accuracy: [],
+      examples: [],
+    });
+    expect(failed).toContain('failed (OOM)');
+  });
+});

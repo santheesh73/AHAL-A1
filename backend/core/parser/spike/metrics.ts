@@ -1,0 +1,110 @@
+// B1 measurement: aggregate classification results into the per-repo resolution metrics. Pure.
+import type { UnresolvedReason } from '@ahal/contracts';
+
+import type { ClassifiedSite, SiteResolution } from '../src/classify.js';
+import type { FileSites } from '../src/sites.js';
+
+export const UNRESOLVED_REASONS: readonly UnresolvedReason[] = [
+  'dynamic_import',
+  'eval',
+  'computed_call',
+  'untyped_any',
+  'parse_timeout',
+  'unsupported_syntax',
+];
+
+export interface ResolutionCounts {
+  total: number;
+  SEMANTIC: number;
+  SYNTACTIC: number;
+  UNRESOLVED: number;
+  EXTERNAL: number;
+  byReason: Record<UnresolvedReason, number>;
+}
+
+export interface ResolutionMetrics {
+  files: number;
+  filesTooLarge: number;
+  filesWithSyntaxErrors: number;
+  symbols: number;
+  callSites: number;
+  byKind: Record<'call' | 'new' | 'jsx', number>;
+  routes: number;
+  dynamicImports: { literal: number; computed: number };
+  counts: ResolutionCounts;
+  /** UNRESOLVED / (SEMANTIC + SYNTACTIC + UNRESOLVED): call sites whose target should be in the repo. */
+  unresolvedRate: number;
+  semanticRate: number;
+  syntacticRate: number;
+  /** Share of all sites whose target is outside the repo. */
+  externalShare: number;
+  byShape: Record<string, ResolutionCounts>;
+}
+
+export const emptyCounts = (): ResolutionCounts => ({
+  total: 0,
+  SEMANTIC: 0,
+  SYNTACTIC: 0,
+  UNRESOLVED: 0,
+  EXTERNAL: 0,
+  byReason: Object.fromEntries(UNRESOLVED_REASONS.map((r) => [r, 0])) as Record<
+    UnresolvedReason,
+    number
+  >,
+});
+
+export function addTo(
+  counts: ResolutionCounts,
+  resolution: SiteResolution,
+  reason: UnresolvedReason | null,
+): void {
+  counts.total += 1;
+  counts[resolution] += 1;
+  if (resolution === 'UNRESOLVED' && reason) counts.byReason[reason] += 1;
+}
+
+export const internalTotal = (c: ResolutionCounts) => c.SEMANTIC + c.SYNTACTIC + c.UNRESOLVED;
+const ratio = (n: number, d: number) => (d === 0 ? 0 : n / d);
+export const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
+
+export function summarize(
+  files: readonly FileSites[],
+  classified: readonly ClassifiedSite[],
+  filesTooLarge = 0,
+): ResolutionMetrics {
+  const counts = emptyCounts();
+  const byShape: Record<string, ResolutionCounts> = {};
+  const byKind = { call: 0, new: 0, jsx: 0 };
+  for (const c of classified) {
+    addTo(counts, c.resolution, c.reason);
+    byShape[c.site.shape] ??= emptyCounts();
+    addTo(byShape[c.site.shape]!, c.resolution, c.reason);
+    byKind[c.site.kind] += 1;
+  }
+  const internal = internalTotal(counts);
+  return {
+    files: files.length + filesTooLarge,
+    filesTooLarge,
+    filesWithSyntaxErrors: files.filter((f) => f.errorNodes > 0).length,
+    symbols: files.reduce((n, f) => n + f.declarations.length, 0),
+    callSites: classified.length,
+    byKind,
+    routes: files.reduce((n, f) => n + f.routes.length, 0),
+    dynamicImports: {
+      literal: files.reduce(
+        (n, f) => n + f.dynamicImports.filter((d) => d.literal !== null).length,
+        0,
+      ),
+      computed: files.reduce(
+        (n, f) => n + f.dynamicImports.filter((d) => d.literal === null).length,
+        0,
+      ),
+    },
+    counts,
+    unresolvedRate: round4(ratio(counts.UNRESOLVED, internal)),
+    semanticRate: round4(ratio(counts.SEMANTIC, internal)),
+    syntacticRate: round4(ratio(counts.SYNTACTIC, internal)),
+    externalShare: round4(ratio(counts.EXTERNAL, counts.total)),
+    byShape: Object.fromEntries(Object.entries(byShape).sort(([a], [b]) => a.localeCompare(b))),
+  };
+}

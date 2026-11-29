@@ -3,6 +3,9 @@
 // - unit: node environment, excludes *.int.test.ts. `coverage: true` enforces the 90% line
 //   threshold; only backend/core/* packages opt in (plan Section 10).
 // - integration: only *.int.test.ts, long timeouts, files run one at a time.
+import { readFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
+
 import { defineConfig } from 'vitest/config';
 
 const conditions = ['@ahal/source', 'module', 'node', 'development|production'];
@@ -10,14 +13,31 @@ const conditions = ['@ahal/source', 'module', 'node', 'development|production'];
 const resolve = { conditions };
 const ssr = { resolve: { conditions } };
 
-/** @param {{ coverage?: boolean }} [options] */
+/**
+ * Reads files at config time and hands them to tests as base64 strings (`inject(key)` in a test).
+ * Lets pure packages (backend/core/*) test with binary fixtures such as grammar .wasm files without
+ * importing `node:fs` themselves (dependency-cruiser `core-is-pure`).
+ * @param {Record<string, string> | undefined} files key → path relative to the package directory
+ */
+function provideFiles(files) {
+  if (!files) return {};
+  return Object.fromEntries(
+    Object.entries(files).map(([key, path]) => [
+      key,
+      readFileSync(resolvePath(process.cwd(), path)).toString('base64'),
+    ]),
+  );
+}
+
+/** @param {{ coverage?: boolean; provideFiles?: Record<string, string>; include?: string[] }} [options] */
 export function unitConfig(options = {}) {
   return defineConfig({
     resolve,
     ssr,
     test: {
+      provide: provideFiles(options.provideFiles),
       environment: 'node',
-      include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+      include: options.include ?? ['src/**/*.test.ts', 'test/**/*.test.ts'],
       exclude: ['**/*.int.test.ts', '**/node_modules/**', '**/dist/**'],
       passWithNoTests: false,
       coverage: {

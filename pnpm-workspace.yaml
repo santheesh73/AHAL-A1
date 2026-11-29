@@ -10,10 +10,14 @@ packages:
   - '!backend/core/fixtures'
 
 # Dependency build scripts (pnpm ≥10 blocks them by default). None is needed: esbuild ships its
-# binary as an optional dependency; the others are optional native accelerators. See ADR 0008.
+# binary as an optional dependency; the others are optional native accelerators; the tree-sitter grammar
+# packages are used only for their prebuilt .wasm files (no native build). See ADR 0008.
 allowBuilds:
   cpu-features: false
   esbuild: false
   msgpackr-extract: false
   protobufjs: false
   ssh2: false
+  tree-sitter: false
+  tree-sitter-javascript: false
+  tree-sitter-typescript: false
