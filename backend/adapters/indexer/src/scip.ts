@@ -1,26 +1,26 @@
-// Runs scip-typescript as a child process with a timeout and a heap cap, sampling peak memory.
+// Runs scip-typescript as a child process with a timeout, a heap cap and an allowlisted environment,
+// sampling peak memory. Projects are passed explicitly: no package manager is invoked to list workspaces,
+// so indexing never executes repository-controlled tools.
 import { readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 import { execa } from 'execa';
 
+import { childEnv } from './env.js';
 import { IndexerError } from './errors.js';
 
 const require = createRequire(import.meta.url);
 
-export type WorkspaceMode = 'pnpm' | 'yarn' | 'none';
-
 export interface ScipRunOptions {
   cwd: string;
   output: string;
-  workspaces: WorkspaceMode;
-  inferTsconfig?: boolean;
+  /** Repo-relative directories that contain a tsconfig.json; empty = the repo root. */
+  projects: readonly string[];
   maxOldSpaceMb?: number;
   timeoutMs?: number;
+  /** Files larger than this are skipped by the indexer (their failures become parse_timeout). */
   maxFileBytes?: string;
-  /** Extra environment (e.g. package-manager shims on PATH). */
-  env?: Record<string, string>;
 }
 
 export interface ScipRun {
@@ -45,27 +45,28 @@ export function parseVmHwm(status: string): number | null {
   return m ? Math.round(Number(m[1]) / 1024) : null;
 }
 
+export const SCIP_MAX_FILE_BYTES = '1mb';
+
 export async function runScipTypescript(options: ScipRunOptions): Promise<ScipRun> {
   const args = [
     `--max-old-space-size=${options.maxOldSpaceMb ?? 8192}`,
     scipTypescriptMain(),
     'index',
     '--no-progress-bar',
+    '--max-file-byte-size',
+    options.maxFileBytes ?? SCIP_MAX_FILE_BYTES,
     '--output',
     options.output,
+    ...options.projects.filter((p) => !p.startsWith('-') && !p.includes('..')),
   ];
-  if (options.workspaces === 'pnpm') args.push('--pnpm-workspaces');
-  if (options.workspaces === 'yarn') args.push('--yarn-workspaces');
-  if (options.inferTsconfig) args.push('--infer-tsconfig');
-  if (options.maxFileBytes) args.push('--max-file-byte-size', options.maxFileBytes);
-
   const started = performance.now();
   const child = execa(process.execPath, args, {
     cwd: options.cwd,
     timeout: options.timeoutMs ?? 60 * 60_000,
     reject: false,
     all: true,
-    env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', NODE_OPTIONS: '', ...options.env },
+    extendEnv: false,
+    env: childEnv({ NODE_OPTIONS: '' }),
   });
   let peakRssMb: number | null = null;
   const sample = async () => {
@@ -92,7 +93,8 @@ export async function runScipTypescript(options: ScipRunOptions): Promise<ScipRu
     () => 0,
   );
   return {
-    ok: result.exitCode === 0 && indexBytes > 0,
+    // scip-typescript writes its output incrementally: a non-zero exit or timeout means a partial index.
+    ok: result.exitCode === 0 && !result.timedOut && indexBytes > 0,
     exitCode: result.exitCode ?? null,
     durationMs,
     peakRssMb,

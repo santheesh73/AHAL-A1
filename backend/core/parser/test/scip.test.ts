@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeScipIndex, isLocalSymbol, scipDescriptorName } from '../src/index.js';
+import {
+  decodeScipIndex,
+  isLocalSymbol,
+  scipDescriptorName,
+  scipDescriptorPath,
+  scipPackage,
+} from '../src/index.js';
 import { scipBytes, sym } from './scip-fixture.js';
 
 describe('decodeScipIndex', () => {
@@ -56,5 +62,23 @@ describe('decodeScipIndex', () => {
       'api.users.list',
     );
     expect(scipDescriptorName('scip-typescript npm app 1.0.0 src/`a.ts`/Foo#[T]')).toBe('Foo');
+    expect(scipDescriptorName('local 3')).toBe('local 3');
+  });
+
+  it('extracts the package and in-package file of a global symbol', () => {
+    const s =
+      'scip-typescript npm @trpc/server 11.32.2 src/unstable-core-do-not-import/`router.ts`/createRouter().';
+    expect(scipPackage(s)).toBe('@trpc/server');
+    expect(scipDescriptorPath(s)).toBe('src/unstable-core-do-not-import/router.ts');
+    expect(scipDescriptorPath('scip-typescript npm react 18.0.0 `index.d.ts`/useState().')).toBe(
+      'index.d.ts',
+    );
+    expect(scipDescriptorPath('scip-typescript npm app 1.0.0 `src`/`a b.tsx`/X#')).toBe(
+      'src/a b.tsx',
+    );
+    expect(scipDescriptorPath('scip-typescript npm app 1.0.0 Foo#')).toBeNull();
+    expect(scipPackage('local 1')).toBeNull();
+    expect(scipPackage('bad')).toBeNull();
+    expect(scipDescriptorPath('local 1')).toBeNull();
   });
 });

@@ -97,7 +97,7 @@ describe('scip-typescript + two-tier resolver', () => {
     const run = await runScipTypescript({
       cwd: repo,
       output,
-      workspaces: 'none',
+      projects: ['.'],
       maxOldSpaceMb: 1024,
       timeoutMs: 120_000,
     });
@@ -114,7 +114,7 @@ describe('scip-typescript + two-tier resolver', () => {
     const ctx = {
       scip,
       modules: createModuleResolver({ files: files.map((f) => f.path) }),
-      declarations: new Map(sites.map((s) => [s.path, s.declarations])),
+      files: new Map(sites.map((s) => [s.path, s])),
     };
     const main = classifyFile(
       ctx,

@@ -1,7 +1,8 @@
-// Tier 1 (syntax): extracts declarations, imports, exports, call sites and route registrations from a
-// tree-sitter tree. Pure; one pass with a TreeCursor (cheap on large files).
+// Tier 1 (syntax): extracts declarations, imports, exports, call sites, lexical bindings and route
+// registrations from a tree-sitter tree. Pure; one pass with a TreeCursor (cheap on large files).
 import type { Node, Tree } from 'web-tree-sitter';
 
+import { compareStrings } from './order.js';
 import { assignSymbolIds, fileSymbolId, type DeclKind } from './symbol-id.js';
 
 export interface Pos {
@@ -24,6 +25,8 @@ export interface Declaration {
   /** Position of the name token (matches SCIP definition occurrences). */
   nameAt: Pos;
   span: Span;
+  /** For classes: the root identifier of the `extends` clause (`Base` in `extends Base`, `React` in `extends React.Component`). */
+  heritage: string | null;
 }
 
 export interface ImportBinding {
@@ -42,6 +45,20 @@ export interface ExportBinding {
   source: string | null;
 }
 
+/**
+ * A lexical binding. `scope` is the span of the function/catch clause that owns it (null = module scope);
+ * lookups pick the innermost binding whose scope contains the use, so parameters shadow imports.
+ */
+export interface Binding {
+  name: string;
+  kind: 'function' | 'class' | 'value' | 'dynamic_import';
+  scope: Span | null;
+  /** Declaration ID for function/class bindings. */
+  declId: string | null;
+  /** For `dynamic_import`: the literal module specifier, or null when computed. */
+  specifier: string | null;
+}
+
 export type CalleeShape =
   'identifier' | 'member' | 'computed' | 'eval' | 'super' | 'iife' | 'other';
 export type RootKind = 'identifier' | 'this' | 'super' | 'dynamic_import' | 'other';
@@ -49,7 +66,10 @@ export type RootKind = 'identifier' | 'this' | 'super' | 'dynamic_import' | 'oth
 export interface CallSite {
   kind: 'call' | 'new' | 'jsx';
   shape: CalleeShape;
-  /** Normalised callee text (whitespace collapsed, ≤ 200 chars). */
+  /**
+   * Normalised callee text (≤ 200 chars) — in memory only, used as a line-independent key. It is source
+   * text, so it is never persisted or written to reports (hard rule 9).
+   */
   callee: string;
   /** The token naming the callee (identifier or property) — where SCIP puts the reference occurrence. */
   nameAt: Pos;
@@ -61,6 +81,10 @@ export interface CallSite {
   rootAt: Pos | null;
   /** True when the chain passes through a call (`a().b()`), so the receiver type comes from a return value. */
   throughCall: boolean;
+  /** What `this` refers to here: the enclosing class, a rebinding `function`, or nothing. */
+  thisContext: 'class' | 'rebound' | 'none';
+  /** For dynamic-import roots (`import('x').then`): the literal specifier, if any. */
+  importSpecifier: string | null;
   span: Span;
   /** Symbol ID of the innermost enclosing declaration, or the file ID for module-level code. */
   enclosing: string;
@@ -87,12 +111,7 @@ export interface FileSites {
   callSites: CallSite[];
   dynamicImports: DynamicImport[];
   routes: RouteRegistration[];
-  /** Names bound by function/class declarations in this file → declaration IDs (first wins). */
-  functionLike: Map<string, string>;
-  /** Other local bindings (parameters, variables, catch clauses, destructuring). */
-  valueBindings: Set<string>;
-  /** Variables bound to the result of a dynamic `import()`. */
-  dynamicImportBindings: Set<string>;
+  bindings: Binding[];
   errorNodes: number;
 }
 
@@ -101,6 +120,15 @@ const FUNCTION_VALUES = new Set([
   'function_expression',
   'function',
   'generator_function',
+]);
+const SCOPE_NODES = new Set([
+  'function_declaration',
+  'generator_function_declaration',
+  'function_expression',
+  'function',
+  'generator_function',
+  'arrow_function',
+  'method_definition',
 ]);
 const WRAPPERS = new Set([
   'parenthesized_expression',
@@ -125,6 +153,11 @@ const stringValue = (n: Node | null): string | null => {
   return n.text.slice(1, -1);
 };
 
+const comparePos = (a: Pos, b: Pos) => a.line - b.line || a.col - b.col;
+/** True when `at` lies inside `s` (inclusive start, exclusive end). */
+export const spanContains = (s: Span, at: Pos) =>
+  comparePos(s.start, at) <= 0 && comparePos(at, s.end) < 0;
+
 function unwrap(n: Node | null): Node | null {
   let cur = n;
   while (cur && WRAPPERS.has(cur.type)) cur = cur.namedChild(0);
@@ -136,6 +169,7 @@ interface RootInfo {
   node: Node | null;
   throughCall: boolean;
   computed: boolean;
+  importSpecifier: string | null;
 }
 
 function findRoot(start: Node | null): RootInfo {
@@ -143,16 +177,14 @@ function findRoot(start: Node | null): RootInfo {
   let throughCall = false;
   let computed = false;
   for (;;) {
-    if (!n) return { kind: 'other', node: null, throughCall, computed };
+    if (!n) return { kind: 'other', node: null, throughCall, computed, importSpecifier: null };
     switch (n.type) {
       case 'identifier':
-        return { kind: 'identifier', node: n, throughCall, computed };
+        return { kind: 'identifier', node: n, throughCall, computed, importSpecifier: null };
       case 'this':
-        return { kind: 'this', node: n, throughCall, computed };
+        return { kind: 'this', node: n, throughCall, computed, importSpecifier: null };
       case 'super':
-        return { kind: 'super', node: n, throughCall, computed };
-      case 'import':
-        return { kind: 'dynamic_import', node: n, throughCall, computed };
+        return { kind: 'super', node: n, throughCall, computed, importSpecifier: null };
       case 'member_expression':
         n = unwrap(n.childForFieldName('object'));
         break;
@@ -160,10 +192,16 @@ function findRoot(start: Node | null): RootInfo {
         if (stringValue(n.childForFieldName('index')) === null) computed = true;
         n = unwrap(n.childForFieldName('object'));
         break;
-      case 'call_expression':
+      case 'call_expression': {
+        const fn = unwrap(n.childForFieldName('function'));
+        if (fn?.type === 'import') {
+          const spec = stringValue(n.childForFieldName('arguments')?.namedChild(0) ?? null);
+          return { kind: 'dynamic_import', node: fn, throughCall, computed, importSpecifier: spec };
+        }
         throughCall = true;
-        n = unwrap(n.childForFieldName('function'));
+        n = fn;
         break;
+      }
       case 'new_expression':
         throughCall = true;
         n = unwrap(n.childForFieldName('constructor'));
@@ -172,7 +210,7 @@ function findRoot(start: Node | null): RootInfo {
         n = unwrap(n.namedChild(0));
         break;
       default:
-        return { kind: 'other', node: null, throughCall, computed };
+        return { kind: 'other', node: null, throughCall, computed, importSpecifier: null };
     }
   }
 }
@@ -183,7 +221,7 @@ function patternNames(n: Node | null): string[] {
   if (n.type === 'identifier') return [n.text];
   const out: string[] = [];
   for (const d of n.descendantsOfType(['identifier', 'shorthand_property_identifier_pattern'])) {
-    // Skip default values (`{ a = b }` binds a, reads b) and property keys of `{ key: alias }`.
+    // Skip default values (`{ a = b }` binds a, reads b) and type annotations.
     const parent = d.parent;
     if (parent?.type === 'assignment_pattern' && parent.childForFieldName('right')?.equals(d))
       continue;
@@ -192,7 +230,25 @@ function patternNames(n: Node | null): string[] {
       parent.childForFieldName('right')?.equals(d)
     )
       continue;
-    out.push(d.text);
+    let inType = false;
+    for (let p = d.parent; p && !p.equals(n); p = p.parent)
+      if (p.type === 'type_annotation') inType = true;
+    if (!inType) out.push(d.text);
+  }
+  return out;
+}
+
+/** `{ a, b: c }` in `const { a, b: c } = require('m')` → [[a, a], [b, c]] (imported, local). */
+function destructuredPairs(n: Node): [string, string][] {
+  const out: [string, string][] = [];
+  for (const child of n.namedChildren) {
+    if (child.type === 'shorthand_property_identifier_pattern') out.push([child.text, child.text]);
+    else if (child.type === 'pair_pattern') {
+      const key = child.childForFieldName('key');
+      const value = child.childForFieldName('value');
+      if (key && value?.type === 'identifier')
+        out.push([key.text.replace(/['"]/g, ''), value.text]);
+    }
   }
   return out;
 }
@@ -202,8 +258,14 @@ interface Ctx {
   qualifiedName: string;
   /** Index into `pending` for declarations; -1 for pure containers. */
   declIndex: number;
-  isFunction: boolean;
   isClass: boolean;
+}
+
+interface Scope {
+  depth: number;
+  span: Span;
+  /** Arrow functions keep the outer `this`; everything else rebinds it (methods bind it to the class). */
+  thisKind: 'arrow' | 'method' | 'function';
 }
 
 interface PendingDecl {
@@ -215,16 +277,30 @@ interface PendingDecl {
   nameAt: Pos;
   span: Span;
   isSignature: boolean;
+  heritage: string | null;
+  scope: Span | null;
 }
 
 interface PendingSite extends Omit<CallSite, 'enclosing'> {
   enclosingIndex: number;
 }
 
+interface PendingBinding extends Omit<Binding, 'declId'> {
+  declIndex: number;
+}
+
 function exportFlags(n: Node): { exported: boolean; isDefault: boolean } {
   const p = n.parent;
   if (p?.type !== 'export_statement') return { exported: false, isDefault: false };
   return { exported: true, isDefault: p.children.some((c) => c.type === 'default') };
+}
+
+function heritageOf(cls: Node): string | null {
+  const heritage = cls.namedChildren.find((c) => c.type === 'class_heritage');
+  const ext = heritage?.namedChildren.find((c) => c.type === 'extends_clause');
+  const value = ext?.childForFieldName('value') ?? ext?.namedChild(0) ?? null;
+  const root = findRoot(value);
+  return root.kind === 'identifier' ? root.node!.text : null;
 }
 
 export function extractSites(path: string, tree: Tree): FileSites {
@@ -234,20 +310,37 @@ export function extractSites(path: string, tree: Tree): FileSites {
   const exports: ExportBinding[] = [];
   const dynamicImports: DynamicImport[] = [];
   const routes: RouteRegistration[] = [];
-  const valueBindings = new Set<string>();
-  const dynamicImportBindings = new Set<string>();
+  const bindings: PendingBinding[] = [];
   const ctx: Ctx[] = [];
+  const scopes: Scope[] = [];
   let errorNodes = 0;
 
   const qualify = (name: string) => {
     const parent = ctx[ctx.length - 1];
     return parent ? `${parent.qualifiedName}.${name}` : name;
   };
-  const insideFunction = () => ctx.some((c) => c.isFunction);
+  const currentScope = (): Span | null => scopes[scopes.length - 1]?.span ?? null;
   const enclosingIndex = () => {
     for (let i = ctx.length - 1; i >= 0; i--) if (ctx[i]!.declIndex >= 0) return ctx[i]!.declIndex;
     return -1;
   };
+  const thisContext = (): CallSite['thisContext'] => {
+    for (let i = scopes.length - 1; i >= 0; i--) {
+      const s = scopes[i]!;
+      if (s.thisKind === 'method') return 'class';
+      if (s.thisKind === 'function') return 'rebound';
+    }
+    // Class field initialisers (`handler = () => this.x()`) bind `this` to the instance.
+    return ctx.some((c) => c.isClass) ? 'class' : 'none';
+  };
+  const addBinding = (
+    name: string,
+    kind: Binding['kind'],
+    scope: Span | null,
+    declIndex = -1,
+    specifier: string | null = null,
+  ) => bindings.push({ name, kind, scope, declIndex, specifier });
+
   const declare = (
     node: Node,
     nameNode: Node,
@@ -255,15 +348,18 @@ export function extractSites(path: string, tree: Tree): FileSites {
     depth: number,
     opts: {
       push: boolean;
-      isFunction: boolean;
       isClass?: boolean;
       isSignature?: boolean;
       exportNode?: Node;
+      heritage?: string | null;
+      bind?: Binding['kind'];
     },
   ) => {
     const name = nameNode.text;
     const qualifiedName = qualify(name);
     const flags = exportFlags(opts.exportNode ?? node);
+    // Function declarations are hoisted: they are visible in the scope that contains them.
+    const scope = currentScope();
     pending.push({
       name,
       qualifiedName,
@@ -272,20 +368,36 @@ export function extractSites(path: string, tree: Tree): FileSites {
       nameAt: pos(nameNode.startPosition),
       span: span(node),
       isSignature: opts.isSignature ?? false,
+      heritage: opts.heritage ?? null,
+      scope,
     });
-    if (flags.exported)
+    if (flags.exported && ctx.length === 0)
       exports.push({ exported: flags.isDefault ? 'default' : name, local: name, source: null });
+    if (opts.bind && ctx.every((c) => !c.isClass))
+      addBinding(name, opts.bind, scope, pending.length - 1);
     if (opts.push)
       ctx.push({
         depth,
         qualifiedName,
         declIndex: pending.length - 1,
-        isFunction: opts.isFunction,
         isClass: opts.isClass ?? false,
       });
   };
 
   const handleImport = (n: Node) => {
+    const requireClause = n.namedChildren.find((c) => c.type === 'import_require_clause');
+    if (requireClause) {
+      // `import fs = require('fs')`
+      const id = requireClause.namedChildren.find((c) => c.type === 'identifier');
+      const spec = stringValue(
+        requireClause.childForFieldName('source') ??
+          requireClause.namedChildren.find((c) => c.type === 'string') ??
+          null,
+      );
+      if (id && spec !== null)
+        imports.push({ local: id.text, imported: '*', specifier: spec, typeOnly: false });
+      return;
+    }
     const specifier = stringValue(n.childForFieldName('source'));
     if (specifier === null) return;
     const typeOnly = n.children.some((c) => c.type === 'type');
@@ -335,7 +447,6 @@ export function extractSites(path: string, tree: Tree): FileSites {
     const isDefault = n.children.some((c) => c.type === 'default');
     const value = n.childForFieldName('value');
     if (isDefault && value) {
-      // `export default foo` / `export default <expression>` (declarations are handled on their own nodes).
       exports.push({
         exported: 'default',
         local: value.type === 'identifier' ? value.text : null,
@@ -348,23 +459,24 @@ export function extractSites(path: string, tree: Tree): FileSites {
     const nameNode = n.childForFieldName('name');
     const value = unwrap(n.childForFieldName('value'));
     if (!nameNode) return;
-    // CommonJS: const x = require('m') / const { a } = require('m')
+    const scope = currentScope();
+    // CommonJS: const x = require('m') / const { a, b: c } = require('m')
     if (
       value?.type === 'call_expression' &&
       value.childForFieldName('function')?.text === 'require'
     ) {
       const spec = stringValue(value.childForFieldName('arguments')?.namedChild(0) ?? null);
-      if (spec !== null) {
+      if (spec !== null && scopes.length === 0) {
         if (nameNode.type === 'identifier')
           imports.push({ local: nameNode.text, imported: '*', specifier: spec, typeOnly: false });
-        else
-          for (const local of patternNames(nameNode))
-            imports.push({ local, imported: local, specifier: spec, typeOnly: false });
+        else if (nameNode.type === 'object_pattern')
+          for (const [imported, local] of destructuredPairs(nameNode))
+            imports.push({ local, imported, specifier: spec, typeOnly: false });
         return;
       }
     }
     if (nameNode.type !== 'identifier') {
-      for (const b of patternNames(nameNode)) valueBindings.add(b);
+      for (const b of patternNames(nameNode)) addBinding(b, 'value', scope);
       return;
     }
     const isFn = value !== null && FUNCTION_VALUES.has(value.type);
@@ -372,27 +484,30 @@ export function extractSites(path: string, tree: Tree): FileSites {
     if (isFn) {
       declare(n, nameNode, 'function', depth, {
         push: true,
-        isFunction: true,
+        bind: 'function',
         ...(declaration ? { exportNode: declaration } : {}),
       });
-    } else if (!insideFunction()) {
+    } else if (scopes.length === 0) {
+      // Module- or namespace-level variable: a symbol (its members can be call targets).
       declare(n, nameNode, 'variable', depth, {
         push: true,
-        isFunction: false,
+        bind: 'value',
         ...(declaration ? { exportNode: declaration } : {}),
       });
     } else {
-      valueBindings.add(nameNode.text);
+      addBinding(nameNode.text, 'value', scope);
     }
   };
 
   const handleDynamicImport = (call: Node) => {
     const arg = call.childForFieldName('arguments')?.namedChild(0) ?? null;
-    dynamicImports.push({ literal: stringValue(arg), at: pos(call.startPosition) });
+    const literal = stringValue(arg);
+    dynamicImports.push({ literal, at: pos(call.startPosition) });
     let p = call.parent;
     if (p?.type === 'await_expression') p = p.parent;
     if (p?.type === 'variable_declarator')
-      for (const b of patternNames(p.childForFieldName('name'))) dynamicImportBindings.add(b);
+      for (const b of patternNames(p.childForFieldName('name')))
+        addBinding(b, 'dynamic_import', currentScope(), -1, literal);
     const member = call.parent;
     if (
       member?.type === 'member_expression' &&
@@ -401,7 +516,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
       const fn = member.parent?.childForFieldName('arguments')?.namedChild(0);
       if (fn && FUNCTION_VALUES.has(fn.type)) {
         const params = fn.childForFieldName('parameters') ?? fn.childForFieldName('parameter');
-        for (const b of patternNames(params)) dynamicImportBindings.add(b);
+        for (const b of patternNames(params))
+          addBinding(b, 'dynamic_import', span(fn), -1, literal);
       }
     }
   };
@@ -409,8 +525,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
   const handleRoute = (call: Node, fn: Node) => {
     if (fn.type !== 'member_expression') return;
     const prop = fn.childForFieldName('property')?.text ?? '';
-    const args = call.childForFieldName('arguments');
-    const first = args?.namedChild(0) ?? null;
+    const first = call.childForFieldName('arguments')?.namedChild(0) ?? null;
     if (HTTP_METHODS.has(prop)) {
       const p = stringValue(first);
       if (p?.startsWith('/'))
@@ -445,16 +560,17 @@ export function extractSites(path: string, tree: Tree): FileSites {
     if (!fn) return;
     const base = {
       kind,
-      callee: normalise(fn.text),
       span: span(node),
       enclosingIndex: enclosingIndex(),
       inError: node.hasError,
+      thisContext: thisContext(),
     };
     const rootOf = (r: RootInfo) => ({
       rootKind: r.kind,
       rootName: r.kind === 'identifier' ? r.node!.text : null,
       rootAt: r.node && r.kind === 'identifier' ? pos(r.node.startPosition) : null,
       throughCall: r.throughCall,
+      importSpecifier: r.importSpecifier,
     });
     switch (fn.type) {
       case 'identifier': {
@@ -462,12 +578,14 @@ export function extractSites(path: string, tree: Tree): FileSites {
         sites.push({
           ...base,
           shape: isEval ? 'eval' : 'identifier',
+          callee: fn.text,
           nameAt: pos(fn.startPosition),
           name: fn.text,
           rootKind: 'identifier',
           rootName: fn.text,
           rootAt: pos(fn.startPosition),
           throughCall: false,
+          importSpecifier: null,
         });
         return;
       }
@@ -482,6 +600,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
         sites.push({
           ...base,
           shape: r.computed ? 'computed' : 'member',
+          callee: normalise(fn.text),
           nameAt: pos(property.startPosition),
           name: property.text,
           ...rootOf(r),
@@ -496,6 +615,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
           sites.push({
             ...base,
             shape: 'member',
+            callee: normalise(fn.text),
             nameAt: { line: index.startPosition.row, col: index.startPosition.column + 1 },
             name: literal,
             ...rootOf(r),
@@ -504,6 +624,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
           sites.push({
             ...base,
             shape: 'computed',
+            callee: normalise(fn.text),
             nameAt: pos(fn.startPosition),
             name: null,
             ...rootOf(r),
@@ -515,26 +636,31 @@ export function extractSites(path: string, tree: Tree): FileSites {
         sites.push({
           ...base,
           shape: 'super',
+          callee: 'super',
           nameAt: pos(fn.startPosition),
           name: 'super',
           rootKind: 'super',
           rootName: null,
           rootAt: null,
           throughCall: false,
+          importSpecifier: null,
         });
         return;
       case 'arrow_function':
       case 'function_expression':
       case 'function':
+        // Callee text would be the function body: keep only a placeholder (plus position) as the key.
         sites.push({
           ...base,
           shape: 'iife',
+          callee: '(iife)',
           nameAt: pos(fn.startPosition),
           name: null,
           rootKind: 'other',
           rootName: null,
           rootAt: null,
           throughCall: false,
+          importSpecifier: null,
         });
         return;
       default: {
@@ -542,6 +668,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
         sites.push({
           ...base,
           shape: 'other',
+          callee: normalise(fn.text).slice(0, 80),
           nameAt: pos(fn.startPosition),
           name: null,
           ...rootOf(r),
@@ -578,12 +705,13 @@ export function extractSites(path: string, tree: Tree): FileSites {
               nameAt: pos(decl.startPosition),
               span: span(decl),
               isSignature: false,
+              heritage: isClass ? heritageOf(decl) : null,
+              scope: currentScope(),
             });
             ctx.push({
               depth,
               qualifiedName: qualify('default'),
               declIndex: pending.length - 1,
-              isFunction: !isClass,
               isClass,
             });
           }
@@ -596,38 +724,43 @@ export function extractSites(path: string, tree: Tree): FileSites {
         if (name)
           declare(n, name, 'function', depth, {
             push: n.type !== 'function_signature',
-            isFunction: true,
             isSignature: n.type === 'function_signature',
+            bind: 'function',
           });
-        return;
+        break;
       }
       case 'class_declaration':
       case 'abstract_class_declaration':
       case 'class': {
         const name = n.childForFieldName('name');
         if (name)
-          declare(n, name, 'class', depth, { push: true, isFunction: false, isClass: true });
+          declare(n, name, 'class', depth, {
+            push: true,
+            isClass: true,
+            heritage: heritageOf(n),
+            bind: 'class',
+          });
         return;
       }
       case 'interface_declaration': {
         const name = n.childForFieldName('name');
-        if (name) declare(n, name, 'interface', depth, { push: true, isFunction: false });
+        if (name) declare(n, name, 'interface', depth, { push: true });
         return;
       }
       case 'type_alias_declaration': {
         const name = n.childForFieldName('name');
-        if (name) declare(n, name, 'type', depth, { push: false, isFunction: false });
+        if (name) declare(n, name, 'type', depth, { push: false });
         return;
       }
       case 'enum_declaration': {
         const name = n.childForFieldName('name');
-        if (name) declare(n, name, 'enum', depth, { push: false, isFunction: false });
+        if (name) declare(n, name, 'enum', depth, { push: false, bind: 'value' });
         return;
       }
       case 'internal_module':
       case 'module': {
         const name = n.childForFieldName('name');
-        if (name) declare(n, name, 'namespace', depth, { push: true, isFunction: false });
+        if (name) declare(n, name, 'namespace', depth, { push: true, bind: 'value' });
         return;
       }
       case 'method_definition':
@@ -637,10 +770,9 @@ export function extractSites(path: string, tree: Tree): FileSites {
         if (name)
           declare(n, name, 'method', depth, {
             push: n.type === 'method_definition',
-            isFunction: true,
             isSignature: n.type !== 'method_definition' && n.type !== 'abstract_method_signature',
           });
-        return;
+        break;
       }
       case 'public_field_definition':
       case 'property_signature': {
@@ -650,24 +782,15 @@ export function extractSites(path: string, tree: Tree): FileSites {
         if (name)
           declare(n, name, isFn ? 'method' : 'property', depth, {
             push: n.type === 'public_field_definition',
-            isFunction: isFn,
           });
         return;
       }
       case 'variable_declarator':
         handleVariableDeclarator(n, depth);
         return;
-      case 'formal_parameters':
-        for (const p of n.namedChildren)
-          for (const b of patternNames(p.childForFieldName('pattern') ?? p)) valueBindings.add(b);
-        return;
-      case 'arrow_function': {
-        const single = n.childForFieldName('parameter');
-        if (single) valueBindings.add(single.text);
-        return;
-      }
       case 'catch_clause':
-        for (const b of patternNames(n.childForFieldName('parameter'))) valueBindings.add(b);
+        for (const b of patternNames(n.childForFieldName('parameter')))
+          addBinding(b, 'value', span(n));
         return;
       case 'call_expression': {
         const fn = unwrap(n.childForFieldName('function'));
@@ -692,7 +815,24 @@ export function extractSites(path: string, tree: Tree): FileSites {
         return;
       }
       default:
-        return;
+        break;
+    }
+    // Function-like nodes open a scope (after their own name was bound in the outer scope above).
+    if (SCOPE_NODES.has(n.type)) {
+      const thisKind: Scope['thisKind'] =
+        n.type === 'arrow_function'
+          ? 'arrow'
+          : n.type === 'method_definition'
+            ? 'method'
+            : 'function';
+      scopes.push({ depth, span: span(n), thisKind });
+      const own = span(n);
+      const params = n.childForFieldName('parameters');
+      const single = n.childForFieldName('parameter');
+      if (single) addBinding(single.text, 'value', own);
+      for (const p of params?.namedChildren ?? [])
+        for (const b of patternNames(p.childForFieldName('pattern') ?? p))
+          addBinding(b, 'value', own);
     }
   };
 
@@ -700,6 +840,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
   let depth = 0;
   for (;;) {
     while (ctx.length > 0 && ctx[ctx.length - 1]!.depth >= depth) ctx.pop();
+    while (scopes.length > 0 && scopes[scopes.length - 1]!.depth >= depth) scopes.pop();
     visit(cursor.currentNode, depth);
     if (cursor.gotoFirstChild()) {
       depth += 1;
@@ -722,37 +863,35 @@ export function extractSites(path: string, tree: Tree): FileSites {
   );
   const keep = pending.map((d, i) => {
     if (d.isSignature && implemented.has(`${d.qualifiedName}\0${d.kind}`)) return false;
-    if (d.isSignature) {
-      const firstSig = pending.findIndex(
-        (o) => o.isSignature && o.qualifiedName === d.qualifiedName && o.kind === d.kind,
+    if (d.isSignature)
+      return (
+        pending.findIndex(
+          (o) => o.isSignature && o.qualifiedName === d.qualifiedName && o.kind === d.kind,
+        ) === i
       );
-      return firstSig === i;
-    }
-    if (d.kind === 'method') {
-      const first = pending.findIndex(
-        (o) => o.kind === 'method' && o.qualifiedName === d.qualifiedName && !o.isSignature,
+    if (d.kind === 'method')
+      return (
+        pending.findIndex(
+          (o) => o.kind === 'method' && o.qualifiedName === d.qualifiedName && !o.isSignature,
+        ) === i
       );
-      return first === i;
-    }
     return true;
   });
   const kept = pending.filter((_, i) => keep[i]);
   const ids = assignSymbolIds(path, kept);
   const idByPendingIndex = new Map<number, string>();
-  {
-    let k = 0;
-    pending.forEach((d, i) => {
-      if (keep[i]) {
-        idByPendingIndex.set(i, ids[k]!);
-        k += 1;
-      } else {
-        const twin = pending.findIndex(
-          (o, j) => keep[j] && o.qualifiedName === d.qualifiedName && o.kind === d.kind,
-        );
-        if (twin >= 0) idByPendingIndex.set(i, idByPendingIndex.get(twin) ?? fileSymbolId(path));
-      }
-    });
-  }
+  let k = 0;
+  pending.forEach((_, i) => {
+    if (keep[i]) idByPendingIndex.set(i, ids[k++]!);
+  });
+  // Dropped overload signatures / accessor twins point at the kept declaration (second pass: it may come later).
+  pending.forEach((d, i) => {
+    if (keep[i]) return;
+    const twin = pending.findIndex(
+      (o, j) => keep[j] && o.qualifiedName === d.qualifiedName && o.kind === d.kind,
+    );
+    idByPendingIndex.set(i, twin >= 0 ? idByPendingIndex.get(twin)! : fileSymbolId(path));
+  });
   const declarations: Declaration[] = kept.map((d, i) => ({
     id: ids[i]!,
     name: d.name,
@@ -762,13 +901,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
     isDefault: d.isDefault,
     nameAt: d.nameAt,
     span: d.span,
+    heritage: d.heritage,
   }));
-
-  const functionLike = new Map<string, string>();
-  for (const d of declarations) {
-    if ((d.kind === 'function' || d.kind === 'class') && !functionLike.has(d.name))
-      functionLike.set(d.name, d.id);
-  }
 
   // Next.js file-system routes.
   const app = /(?:^|\/)app\/(.*?)\/?route\.[jt]sx?$/.exec(path);
@@ -777,7 +911,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
       .split('/')
       .filter((s) => s && !/^\(.*\)$/.test(s))
       .join('/')}`;
-    for (const e of exports) {
+    for (const e of exports)
       if (NEXT_METHODS.has(e.exported))
         routes.push({
           method: e.exported,
@@ -785,25 +919,21 @@ export function extractSites(path: string, tree: Tree): FileSites {
           framework: 'next-app',
           at: { line: 0, col: 0 },
         });
-    }
   }
   const pages = /(?:^|\/)pages\/(api\/.*?)(?:\/index)?\.[jt]sx?$/.exec(path);
-  if (pages && exports.some((e) => e.exported === 'default')) {
+  if (pages && exports.some((e) => e.exported === 'default'))
     routes.push({
       method: 'ANY',
       path: `/${pages[1]}`,
       framework: 'next-pages',
       at: { line: 0, col: 0 },
     });
-  }
+  routes.sort((a, b) => comparePos(a.at, b.at) || compareStrings(a.method, b.method));
 
   const callSites: CallSite[] = sites.map(({ enclosingIndex: idx, ...s }) => ({
     ...s,
     enclosing: idx >= 0 ? (idByPendingIndex.get(idx) ?? fileSymbolId(path)) : fileSymbolId(path),
   }));
-  routes.sort(
-    (a, b) => a.at.line - b.at.line || a.at.col - b.at.col || a.method.localeCompare(b.method),
-  );
 
   return {
     path,
@@ -813,9 +943,48 @@ export function extractSites(path: string, tree: Tree): FileSites {
     callSites,
     dynamicImports,
     routes,
-    functionLike,
-    valueBindings,
-    dynamicImportBindings,
+    bindings: bindings.map(({ declIndex, ...b }) => ({
+      ...b,
+      declId: declIndex >= 0 ? (idByPendingIndex.get(declIndex) ?? null) : null,
+    })),
     errorNodes,
   };
+}
+
+/** Innermost binding of `name` visible at `at` (lexical scoping; hoisting within a scope). Imports are module-scoped. */
+export function lookupBinding(
+  file: FileSites,
+  name: string,
+  at: Pos,
+): Binding | ImportBinding | null {
+  let best: Binding | null = null;
+  for (const b of file.bindings) {
+    if (b.name !== name) continue;
+    if (b.scope && !spanContains(b.scope, at)) continue;
+    if (!best) {
+      best = b;
+      continue;
+    }
+    const sameScope =
+      (b.scope === null && best.scope === null) ||
+      (b.scope !== null &&
+        best.scope !== null &&
+        comparePos(b.scope.start, best.scope.start) === 0 &&
+        comparePos(b.scope.end, best.scope.end) === 0);
+    // Same scope: a dynamic-import binding refines the plain variable/parameter binding of the same name.
+    if (sameScope) {
+      if (b.kind === 'dynamic_import') best = b;
+      continue;
+    }
+    // Otherwise prefer the innermost scope (module scope is outermost).
+    if (
+      b.scope &&
+      (!best.scope ||
+        (spanContains(best.scope, b.scope.start) &&
+          comparePos(b.scope.start, best.scope.start) >= 0))
+    )
+      best = b;
+  }
+  if (best) return best;
+  return file.imports.find((i) => i.local === name) ?? null;
 }

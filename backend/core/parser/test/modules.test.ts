@@ -15,13 +15,20 @@ const resolver = createModuleResolver({
     'legacy/x.js',
   ],
   workspacePackages: [
-    { name: '@acme/core', dir: 'packages/core' },
-    { name: '@acme/empty', dir: 'packages/empty' },
+    {
+      name: '@acme/core',
+      dir: 'packages/core',
+      entries: ['packages/core/dist/index.d.ts', 'packages/core/src/index.ts'],
+      subpaths: { './sub/*': 'packages/core/src/sub/*', './exact': 'packages/core/src/sub/x.ts' },
+    },
+    { name: '@acme/empty', dir: 'packages/empty', entries: ['packages/empty/dist/index.d.ts'] },
+    { name: '@acme/noentry', dir: 'packages/core' },
   ],
   aliases: [
     { pattern: '@/*', targets: ['apps/web/*'] },
     { pattern: 'exact', targets: ['src/a.ts'] },
     { pattern: '~/*', targets: ['nowhere/*'] },
+    { pattern: '*', targets: ['typings/*'] },
   ],
 });
 
@@ -56,6 +63,8 @@ describe('createModuleResolver', () => {
     });
     expect(resolver.resolve('exact', 'x.ts')).toEqual({ kind: 'internal', path: 'src/a.ts' });
     expect(resolver.resolve('~/gone', 'x.ts')).toEqual({ kind: 'internal', path: null });
+    // A catch-all `*` alias falls through to package resolution when its target does not exist.
+    expect(resolver.resolve('react', 'x.ts')).toEqual({ kind: 'external', packageName: 'react' });
     expect(resolver.resolve('@acme/core', 'x.ts')).toEqual({
       kind: 'internal',
       path: 'packages/core/src/index.ts',
@@ -87,6 +96,29 @@ describe('createModuleResolver', () => {
       kind: 'external',
       packageName: '~',
     });
+  });
+
+  it('uses only declared workspace entry points and subpath exports', () => {
+    expect(resolver.resolve('@acme/core/exact', 'x.ts')).toEqual({
+      kind: 'internal',
+      path: 'packages/core/src/sub/x.ts',
+    });
+    expect(resolver.resolve('@acme/core/sub/x', 'x.ts')).toEqual({
+      kind: 'internal',
+      path: 'packages/core/src/sub/x.ts',
+    });
+    expect(resolver.resolve('@acme/core/src/index', 'x.ts')).toEqual({
+      kind: 'internal',
+      path: 'packages/core/src/index.ts',
+    });
+    // Declared entry missing (unbuilt dist) or no entry: in-repo but unresolvable — never a guessed src/index.
+    expect(resolver.resolve('@acme/empty', 'x.ts')).toEqual({ kind: 'internal', path: null });
+    expect(resolver.resolve('@acme/noentry', 'x.ts')).toEqual({ kind: 'internal', path: null });
+    const suffixed = createModuleResolver({
+      files: ['a/b.ts'],
+      aliases: [{ pattern: '#x/*.js', targets: ['a/*.ts'] }],
+    });
+    expect(suffixed.resolve('#x/b.js', 'q.ts')).toEqual({ kind: 'internal', path: 'a/b.ts' });
   });
 
   it('treats everything else as external packages', () => {

@@ -2,12 +2,8 @@
 // at PR time, only changed files are re-parsed and their outgoing calls resolved through the base
 // (carry-over of unchanged call sites, then syntactic binding), then callers are found by reverse traversal
 // on the base graph. Pure.
-import {
-  classifySyntactic,
-  importMap,
-  type ClassifiedSite,
-  type ClassifyContext,
-} from '../src/classify.js';
+import { classifySyntactic, type ClassifiedSite, type ClassifyContext } from '../src/classify.js';
+import { compareStrings } from '../src/order.js';
 import type { CallSite, Declaration, FileSites, Span } from '../src/sites.js';
 
 // ── Minimal unified-diff reader (`git diff -U0 -M`). B2 replaces this with the real diff parser. ──────────
@@ -105,7 +101,9 @@ export function buildBaseSnapshot(
       }
     });
   }
-  const sortedReverse = new Map([...reverse].map(([k, v]) => [k, [...v].sort()] as const));
+  const sortedReverse = new Map(
+    [...reverse].map(([k, v]) => [k, [...v].sort(compareStrings)] as const),
+  );
   return { files: new Map(files.map((f) => [f.path, f])), carry, reverse: sortedReverse, edges };
 }
 
@@ -115,12 +113,11 @@ export function hybridClassifyFile(
   ctx: ClassifyContext,
   head: FileSites,
 ): ClassifiedSite[] {
-  const imports = importMap(head);
   const keys = siteKeys(head.callSites);
   return head.callSites.map((site, i) => {
     const carried = base.carry.get(keys[i]!);
     if (carried && carried.resolution !== 'UNRESOLVED') return { ...carried, site, via: 'carry' };
-    return classifySyntactic(ctx, head, site, imports);
+    return classifySyntactic(ctx, head, site);
   });
 }
 
@@ -185,7 +182,7 @@ export function reverseBfs(
   }
   return [...depth]
     .map(([id, d]) => ({ id, depth: d }))
-    .sort((a, b) => a.depth - b.depth || a.id.localeCompare(b.id));
+    .sort((a, b) => a.depth - b.depth || compareStrings(a.id, b.id));
 }
 
 // ── Accuracy and ID stability ─────────────────────────────────────────────────────────────────────────────
@@ -200,6 +197,10 @@ export interface Agreement {
   sameResolution: number;
   /** Truth resolved in-repo, hybrid UNRESOLVED. */
   missed: number;
+  /** The same three counts restricted to sites the hybrid bound afresh (not carried from the base). */
+  freshSites: number;
+  freshTruthResolved: number;
+  freshSameTarget: number;
 }
 
 const resolvedClass = (r: string) => (r === 'SEMANTIC' || r === 'SYNTACTIC' ? 'RESOLVED' : r);
@@ -217,15 +218,24 @@ export function compareToTruth(
     sameTarget: 0,
     sameResolution: 0,
     missed: 0,
+    freshSites: 0,
+    freshTruthResolved: 0,
+    freshSameTarget: 0,
   };
   for (const t of truth) {
     const h = byKey.get(key(t));
     if (!h) continue;
+    const fresh = h.via !== 'carry';
     out.sites += 1;
+    if (fresh) out.freshSites += 1;
     if (resolvedClass(h.resolution) === resolvedClass(t.resolution)) out.sameResolution += 1;
     if (t.target && (t.resolution === 'SEMANTIC' || t.resolution === 'SYNTACTIC')) {
       out.truthResolved += 1;
-      if (h.target === t.target) out.sameTarget += 1;
+      if (fresh) out.freshTruthResolved += 1;
+      if (h.target === t.target) {
+        out.sameTarget += 1;
+        if (fresh) out.freshSameTarget += 1;
+      }
       if (h.resolution === 'UNRESOLVED') out.missed += 1;
     }
   }
@@ -244,6 +254,20 @@ export function idSurvival(before: Iterable<string>, after: Iterable<string>): S
   let survived = 0;
   for (const id of b) if (a.has(id)) survived += 1;
   return { before: b.size, survived };
+}
+
+/**
+ * ID stability for the declarations a PR actually touched: of the old declarations overlapping a removed
+ * range whose qualified name still exists afterwards (edited in place, not deleted or renamed), how many keep
+ * their exact ID. Full IDs, so a file move counts as a change.
+ */
+export function touchedSurvival(diff: DiffFile, before: FileSites, after: FileSites): Survival {
+  const afterIds = new Set(after.declarations.map((d) => d.id));
+  const afterNames = new Set(after.declarations.map((d) => d.qualifiedName));
+  const touched = before.declarations.filter(
+    (d) => diff.removed.some((r) => overlaps(d.span, r)) && afterNames.has(d.qualifiedName),
+  );
+  return { before: touched.length, survived: touched.filter((d) => afterIds.has(d.id)).length };
 }
 
 /** Line-based IDs (`path:line:name`) — the alternative the ADR rejects; measured for comparison. */

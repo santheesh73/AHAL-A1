@@ -8,3 +8,4 @@ export * from './scip.js';
 export * from './workspace.js';
 export * from './install.js';
 export * from './shims.js';
+export * from './env.js';

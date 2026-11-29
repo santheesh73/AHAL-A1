@@ -22,7 +22,7 @@ Add `@ahal/indexer` (`backend/adapters/indexer`), the only package that performs
 | Files and grammars | `files.ts` | source-file selection, size-budgeted reads, wasm bytes for `@ahal/core-parser` |
 | Semantic index | `scip.ts` | `scip-typescript` as a child process: heap cap, timeout, peak RSS (VmHWM) sampling |
 | Repo layout | `workspace.ts` | workspace packages, tsconfig `paths` (scoped to their tsconfig directory), package manager |
-| Dependencies | `install.ts`, `shims.ts` | installs **without lifecycle scripts**; runs a repo's vendored Yarn (`yarnPath`) instead of letting Corepack download one |
+| Dependencies | `install.ts`, `shims.ts` | installs without lifecycle scripts or pnpmfiles; runs a repo's vendored Yarn (`yarnPath`, validated and quoted) instead of a Corepack download — this does execute repository tooling |
 
 It hands only text and bytes to `@ahal/core-parser`. B2 adds `indexRepo(checkout)` and
 `indexChanged(checkout, files, baseSnapshot)` here; B6 calls them with installation-token checkouts.
@@ -33,8 +33,10 @@ It hands only text and bytes to `@ahal/core-parser`. B2 adds `indexRepo(checkout
 
 - dependency-cruiser needs no new allowance: adapters may already do I/O; `core-no-io-packages` now also lists
   `@sourcegraph/scip-typescript` so core can never import the indexer CLI.
-- Every process the indexer starts has a timeout; repo code never runs during install (`--ignore-scripts`,
-  `--mode=skip-build`, `YARN_ENABLE_SCRIPTS=0`). Whether AHAL may run repo code generators (e.g. Prisma) is an
-  open product decision recorded in ADR 0002-resolver.
+- Every process the indexer starts has a timeout and an allowlisted environment (no host secrets). Indexing
+  itself runs no repository code (projects are passed explicitly; no package manager is invoked). Dependency
+  installs skip lifecycle scripts but still run the repo's chosen package manager and its plugins; whether AHAL
+  may install dependencies — or run code generators such as Prisma — in production is an open decision recorded
+  in ADR 0002-resolver.
 - New dependencies (exact pins, ADR 0008): `execa` 10.2.1, `@sourcegraph/scip-typescript` 0.6.2,
   `web-tree-sitter` 0.27.2, `tree-sitter-typescript` 0.23.2 (wasm files only), `zod`, and `yaml` (dev, spike).

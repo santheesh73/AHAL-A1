@@ -1,14 +1,28 @@
-// Classifies every call site (ADR 0002):
-//   SEMANTIC   — SCIP gives a definition inside the repo (or a local binding);
-//   SYNTACTIC  — no SCIP answer, but an import or name binding identifies an in-repo target;
+// Classifies every call site (ADR 0002-resolver):
+//   SEMANTIC   — SCIP resolves the reference to a declaration inside the repo;
+//   SYNTACTIC  — no SCIP answer, but an import (followed through re-exports) or a lexical binding
+//                identifies the in-repo declaration;
 //   EXTERNAL   — the target lives outside the repo (npm package, Node/DOM/TS lib); excluded from the
 //                UNRESOLVED rate because impact traversal never needs it;
-//   UNRESOLVED — none of the above, with a reason. Nothing is guessed.
+//   UNRESOLVED — anything else, with a reason. Nothing is guessed: no target is ever invented.
+//
+// Reasons: dynamic_import (callee reached through `import()` with no static target) · eval (`eval`,
+// `Function`) · computed_call (`obj[expr]()` or a call through a runtime value: parameter, callback,
+// local variable, IIFE) · untyped_any (member call on a receiver with no static type) · parse_timeout
+// (file skipped by a size budget) · unsupported_syntax (a binding or syntax we cannot follow: unresolved
+// module, unfollowed re-export, in-repo symbol whose definition was not indexed, parse errors).
 import type { UnresolvedReason } from '@ahal/contracts';
 
-import type { ModuleResolver } from './modules.js';
-import { isLocalSymbol, scipDescriptorName, type ScipLookup } from './scip.js';
-import type { CallSite, Declaration, FileSites, ImportBinding } from './sites.js';
+import type { ModuleResolver, WorkspacePackage } from './modules.js';
+import {
+  isLocalSymbol,
+  scipDescriptorName,
+  scipDescriptorPath,
+  scipPackage,
+  type ScipLookup,
+} from './scip.js';
+import { lookupBinding } from './sites.js';
+import type { CallSite, Declaration, ExportBinding, FileSites, ImportBinding } from './sites.js';
 
 export type SiteResolution = 'SEMANTIC' | 'SYNTACTIC' | 'EXTERNAL' | 'UNRESOLVED';
 
@@ -19,7 +33,7 @@ export interface ClassifiedSite {
   site: CallSite;
   resolution: SiteResolution;
   reason: UnresolvedReason | null;
-  /** Symbol ID of the in-repo target when known (SEMANTIC / SYNTACTIC). */
+  /** Symbol ID of the in-repo target (always set for SEMANTIC/SYNTACTIC). */
   target: string | null;
   via: ResolvedVia;
 }
@@ -129,119 +143,23 @@ export const KNOWN_GLOBALS = new Set([
   'assertType',
 ]);
 
+/** What classification needs to know about each file of the snapshot. `FileSites` satisfies it. */
+export type FileSummary = Pick<FileSites, 'declarations' | 'exports' | 'imports'>;
+
 export interface ClassifyContext {
   scip: ScipLookup | null;
   modules: ModuleResolver;
-  /** Declarations of every file in the snapshot, by path (targets for SCIP definitions and imports). */
-  declarations: ReadonlyMap<string, readonly Declaration[]>;
-  /** Files the semantic indexer skipped (size/time budget): their failures are `parse_timeout`. */
+  /** Every parsed file of the snapshot, by path. */
+  files: ReadonlyMap<string, FileSummary>;
+  /** Workspace packages: a SCIP symbol from one of these is in-repo even without an indexed definition. */
+  workspacePackages?: readonly WorkspacePackage[];
+  /** Files the semantic indexer skipped for size: their failures are `parse_timeout`. */
   semanticSkipped?: ReadonlySet<string>;
 }
 
 const samePos = (a: { line: number; col: number }, b: { line: number; col: number }) =>
   a.line === b.line && a.col === b.col;
-
-function declarationAt(
-  ctx: ClassifyContext,
-  path: string,
-  at: { line: number; col: number },
-): Declaration | null {
-  return ctx.declarations.get(path)?.find((d) => samePos(d.nameAt, at)) ?? null;
-}
-
-function exportedTarget(ctx: ClassifyContext, path: string | null, name: string): string | null {
-  if (!path) return null;
-  const decls = ctx.declarations.get(path);
-  if (!decls) return null;
-  const hit =
-    name === 'default'
-      ? decls.find((d) => d.isDefault)
-      : decls.find((d) => d.qualifiedName === name);
-  return hit?.id ?? null;
-}
-
-function memberTarget(
-  ctx: ClassifyContext,
-  path: string | null,
-  owner: string,
-  member: string,
-): string | null {
-  if (!path) return null;
-  return (
-    ctx.declarations.get(path)?.find((d) => d.qualifiedName === `${owner}.${member}`)?.id ?? null
-  );
-}
-
-const enclosingClass = (file: FileSites, site: CallSite): string | null => {
-  const enclosing = file.declarations.find((d) => d.id === site.enclosing);
-  if (!enclosing) return null;
-  const segments = enclosing.qualifiedName.split('.');
-  for (let i = segments.length; i > 0; i--) {
-    const qn = segments.slice(0, i).join('.');
-    if (file.declarations.some((d) => d.qualifiedName === qn && d.kind === 'class')) return qn;
-  }
-  return null;
-};
-
-function viaScip(ctx: ClassifyContext, file: FileSites, site: CallSite): ClassifiedSite | null {
-  if (!ctx.scip) return null;
-  const symbol = ctx.scip.symbolAt(file.path, site.nameAt);
-  if (!symbol) return null;
-  const def = ctx.scip.definitionOf(symbol, file.path);
-  if (isLocalSymbol(symbol)) {
-    const target = def ? (declarationAt(ctx, file.path, def.at)?.id ?? null) : null;
-    return { site, resolution: 'SEMANTIC', reason: null, target, via: 'scip-local' };
-  }
-  if (!def) return { site, resolution: 'EXTERNAL', reason: null, target: null, via: 'scip' };
-  const decl = declarationAt(ctx, def.path, def.at);
-  return {
-    site,
-    resolution: 'SEMANTIC',
-    reason: null,
-    target: decl?.id ?? `${def.path}#${scipDescriptorName(symbol)}`,
-    via: 'scip',
-  };
-}
-
-function viaImport(
-  ctx: ClassifyContext,
-  file: FileSites,
-  site: CallSite,
-  binding: ImportBinding,
-): ClassifiedSite {
-  const res = ctx.modules.resolve(binding.specifier, file.path);
-  if (res.kind === 'external')
-    return { site, resolution: 'EXTERNAL', reason: null, target: null, via: 'import' };
-  let target: string | null;
-  if (site.shape === 'identifier') {
-    target = binding.imported === '*' ? null : exportedTarget(ctx, res.path, binding.imported);
-  } else if (site.throughCall) {
-    target = null; // receiver is a return value: its type is unknown without the semantic tier
-  } else if (binding.imported === '*') {
-    target = exportedTarget(ctx, res.path, site.name ?? '');
-  } else {
-    target = memberTarget(
-      ctx,
-      res.path,
-      binding.imported === 'default'
-        ? (ctx.declarations.get(res.path ?? '')?.find((d) => d.isDefault)?.qualifiedName ?? '')
-        : binding.imported,
-      site.name ?? '',
-    );
-  }
-  if (target) return { site, resolution: 'SYNTACTIC', reason: null, target, via: 'import' };
-  // Identifier calls of an imported internal function are still a resolved binding even if the export is a
-  // re-export we cannot follow syntactically; member calls on imported values need types.
-  if (site.shape === 'identifier')
-    return {
-      site,
-      resolution: 'SYNTACTIC',
-      reason: null,
-      target: res.path ? `${res.path}#${binding.imported}` : null,
-      via: 'import',
-    };
-  return { site, resolution: 'UNRESOLVED', reason: 'untyped_any', target: null, via: null };
-}
+const CALLABLE = new Set(['function', 'method', 'class']);
 
 const unresolved = (site: CallSite, reason: UnresolvedReason): ClassifiedSite => ({
   site,
@@ -250,106 +168,311 @@ const unresolved = (site: CallSite, reason: UnresolvedReason): ClassifiedSite =>
   target: null,
   via: null,
 });
+const resolved = (
+  site: CallSite,
+  resolution: 'SEMANTIC' | 'SYNTACTIC',
+  target: string,
+  via: ResolvedVia,
+): ClassifiedSite => ({ site, resolution, reason: null, target, via });
+const external = (site: CallSite, via: ResolvedVia): ClassifiedSite => ({
+  site,
+  resolution: 'EXTERNAL',
+  reason: null,
+  target: null,
+  via,
+});
+
+function declarationAt(
+  ctx: ClassifyContext,
+  path: string,
+  at: { line: number; col: number },
+): Declaration | null {
+  return ctx.files.get(path)?.declarations.find((d) => samePos(d.nameAt, at)) ?? null;
+}
+
+export type ExportResolution =
+  { kind: 'decl'; decl: Declaration; path: string } | { kind: 'external' } | null;
+
+/**
+ * Resolves `name` exported by the module at `path` to its declaration, following `export { x } from`,
+ * `export * from`, `export { x }` of an import, and `export default x`. Bounded depth; returns null when the
+ * chain cannot be followed (never a guessed target).
+ */
+export function resolveExport(
+  ctx: ClassifyContext,
+  path: string,
+  name: string,
+  depth = 0,
+  seen = new Set<string>(),
+): ExportResolution {
+  const key = `${path}\0${name}`;
+  if (depth > 8 || seen.has(key)) return null;
+  seen.add(key);
+  const file = ctx.files.get(path);
+  if (!file) return null;
+  const direct =
+    name === 'default'
+      ? file.declarations.find((d) => d.isDefault)
+      : file.declarations.find((d) => d.qualifiedName === name);
+  if (direct) return { kind: 'decl', decl: direct, path };
+  const followLocal = (local: string): ExportResolution => {
+    const decl = file.declarations.find((d) => d.qualifiedName === local);
+    if (decl) return { kind: 'decl', decl, path };
+    const imp = file.imports.find((i) => i.local === local);
+    return imp ? resolveImport(ctx, path, imp, depth + 1, seen) : null;
+  };
+  const viaExport = (e: ExportBinding): ExportResolution => {
+    if (e.source === null) return e.local ? followLocal(e.local) : null;
+    const target = ctx.modules.resolve(e.source, path);
+    if (target.kind === 'external') return { kind: 'external' };
+    if (!target.path) return null;
+    return resolveExport(
+      ctx,
+      target.path,
+      e.local === '*' ? name : (e.local ?? name),
+      depth + 1,
+      seen,
+    );
+  };
+  for (const e of file.exports) {
+    if (e.exported !== name) continue;
+    const r = viaExport(e);
+    if (r) return r;
+  }
+  if (name !== 'default') {
+    for (const e of file.exports) {
+      if (e.exported !== '*') continue;
+      const r = viaExport(e);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+function resolveImport(
+  ctx: ClassifyContext,
+  fromPath: string,
+  binding: ImportBinding,
+  depth = 0,
+  seen = new Set<string>(),
+): ExportResolution {
+  const target = ctx.modules.resolve(binding.specifier, fromPath);
+  if (target.kind === 'external') return { kind: 'external' };
+  if (!target.path || binding.imported === '*') return null;
+  return resolveExport(ctx, target.path, binding.imported, depth, seen);
+}
+
+const memberOf = (
+  ctx: ClassifyContext,
+  path: string,
+  owner: string,
+  member: string,
+): Declaration | null =>
+  ctx.files
+    .get(path)
+    ?.declarations.find((d) => d.qualifiedName === `${owner}.${member}` && CALLABLE.has(d.kind)) ??
+  null;
+
+function viaScip(ctx: ClassifyContext, file: FileSites, site: CallSite): ClassifiedSite | null {
+  if (!ctx.scip) return null;
+  const symbol = ctx.scip.symbolAt(file.path, site.nameAt);
+  if (!symbol) return null;
+  const def = ctx.scip.definitionOf(symbol, file.path);
+  if (isLocalSymbol(symbol)) {
+    // A local function/class declaration is a real target; a parameter, callback or variable is not.
+    const decl = def ? declarationAt(ctx, file.path, def.at) : null;
+    return decl && CALLABLE.has(decl.kind)
+      ? resolved(site, 'SEMANTIC', decl.id, 'scip-local')
+      : unresolved(site, 'computed_call');
+  }
+  if (def) {
+    const decl = declarationAt(ctx, def.path, def.at);
+    if (decl) return resolved(site, 'SEMANTIC', decl.id, 'scip');
+    // Defined in-repo where tree-sitter has no declaration (object-literal member, overload, …): the SCIP
+    // symbol itself names the definition.
+    return resolved(site, 'SEMANTIC', `${def.path}#${scipDescriptorName(symbol)}`, 'scip');
+  }
+  // No definition in the index: external — unless the symbol belongs to one of the repo's own packages
+  // (reached through node_modules type declarations, or its project was not indexed).
+  const pkg = scipPackage(symbol);
+  const workspace = pkg ? ctx.workspacePackages?.find((w) => w.name === pkg) : undefined;
+  if (!workspace) return external(site, 'scip');
+  const inPackage = scipDescriptorPath(symbol);
+  const path =
+    inPackage === null ? null : workspace.dir ? `${workspace.dir}/${inPackage}` : inPackage;
+  const qn = scipDescriptorName(symbol);
+  const decl = path
+    ? ctx.files.get(path)?.declarations.find((d) => d.qualifiedName === qn)
+    : undefined;
+  return decl
+    ? resolved(site, 'SEMANTIC', decl.id, 'scip')
+    : unresolved(site, 'unsupported_syntax');
+}
+
+function enclosingClass(file: FileSites, site: CallSite): Declaration | null {
+  const enclosing = file.declarations.find((d) => d.id === site.enclosing);
+  if (!enclosing) return null;
+  const segments = enclosing.qualifiedName.split('.');
+  for (let i = segments.length; i > 0; i--) {
+    const qn = segments.slice(0, i).join('.');
+    const cls = file.declarations.find((d) => d.qualifiedName === qn && d.kind === 'class');
+    if (cls) return cls;
+  }
+  return null;
+}
+
+/** Resolves a call rooted at identifier `root` (`root()` when `member` is null, else `root.member()`). */
+function bindIdentifier(
+  ctx: ClassifyContext,
+  file: FileSites,
+  site: CallSite,
+  root: string,
+  member: string | null,
+): ClassifiedSite {
+  const binding = lookupBinding(file, root, site.rootAt ?? site.nameAt);
+  if (binding && 'imported' in binding) {
+    const res = ctx.modules.resolve(binding.specifier, file.path);
+    if (res.kind === 'external') return external(site, 'import');
+    if (site.throughCall) return unresolved(site, 'untyped_any');
+    const owner: ExportResolution =
+      binding.imported === '*'
+        ? member !== null && res.path
+          ? resolveExport(ctx, res.path, member)
+          : null
+        : resolveImport(ctx, file.path, binding);
+    if (owner?.kind === 'external') return external(site, 'import');
+    if (!owner) return unresolved(site, 'unsupported_syntax');
+    if (member === null || binding.imported === '*') {
+      return CALLABLE.has(owner.decl.kind)
+        ? resolved(site, 'SYNTACTIC', owner.decl.id, 'import')
+        : unresolved(site, 'computed_call');
+    }
+    const target = memberOf(ctx, owner.path, owner.decl.qualifiedName, member);
+    return target
+      ? resolved(site, 'SYNTACTIC', target.id, 'import')
+      : unresolved(site, 'untyped_any');
+  }
+  if (binding) {
+    switch (binding.kind) {
+      case 'dynamic_import': {
+        if (binding.specifier === null) return unresolved(site, 'dynamic_import');
+        const res = ctx.modules.resolve(binding.specifier, file.path);
+        if (res.kind === 'external') return external(site, 'import');
+        const r =
+          res.path && member !== null && !site.throughCall
+            ? resolveExport(ctx, res.path, member)
+            : null;
+        return r?.kind === 'decl' && CALLABLE.has(r.decl.kind)
+          ? resolved(site, 'SYNTACTIC', r.decl.id, 'import')
+          : unresolved(site, 'dynamic_import');
+      }
+      case 'function':
+      case 'class': {
+        if (site.throughCall) return unresolved(site, 'untyped_any');
+        if (member === null)
+          return binding.declId
+            ? resolved(site, 'SYNTACTIC', binding.declId, 'local')
+            : unresolved(site, 'unsupported_syntax');
+        const decl = file.declarations.find((d) => d.id === binding.declId);
+        const target = decl ? memberOf(ctx, file.path, decl.qualifiedName, member) : null;
+        return target
+          ? resolved(site, 'SYNTACTIC', target.id, 'local')
+          : unresolved(site, 'untyped_any');
+      }
+      case 'value': {
+        if (member === null) return unresolved(site, 'computed_call');
+        // Module-level object/namespace with declared members (`const api = { list() {} }; api.list()`).
+        const decl =
+          binding.scope === null
+            ? file.declarations.find((d) => d.qualifiedName === root)
+            : undefined;
+        const target =
+          decl && !site.throughCall ? memberOf(ctx, file.path, decl.qualifiedName, member) : null;
+        return target
+          ? resolved(site, 'SYNTACTIC', target.id, 'local')
+          : unresolved(site, 'untyped_any');
+      }
+      default: {
+        const never: never = binding.kind;
+        throw new Error(`unknown binding kind ${String(never)}`);
+      }
+    }
+  }
+  if (KNOWN_GLOBALS.has(root)) return external(site, 'global');
+  return unresolved(site, 'untyped_any');
+}
 
 /** Syntactic tier only (no SCIP): also used for changed files at PR time (hybrid strategy). */
 export function classifySyntactic(
   ctx: ClassifyContext,
   file: FileSites,
   site: CallSite,
-  imports: ReadonlyMap<string, ImportBinding>,
 ): ClassifiedSite {
   if (site.shape === 'eval') return unresolved(site, 'eval');
-  if (site.shape === 'computed') return unresolved(site, 'computed_call');
-  if (
-    site.rootKind === 'dynamic_import' ||
-    (site.rootName !== null && file.dynamicImportBindings.has(site.rootName))
-  )
+  if (site.shape === 'computed' || site.shape === 'iife') return unresolved(site, 'computed_call');
+
+  if (site.rootKind === 'dynamic_import') {
+    // `import('x').then(m => …)`: external when the literal specifier is a package.
+    if (
+      site.importSpecifier !== null &&
+      ctx.modules.resolve(site.importSpecifier, file.path).kind === 'external'
+    )
+      return external(site, 'import');
     return unresolved(site, 'dynamic_import');
-  if (site.shape === 'iife')
-    return { site, resolution: 'SYNTACTIC', reason: null, target: null, via: 'local' };
+  }
 
   if (site.shape === 'super') {
     const cls = enclosingClass(file, site);
-    return cls
-      ? { site, resolution: 'SYNTACTIC', reason: null, target: null, via: 'this' }
+    return cls?.heritage
+      ? bindIdentifier(ctx, file, site, cls.heritage, null)
       : unresolved(site, 'unsupported_syntax');
   }
 
-  if (site.rootKind === 'this' && site.shape === 'member' && !site.throughCall) {
+  if (site.rootKind === 'this' || site.rootKind === 'super') {
+    // `super.m()` needs the parent's members (semantic tier); rebound or chained `this` has no static type.
+    if (site.rootKind === 'super' || site.throughCall || site.thisContext !== 'class')
+      return unresolved(site, 'untyped_any');
     const cls = enclosingClass(file, site);
-    const target = cls ? memberTarget(ctx, file.path, cls, site.name ?? '') : null;
+    const target = cls ? memberOf(ctx, file.path, cls.qualifiedName, site.name ?? '') : null;
     return target
-      ? { site, resolution: 'SYNTACTIC', reason: null, target, via: 'this' }
+      ? resolved(site, 'SYNTACTIC', target.id, 'this')
       : unresolved(site, 'untyped_any');
   }
 
   if (site.rootKind === 'identifier' && site.rootName !== null) {
-    const binding = imports.get(site.rootName);
-    if (binding) return viaImport(ctx, file, site, binding);
-    const local = file.functionLike.get(site.rootName);
-    if (local) {
-      if (site.shape === 'identifier')
-        return { site, resolution: 'SYNTACTIC', reason: null, target: local, via: 'local' };
-      const target = site.throughCall
-        ? null
-        : memberTarget(ctx, file.path, site.rootName, site.name ?? '');
-      return target
-        ? { site, resolution: 'SYNTACTIC', reason: null, target, via: 'local' }
-        : unresolved(site, 'untyped_any');
-    }
-    const declared = file.declarations.find(
-      (d) => d.name === site.rootName && d.kind !== 'property',
+    return bindIdentifier(
+      ctx,
+      file,
+      site,
+      site.rootName,
+      site.shape === 'member' ? site.name : null,
     );
-    if (declared) {
-      const target =
-        site.shape === 'member' && !site.throughCall
-          ? memberTarget(ctx, file.path, declared.qualifiedName, site.name ?? '')
-          : null;
-      return target
-        ? { site, resolution: 'SYNTACTIC', reason: null, target, via: 'local' }
-        : unresolved(site, 'untyped_any');
-    }
-    if (file.valueBindings.has(site.rootName)) return unresolved(site, 'untyped_any');
-    if (KNOWN_GLOBALS.has(site.rootName))
-      return { site, resolution: 'EXTERNAL', reason: null, target: null, via: 'global' };
-    return unresolved(site, 'untyped_any');
   }
-  return unresolved(site, 'unsupported_syntax');
+  return unresolved(site, site.throughCall && !site.inError ? 'untyped_any' : 'unsupported_syntax');
 }
 
-export function importMap(file: FileSites): Map<string, ImportBinding> {
-  const map = new Map<string, ImportBinding>();
-  for (const b of file.imports) if (!map.has(b.local)) map.set(b.local, b);
-  return map;
-}
-
-/** Classifies one site with both tiers: SCIP first, then syntax; `parse_timeout` when the semantic indexer skipped the file. */
+/** Classifies one site with both tiers: SCIP first, then syntax. */
 export function classifySite(
   ctx: ClassifyContext,
   file: FileSites,
   site: CallSite,
-  imports: ReadonlyMap<string, ImportBinding>,
 ): ClassifiedSite {
   if (site.shape === 'eval') return unresolved(site, 'eval');
   const semantic = viaScip(ctx, file, site);
   if (semantic) return semantic;
-  const syntactic = classifySyntactic(ctx, file, site, imports);
+  const syntactic = classifySyntactic(ctx, file, site);
+  if (syntactic.resolution !== 'UNRESOLVED') return syntactic;
   if (
-    syntactic.resolution === 'UNRESOLVED' &&
     ctx.semanticSkipped?.has(file.path) &&
-    syntactic.reason !== 'eval' &&
-    syntactic.reason !== 'computed_call' &&
-    syntactic.reason !== 'dynamic_import'
+    (syntactic.reason === 'untyped_any' || syntactic.reason === 'unsupported_syntax')
   ) {
     return { ...syntactic, reason: 'parse_timeout' };
   }
-  if (syntactic.resolution === 'UNRESOLVED' && site.inError)
-    return { ...syntactic, reason: 'unsupported_syntax' };
+  if (site.inError) return { ...syntactic, reason: 'unsupported_syntax' };
   return syntactic;
 }
 
 /** Classifies every call site in a file, in source order. */
 export function classifyFile(ctx: ClassifyContext, file: FileSites): ClassifiedSite[] {
-  const imports = importMap(file);
-  return file.callSites.map((site) => classifySite(ctx, file, site, imports));
+  return file.callSites.map((site) => classifySite(ctx, file, site));
 }

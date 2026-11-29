@@ -1,7 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { classifyFile, createModuleResolver, type ClassifyContext } from '../src/index.js';
+import {
+  classifyFile,
+  createModuleResolver,
+  type ClassifyContext,
+  type FileSites,
+} from '../src/index.js';
 import { sitesOf } from '../test/helpers.js';
 import {
   buildBaseSnapshot,
@@ -9,17 +14,21 @@ import {
   compareToTruth,
   hybridClassifyFile,
   idSurvival,
+  int,
   lineIds,
   linesChanged,
   parseDiffHunks,
   percentile,
   pooledUnresolvedRate,
+  prUnresolvedRate,
   renderRepoSection,
   renderSummaryTable,
   reverseBfs,
   summarize,
   topUnresolvedRoots,
+  touchedSurvival,
   verdictFor,
+  type PrSample,
   type RepoSpikeResult,
 } from './index.js';
 
@@ -78,13 +87,14 @@ export function top() { caller(); helper(); dyn[x](); }
 async function base() {
   const a = await sitesOf('src/a.ts', BASE_A);
   const b = await sitesOf('src/b.ts', BASE_B);
+  const files = new Map<string, FileSites>([
+    ['src/a.ts', a],
+    ['src/b.ts', b],
+  ]);
   const ctx: ClassifyContext = {
     scip: null,
-    modules: createModuleResolver({ files: ['src/a.ts', 'src/b.ts'] }),
-    declarations: new Map([
-      ['src/a.ts', a.declarations],
-      ['src/b.ts', b.declarations],
-    ]),
+    modules: createModuleResolver({ files: [...files.keys()] }),
+    files,
   };
   const classified = new Map([
     ['src/a.ts', classifyFile(ctx, a)],
@@ -198,13 +208,19 @@ describe('hybrid PR-time model', () => {
     );
   });
 
-  it('compares hybrid results with the full index and measures ID survival', async () => {
+  it('compares hybrid results with the full pipeline, splitting carried from fresh sites', async () => {
     const { classified } = await base();
     const truth = classified.get('src/b.ts')!;
     const hybrid = truth.map((c, i) =>
       i === 0
-        ? { ...c, resolution: 'UNRESOLVED' as const, target: null, reason: 'untyped_any' as const }
-        : c,
+        ? {
+            ...c,
+            resolution: 'UNRESOLVED' as const,
+            target: null,
+            reason: 'untyped_any' as const,
+            via: null,
+          }
+        : { ...c, via: 'carry' as const },
     );
     expect(compareToTruth(hybrid, truth)).toEqual({
       sites: 3,
@@ -212,10 +228,19 @@ describe('hybrid PR-time model', () => {
       sameTarget: 1,
       sameResolution: 2,
       missed: 1,
+      freshSites: 1,
+      freshTruthResolved: 1,
+      freshSameTarget: 0,
     });
     expect(compareToTruth([], truth).sites).toBe(0);
+  });
+
+  it('measures ID survival over all and over touched declarations', async () => {
     const before = await sitesOf('src/a.ts', BASE_A);
-    const after = await sitesOf('src/a.ts', `// header\n\n${BASE_A}`);
+    const after = await sitesOf(
+      'src/a.ts',
+      `// header\n\n${BASE_A.replace('return 1', 'return 2')}`,
+    );
     expect(
       idSurvival(
         before.declarations.map((d) => d.id),
@@ -223,6 +248,10 @@ describe('hybrid PR-time model', () => {
       ),
     ).toEqual({ before: 4, survived: 4 });
     expect(idSurvival(lineIds(before), lineIds(after))).toEqual({ before: 4, survived: 0 });
+    const [diff] = parseDiffHunks('diff --git a/src/a.ts b/src/a.ts\n@@ -1 +3 @@\n');
+    expect(touchedSurvival(diff!, before, after)).toEqual({ before: 1, survived: 1 });
+    const moved = await sitesOf('src/b2.ts', BASE_A);
+    expect(touchedSurvival(diff!, before, moved)).toEqual({ before: 1, survived: 0 });
   });
 });
 
@@ -248,7 +277,7 @@ describe('metrics and report', () => {
     const ctx: ClassifyContext = {
       scip: null,
       modules: createModuleResolver({ files: ['src/r.ts'] }),
-      declarations: new Map([['src/r.ts', s.declarations]]),
+      files: new Map([['src/r.ts', s]]),
     };
     const rows = classifyFile(ctx, s);
     expect(topUnresolvedRoots(rows)).toEqual([
@@ -260,18 +289,48 @@ describe('metrics and report', () => {
     expect(topUnresolvedRoots(rows, 1)).toHaveLength(1);
   });
 
-  it('applies the ADR decision rule and percentiles', () => {
+  it('applies the ADR decision rule, percentiles and locale-free number formatting', () => {
     expect(verdictFor(0.15)).toBe('proceed');
     expect(verdictFor(0.2)).toBe('proceed-with-mitigations');
     expect(verdictFor(0.31)).toBe('stop-and-ask');
     expect(percentile([5, 1, 4, 2, 3], 50)).toBe(3);
     expect(percentile([5, 1, 4, 2, 3], 95)).toBe(5);
     expect(percentile([], 95)).toBe(0);
+    expect(int(1234567)).toBe('1,234,567');
+    expect(int(12)).toBe('12');
   });
 
-  it('renders a markdown report', async () => {
+  it('renders a markdown report with consistent denominators and per-mode pooling', async () => {
     const { a, b, classified } = await base();
     const metrics = summarize([a, b], [...classified.values()].flat());
+    const pr: PrSample = {
+      number: 7,
+      sha: 'c'.repeat(40),
+      parent: 'd'.repeat(40),
+      stalenessCommits: 3,
+      changedFiles: 2,
+      changedSourceFiles: 1,
+      linesChanged: 9,
+      timings: {
+        readMs: 1,
+        parseMs: 2,
+        resolveMs: 3,
+        changedSymbolsMs: 1,
+        traverseMs: 4,
+        totalMs: 11,
+      },
+      sites: 5,
+      carried: 3,
+      resolvedFresh: 1,
+      external: 1,
+      unresolved: 1,
+      changedSymbols: 1,
+      reached: 3,
+      maxDepthReached: 2,
+      idSurvival: { before: 4, survived: 4 },
+      touchedIdSurvival: { before: 2, survived: 2 },
+      lineIdSurvival: { before: 4, survived: 1 },
+    };
     const result: RepoSpikeResult = {
       repo: 'demo',
       url: 'https://example.com/demo',
@@ -285,37 +344,21 @@ describe('metrics and report', () => {
         peakRssMb: 512,
         indexBytes: 2_000_000,
         documents: 2,
+        projects: 3,
         install: { ok: true, durationMs: 900, note: null },
         note: null,
       },
       parse: { durationMs: 50, files: 2, bytes: 300 },
       scipCoverage: { files: 2, covered: 1 },
       classifyMs: 5,
+      snapshotTotalMs: 13_000,
+      runnerPeakRssMb: 1500,
       metrics,
       baseGraph: { nodesWithCallers: 2, edges: 4, buildMs: 1 },
-      examples: [{ path: 'src/b.ts', line: 1, callee: 'dyn[x]', reason: 'computed_call' }],
-      prs: [
-        {
-          number: 7,
-          sha: 'c'.repeat(40),
-          parent: 'd'.repeat(40),
-          stalenessCommits: 3,
-          changedFiles: 2,
-          changedSourceFiles: 1,
-          linesChanged: 9,
-          timings: { readMs: 1, parseMs: 2, resolveMs: 3, traverseMs: 4, totalMs: 10 },
-          sites: 4,
-          carried: 3,
-          resolvedSyntactic: 1,
-          external: 0,
-          unresolved: 0,
-          changedSymbols: 1,
-          reached: 3,
-          maxDepthReached: 2,
-          idSurvival: { before: 4, survived: 4 },
-          lineIdSurvival: { before: 4, survived: 1 },
-        },
+      examples: [
+        { path: 'src/b.ts', line: 1, shape: 'computed', name: null, reason: 'computed_call' },
       ],
+      prs: [pr],
       accuracy: [
         {
           pr: 7,
@@ -324,23 +367,35 @@ describe('metrics and report', () => {
           sameTarget: 3,
           sameResolution: 4,
           missed: 0,
+          freshSites: 1,
+          freshTruthResolved: 1,
+          freshSameTarget: 1,
           headIndexMs: 1500,
         },
       ],
     };
+    expect(prUnresolvedRate([pr])).toBe(0.25);
     const md = renderRepoSection(result);
     expect(md).toContain('### demo — no-deps');
     expect(md).toContain('**UNRESOLVED** | **1 (20.0% of in-repo)**');
-    expect(md).toContain('| #7 |');
     expect(md).toContain('1 of 2 parsed files (50.0%)');
+    expect(md).toContain('UNRESOLVED 25.0% of in-repo');
+    expect(md).toContain('| #7 |');
+    expect(md).toContain('Fresh (not carried) same target');
+    expect(md).toContain('| `src/b.ts:2` | computed | — | computed_call |');
+    expect(md).toContain('runner peak RSS 1,500 MB');
     expect(
       renderRepoSection({ ...result, topUnresolvedRoots: [{ root: 'prisma', count: 3 }] }),
     ).toContain('`prisma` 3');
-    expect(md).toContain('Hybrid vs full index');
-    expect(md).toContain('`src/b.ts:2`');
     expect(renderSummaryTable([result])).toContain('proceed-with-mitigations');
-    expect(pooledUnresolvedRate([result])).toBe(0.2);
-    expect(pooledUnresolvedRate([])).toBe(0);
+    const withDeps = {
+      ...result,
+      index: { ...result.index, mode: 'with-deps' as const },
+      metrics: { ...metrics, counts: { ...metrics.counts, UNRESOLVED: 0 } },
+    };
+    expect(pooledUnresolvedRate([result, withDeps], 'no-deps')).toBe(0.2);
+    expect(pooledUnresolvedRate([result, withDeps], 'with-deps')).toBe(0);
+    expect(pooledUnresolvedRate([], 'no-deps')).toBe(0);
     const failed = renderRepoSection({
       ...result,
       index: { ...result.index, ok: false, note: 'OOM', install: null },
@@ -348,6 +403,6 @@ describe('metrics and report', () => {
       accuracy: [],
       examples: [],
     });
-    expect(failed).toContain('failed (OOM)');
+    expect(failed).toContain('failed (OOM) — not used');
   });
 });

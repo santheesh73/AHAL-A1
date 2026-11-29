@@ -2,8 +2,9 @@
 
 **Purpose:** all I/O for indexing a repository (ADR 0009): per-job temp directories, git checkouts, running
 `scip-typescript`, reading source files and the tree-sitter wasm bytes, discovering workspace packages and
-tsconfig aliases, and installing dependencies without running any repo code. It hands only text and bytes to
-the pure `@ahal/core-parser`.
+tsconfig aliases, and (optionally) installing dependencies. Indexing runs no repository code: projects are
+passed to `scip-typescript` explicitly, so no package manager is invoked. It hands only text and bytes to the
+pure `@ahal/core-parser`.
 
 ## Public API
 
@@ -18,8 +19,13 @@ the pure `@ahal/core-parser`.
 
 ## Invariants
 
-- Every child process has a timeout; errors are wrapped in `IndexerError` with context.
-- Dependency installs never run lifecycle scripts (`--ignore-scripts`, `--mode=skip-build`, `YARN_ENABLE_SCRIPTS=0`).
+- Every child process has a timeout and an **allowlisted environment** (`childEnv`): host secrets never reach
+  repository-controlled tools. Git runs with `core.fsmonitor=false` and `core.hooksPath=/dev/null`.
+- Files are read only if they are regular files inside the checkout (no symlinks, no escapes) and under a size cap.
+- Dependency installs skip lifecycle scripts (`--ignore-scripts`, `--ignore-pnpmfile`, `--mode=skip-build`,
+  `YARN_ENABLE_SCRIPTS=0`) **but still execute the package manager the repo selects** (Corepack download or a
+  vendored Yarn) and its configured plugins. Whether production may install dependencies is an open decision
+  (ADR 0002-resolver).
 - Source text is only ever held in memory and passed to the parser; nothing here persists it.
 
 ## B1 spike runner

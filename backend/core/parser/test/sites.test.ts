@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { languageFor } from '../src/index.js';
+import { languageFor, lookupBinding } from '../src/index.js';
 import { getParser, sitesOf } from './helpers.js';
 
 const SRC = `
@@ -120,7 +120,7 @@ describe('extractSites', () => {
     });
     expect(by('obj[key]')).toMatchObject({ shape: 'computed' });
     expect(by('eval')).toMatchObject({ shape: 'eval' });
-    expect(by('() => 1')).toMatchObject({ shape: 'iife' });
+    expect(by('(iife)')).toMatchObject({ shape: 'iife' });
     expect(by('Wrapper.Inner')).toMatchObject({ kind: 'jsx', shape: 'member', name: 'Inner' });
     expect(by('Btn')).toMatchObject({ kind: 'jsx', shape: 'identifier' });
     expect(s.callSites.some((c) => c.callee === 'div')).toBe(false);
@@ -137,9 +137,16 @@ describe('extractSites', () => {
       ['POST', '/items', 'fastify-route'],
     ]);
     expect(s.dynamicImports.map((d) => d.literal)).toEqual(['./lazy', null]);
-    expect([...s.dynamicImportBindings].sort()).toEqual(['m', 'mod']);
-    expect(s.functionLike.get('overload')).toBe('src/app.tsx#overload');
-    expect(s.valueBindings.has('req')).toBe(true);
+    expect(
+      s.bindings.filter((b) => b.kind === 'dynamic_import').map((b) => [b.name, b.specifier]),
+    ).toEqual([
+      ['m', './lazy'],
+      ['mod', null],
+    ]);
+    expect(s.bindings.find((b) => b.name === 'overload')?.declId).toBe('src/app.tsx#overload');
+    expect(s.bindings.some((b) => b.name === 'req' && b.kind === 'value' && b.scope !== null)).toBe(
+      true,
+    );
     expect(s.errorNodes).toBe(0);
   });
 
@@ -205,20 +212,71 @@ describe('extractSites', () => {
   it('is deterministic', async () => {
     const a = await sitesOf('src/app.tsx', SRC);
     const b = await sitesOf('src/app.tsx', SRC);
-    expect(
-      JSON.stringify({
-        ...a,
-        functionLike: [...a.functionLike],
-        valueBindings: [...a.valueBindings],
-        dynamicImportBindings: [...a.dynamicImportBindings],
-      }),
-    ).toBe(
-      JSON.stringify({
-        ...b,
-        functionLike: [...b.functionLike],
-        valueBindings: [...b.valueBindings],
-        dynamicImportBindings: [...b.dynamicImportBindings],
-      }),
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it('scopes bindings lexically: parameters shadow imports, nested functions stay local', async () => {
+    const s = await sitesOf(
+      'src/scope.ts',
+      `import { format } from './a';
+items.map((format) => format());
+format();
+function outer() { function helper() {} helper(); }
+function useIt() { helper(); }
+try {} catch (err) { err.log(); }
+`,
     );
+    const at = (callee: string, nth = 0) =>
+      s.callSites.filter((c) => c.callee === callee)[nth]!.nameAt;
+    expect(lookupBinding(s, 'format', at('format', 0))).toMatchObject({ kind: 'value' });
+    expect(lookupBinding(s, 'format', at('format', 1))).toMatchObject({
+      imported: 'format',
+      specifier: './a',
+    });
+    expect(lookupBinding(s, 'helper', at('helper', 0))).toMatchObject({
+      kind: 'function',
+      declId: 'src/scope.ts#outer.helper',
+    });
+    expect(lookupBinding(s, 'helper', at('helper', 1))).toBeNull();
+    expect(lookupBinding(s, 'err', at('err.log'))).toMatchObject({ kind: 'value' });
+  });
+
+  it('keeps callback locals out of the symbol table and tracks this-binding and heritage', async () => {
+    const s = await sitesOf(
+      'src/k.ts',
+      `describe('x', () => { const result = 1; it('y', () => { const result = 2; }); });
+export class K extends Base.Inner {
+  handler = () => this.run();
+  run() { this.go(); [1].map(function () { this.go(); }); [1].map(() => this.go()); }
+  go() {}
+}`,
+    );
+    expect(s.declarations.map((d) => d.id)).toEqual([
+      'src/k.ts#K',
+      'src/k.ts#K.handler',
+      'src/k.ts#K.run',
+      'src/k.ts#K.go',
+    ]);
+    expect(s.declarations[0]!.heritage).toBe('Base');
+    expect(
+      s.callSites.filter((c) => c.callee.startsWith('this.')).map((c) => c.thisContext),
+    ).toEqual(['class', 'class', 'rebound', 'class']);
+  });
+
+  it('reads aliased CommonJS destructuring and import-equals', async () => {
+    const s = await sitesOf(
+      'src/cjs.ts',
+      "const { a: b, c } = require('m');\nimport fs = require('fs');\n",
+    );
+    expect(s.imports).toEqual([
+      { local: 'b', imported: 'a', specifier: 'm', typeOnly: false },
+      { local: 'c', imported: 'c', specifier: 'm', typeOnly: false },
+      { local: 'fs', imported: '*', specifier: 'fs', typeOnly: false },
+    ]);
+  });
+
+  it('never keeps function bodies as callee text', async () => {
+    const s = await sitesOf('src/i.ts', '(function secret() { return 42; })();');
+    expect(s.callSites[0]).toMatchObject({ shape: 'iife', callee: '(iife)' });
   });
 });

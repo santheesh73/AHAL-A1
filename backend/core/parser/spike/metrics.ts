@@ -2,6 +2,7 @@
 import type { UnresolvedReason } from '@ahal/contracts';
 
 import type { ClassifiedSite, SiteResolution } from '../src/classify.js';
+import { compareStrings } from '../src/order.js';
 import type { FileSites } from '../src/sites.js';
 
 export const UNRESOLVED_REASONS: readonly UnresolvedReason[] = [
@@ -105,7 +106,7 @@ export function summarize(
     semanticRate: round4(ratio(counts.SEMANTIC, internal)),
     syntacticRate: round4(ratio(counts.SYNTACTIC, internal)),
     externalShare: round4(ratio(counts.EXTERNAL, counts.total)),
-    byShape: Object.fromEntries(Object.entries(byShape).sort(([a], [b]) => a.localeCompare(b))),
+    byShape: Object.fromEntries(Object.entries(byShape).sort(([a], [b]) => compareStrings(a, b))),
   };
 }
 
@@ -125,6 +126,6 @@ export function topUnresolvedRoots(
   }
   return [...counts]
     .map(([root, count]) => ({ root, count }))
-    .sort((a, b) => b.count - a.count || a.root.localeCompare(b.root))
+    .sort((a, b) => b.count - a.count || compareStrings(a.root, b.root))
     .slice(0, n);
 }

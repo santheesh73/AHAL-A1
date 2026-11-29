@@ -1,16 +1,31 @@
-// Repo layout discovery: workspace packages, tsconfig path aliases, package manager.
-import { readFile } from 'node:fs/promises';
-import { dirname, join, posix } from 'node:path';
+// Repo layout discovery: workspace packages (with their declared entry points), tsconfig path aliases
+// (following relative `extends`), TypeScript projects and the package manager. Reads only regular files
+// inside the checkout.
+import { posix } from 'node:path';
 
 import { z } from 'zod';
 
 import type { PathAlias, WorkspacePackage } from '@ahal/core-parser';
 
+import { readInside } from './files.js';
+
+const MAX_CONFIG_BYTES = 1_000_000;
+
+const Condition: z.ZodType<unknown> = z.lazy(() =>
+  z.union([z.string(), z.array(Condition), z.record(z.string(), Condition), z.null()]),
+);
 const PackageJson = z.looseObject({
   name: z.string().optional(),
   packageManager: z.string().optional(),
+  source: z.string().optional(),
+  types: z.string().optional(),
+  typings: z.string().optional(),
+  module: z.string().optional(),
+  main: z.string().optional(),
+  exports: Condition.optional(),
 });
 const Tsconfig = z.looseObject({
+  extends: z.union([z.string(), z.array(z.string())]).optional(),
   compilerOptions: z
     .looseObject({
       baseUrl: z.string().optional(),
@@ -47,14 +62,53 @@ export function stripJsonc(text: string): string {
   return out.replace(/,(\s*[}\]])/g, '$1');
 }
 
-const readJson = async (root: string, path: string): Promise<unknown> => {
+async function readJson(root: string, path: string): Promise<unknown> {
+  const read = await readInside(root, path, MAX_CONFIG_BYTES);
+  if (read.kind !== 'text') return null;
   try {
-    return JSON.parse(stripJsonc(await readFile(join(root, path), 'utf8')));
+    return JSON.parse(stripJsonc(read.text));
   } catch {
     return null;
   }
-};
+}
 
+const dirOf = (path: string) => (posix.dirname(path) === '.' ? '' : posix.dirname(path));
+const within = (dir: string, rel: string) =>
+  posix.normalize(posix.join(dir, rel)).replace(/^\.\//, '');
+
+const CONDITION_ORDER = [
+  'source',
+  'types',
+  'typings',
+  'import',
+  'module',
+  'default',
+  'require',
+  'node',
+];
+
+/** First file a conditional-exports value points to, by condition preference (`source`/`types` first). */
+export function pickExport(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const hit = pickExport(v);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of CONDITION_ORDER)
+      if (key in record) {
+        const hit = pickExport(record[key]);
+        if (hit) return hit;
+      }
+  }
+  return null;
+}
+
+/** Workspace packages with the entry files their package.json declares (ordered by preference). */
 export async function discoverWorkspacePackages(
   root: string,
   files: readonly string[],
@@ -64,13 +118,84 @@ export async function discoverWorkspacePackages(
     (f) => /(^|\/)package\.json$/.test(f) && !f.includes('node_modules/'),
   )) {
     const parsed = PackageJson.safeParse(await readJson(root, path));
-    if (parsed.success && parsed.data.name)
-      out.push({ name: parsed.data.name, dir: dirname(path) === '.' ? '' : dirname(path) });
+    if (!parsed.success) continue;
+    const pkg = parsed.data;
+    const name = pkg.name;
+    if (!name) continue;
+    const dir = dirOf(path);
+    const exportsField = pkg.exports;
+    const isSubpathMap =
+      exportsField !== null &&
+      typeof exportsField === 'object' &&
+      !Array.isArray(exportsField) &&
+      Object.keys(exportsField).some((k) => k.startsWith('.'));
+    const rootExport = isSubpathMap ? (exportsField as Record<string, unknown>)['.'] : exportsField;
+    const entries = [
+      pkg.source,
+      pickExport(rootExport),
+      pkg.types,
+      pkg.typings,
+      pkg.module,
+      pkg.main,
+    ]
+      .filter((e): e is string => typeof e === 'string' && e.length > 0)
+      .map((e) => within(dir, e));
+    const subpaths: Record<string, string> = {};
+    if (isSubpathMap) {
+      for (const [key, value] of Object.entries(exportsField as Record<string, unknown>)) {
+        if (key === '.' || !key.startsWith('./')) continue;
+        const target = pickExport(value);
+        if (target) subpaths[key] = within(dir, target);
+      }
+    }
+    out.push({ name, dir, entries: [...new Set(entries)], subpaths });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name) || a.dir.localeCompare(b.dir));
+  return out.sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : a.dir < b.dir ? -1 : a.dir > b.dir ? 1 : 0,
+  );
 }
 
-/** `paths` from every tsconfig*.json, scoped to the tsconfig's directory, targets made repo-relative. */
+interface ResolvedTsconfig {
+  baseUrl: string | null; // repo-relative
+  paths: Record<string, string[]> | null;
+  pathsDir: string;
+}
+
+async function loadTsconfig(
+  root: string,
+  path: string,
+  depth = 0,
+  seen = new Set<string>(),
+): Promise<ResolvedTsconfig | null> {
+  if (depth > 6 || seen.has(path)) return null;
+  seen.add(path);
+  const parsed = Tsconfig.safeParse(await readJson(root, path));
+  if (!parsed.success) return null;
+  const dir = dirOf(path);
+  // Inherit from relative `extends` (package extends live in node_modules and are not followed).
+  let base: ResolvedTsconfig = { baseUrl: null, paths: null, pathsDir: dir };
+  const parents =
+    typeof parsed.data.extends === 'string' ? [parsed.data.extends] : (parsed.data.extends ?? []);
+  for (const ext of parents) {
+    if (!ext.startsWith('.')) continue;
+    const target = within(dir, ext.endsWith('.json') ? ext : `${ext}.json`);
+    const inherited = await loadTsconfig(root, target, depth + 1, seen);
+    if (inherited)
+      base = {
+        ...base,
+        ...(inherited.baseUrl !== null ? { baseUrl: inherited.baseUrl } : {}),
+        ...(inherited.paths ? { paths: inherited.paths, pathsDir: inherited.pathsDir } : {}),
+      };
+  }
+  const options = parsed.data.compilerOptions;
+  return {
+    baseUrl: options?.baseUrl !== undefined ? within(dir, options.baseUrl) : base.baseUrl,
+    paths: options?.paths ?? base.paths,
+    pathsDir: options?.paths ? dir : base.pathsDir,
+  };
+}
+
+/** `paths` from every tsconfig*.json (with inherited ones), scoped to the tsconfig's directory, targets repo-relative. */
 export async function discoverPathAliases(
   root: string,
   files: readonly string[],
@@ -79,23 +204,33 @@ export async function discoverPathAliases(
   for (const path of files.filter(
     (f) => /(^|\/)tsconfig[^/]*\.json$/.test(f) && !f.includes('node_modules/'),
   )) {
-    const parsed = Tsconfig.safeParse(await readJson(root, path));
-    const paths = parsed.success ? parsed.data.compilerOptions?.paths : undefined;
-    if (!paths) continue;
-    const dir = dirname(path) === '.' ? '' : dirname(path);
-    const baseUrl = posix.join(
-      dir,
-      parsed.success ? (parsed.data.compilerOptions?.baseUrl ?? '.') : '.',
-    );
-    for (const [pattern, targets] of Object.entries(paths)) {
+    const config = await loadTsconfig(root, path);
+    if (!config?.paths) continue;
+    const dir = dirOf(path);
+    const base = config.baseUrl ?? config.pathsDir;
+    for (const [pattern, targets] of Object.entries(config.paths)) {
       out.push({
         pattern,
-        targets: targets.map((t) => posix.normalize(posix.join(baseUrl, t)).replace(/^\.\//, '')),
+        targets: targets.map((t) => within(base, t)),
         ...(dir ? { scope: dir } : {}),
       });
     }
   }
   return out;
+}
+
+/** TypeScript projects to index: workspace-package directories with a tsconfig.json, plus the root's. */
+export function discoverTsProjects(files: readonly string[]): string[] {
+  const tsconfigDirs = new Set(
+    files.filter((f) => /(^|\/)tsconfig\.json$/.test(f) && !f.includes('node_modules/')).map(dirOf),
+  );
+  const packageDirs = new Set(
+    files.filter((f) => /(^|\/)package\.json$/.test(f) && !f.includes('node_modules/')).map(dirOf),
+  );
+  const projects = [...tsconfigDirs]
+    .filter((d) => d === '' || packageDirs.has(d))
+    .map((d) => (d === '' ? '.' : d));
+  return projects.sort();
 }
 
 export type PackageManager = 'pnpm' | 'yarn' | 'npm';

@@ -55,19 +55,41 @@ export function decodeScipIndex(bytes: Uint8Array): ScipLookup {
   };
 }
 
+/** `scip-typescript npm <package> <version> <descriptors>` → its parts (null for local or malformed symbols). */
+function scipParts(symbol: string): { pkg: string; descriptors: string } | null {
+  if (isLocalSymbol(symbol)) return null;
+  const parts = symbol.split(' ');
+  if (parts.length < 5) return null;
+  return { pkg: parts[2]!, descriptors: parts.slice(4).join(' ') };
+}
+
+/** Package name of a global SCIP symbol (`@trpc/server`), or null. */
+export const scipPackage = (symbol: string): string | null => scipParts(symbol)?.pkg ?? null;
+
+const FILE_DESCRIPTOR = /^((?:[^`/]+\/|`[^`]+`\/)*?)`([^`]+\.(?:[mc]?[jt]sx?|d\.ts))`\//;
+
+/** Package-relative source file a SCIP symbol is defined in (`src/core/router.ts`), or null. */
+export function scipDescriptorPath(symbol: string): string | null {
+  const p = scipParts(symbol);
+  if (!p) return null;
+  const m = FILE_DESCRIPTOR.exec(p.descriptors);
+  return m ? `${m[1]!.replace(/`/g, '')}${m[2]!}` : null;
+}
+
 /**
  * Readable name from a SCIP global symbol's descriptors, used when no tree-sitter declaration sits at the
  * definition (e.g. object-literal members): `src/\`a.ts\`/Foo#bar().` → `Foo.bar`.
  */
 export function scipDescriptorName(symbol: string): string {
-  const parts = symbol.split(' ');
-  const descriptors = parts.slice(4).join(' ');
-  const afterFile = descriptors.replace(/^.*`[^`]+`\//, '');
+  const p = scipParts(symbol);
+  const descriptors = p ? p.descriptors : symbol;
+  const m = FILE_DESCRIPTOR.exec(descriptors);
+  const afterFile = m ? descriptors.slice(m[0].length) : descriptors;
   return afterFile
     .replace(/\(\+?\d*\)\.?/g, '')
     .replace(/\[[^\]]*\]/g, '')
     .split(/[#./:]/)
-    .map((s) => s.replace(/`/g, ''))
+    .map((x) => x.replace(/`/g, ''))
     .filter(Boolean)
     .join('.');
 }

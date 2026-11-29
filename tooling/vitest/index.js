@@ -29,7 +29,7 @@ function provideFiles(files) {
   );
 }
 
-/** @param {{ coverage?: boolean; provideFiles?: Record<string, string>; include?: string[] }} [options] */
+/** @param {{ coverage?: boolean; coverageInclude?: string[]; provideFiles?: Record<string, string>; include?: string[] }} [options] */
 export function unitConfig(options = {}) {
   return defineConfig({
     resolve,
@@ -43,8 +43,8 @@ export function unitConfig(options = {}) {
       coverage: {
         enabled: options.coverage === true,
         provider: 'v8',
-        include: ['src/**/*.ts'],
-        exclude: ['src/**/*.test.ts'],
+        include: options.coverageInclude ?? ['src/**/*.ts'],
+        exclude: ['**/*.test.ts'],
         reporter: ['text-summary', 'lcov'],
         thresholds: options.coverage === true ? { lines: 90 } : undefined,
       },

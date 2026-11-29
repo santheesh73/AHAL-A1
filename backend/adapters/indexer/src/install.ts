@@ -1,6 +1,10 @@
-// Installs a checkout's dependencies WITHOUT running lifecycle scripts (third-party code never executes).
+// Dependency installs. Lifecycle scripts are disabled, but an install still runs the package manager the
+// repository chooses (Corepack download or a vendored Yarn) and, for Yarn Berry, its configured plugins:
+// it executes repository-controlled tooling. Whether AHAL may do this in production is a product decision
+// (ADR 0002-resolver); the B1 spike measures both with and without.
 import { execa } from 'execa';
 
+import { childEnv } from './env.js';
 import type { PackageManager } from './workspace.js';
 
 export interface InstallResult {
@@ -12,7 +16,16 @@ export interface InstallResult {
 export const installCommand = (pm: PackageManager): [string, string[]] => {
   switch (pm) {
     case 'pnpm':
-      return ['pnpm', ['install', '--frozen-lockfile', '--ignore-scripts', '--reporter=silent']];
+      return [
+        'pnpm',
+        [
+          'install',
+          '--frozen-lockfile',
+          '--ignore-scripts',
+          '--ignore-pnpmfile',
+          '--reporter=silent',
+        ],
+      ];
     case 'yarn':
       return ['yarn', ['install', '--immutable', '--mode=skip-build']];
     case 'npm':
@@ -36,14 +49,16 @@ export async function installDependencies(
     timeout: options.timeoutMs ?? 45 * 60_000,
     reject: false,
     all: true,
-    env: {
+    extendEnv: false,
+    env: childEnv({
       COREPACK_ENABLE_DOWNLOAD_PROMPT: '0',
       YARN_ENABLE_SCRIPTS: '0',
       YARN_ENABLE_TELEMETRY: '0',
+      npm_config_ignore_scripts: 'true',
       CI: '1',
       HUSKY: '0',
       ...options.env,
-    },
+    }),
   });
   const durationMs = performance.now() - started;
   return {
