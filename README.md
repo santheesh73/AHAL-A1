@@ -6,7 +6,8 @@ and the tests to run, computed from a deterministic code graph and the repo's gi
 ## Prerequisites
 
 - Node.js 26 (Active LTS; `>=22` supported) — see `.nvmrc`
-- pnpm via Corepack (`corepack enable`; the version is pinned in `package.json`)
+- pnpm via Corepack (the version is pinned in `package.json`). Node ≥ 25 no longer bundles Corepack:
+  run `npm install -g corepack` first
 - Docker (Postgres 16 and Redis 7 for local development and integration tests)
 - Python 3.12 and [uv](https://docs.astral.sh/uv/) for `backend/calibration`
 
@@ -27,7 +28,7 @@ with `API_SERVE_MOCKS=true` to serve the contract mocks instead.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm ci` | lint → typecheck → depcruise → contracts:check → test → build |
+| `pnpm run ci` | lint → typecheck → depcruise → contracts:check → test → build (`run` is required: pnpm ≥ 11 reserves `pnpm ci` for a clean install) |
 | `pnpm test` / `pnpm test:int` | Unit tests / integration tests (Testcontainers, needs Docker) |
 | `pnpm contracts:build` | Regenerate `openapi.yaml` and generated types, validate every mock |
 | `pnpm depcruise` | Architecture rules (pure core, LLM isolation, contract leaf) |

@@ -17,5 +17,6 @@ PRD FR-24: the prediction engine must be deterministic and auditable — same in
 ## Consequences
 
 - The integrity rule is a failing test, shown failing in B0 for a core → `@ahal/db` import and an `openai` import outside `adapters/llm`.
-- Core packages also forbid `Date.now()`/randomness by convention and review (not yet lint-enforced; see B0 report).
+- Determinism is lint-enforced too: ESLint forbids `Date.now()`, `new Date()`, `Math.random()`, `performance.now()`,
+  `process.hrtime` and `crypto.randomUUID` in `backend/core/**/src`.
 - New I/O packages must be added to the forbidden list when introduced.

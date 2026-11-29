@@ -31,9 +31,17 @@ jobs:
           git show origin/main:shared/contracts/openapi.yaml > /tmp/base.yaml 2>/dev/null || echo 'openapi: 3.1.0
           info: { title: empty, version: "0" }
           paths: {}' > /tmp/base.yaml
+          set +e
           docker run --rm -v /tmp:/base -v "$PWD/shared/contracts:/head" tufin/oasdiff:v1.41.0 \
-            breaking /base/base.yaml /head/openapi.yaml --format markdown > /tmp/breaking.md || true
-          if [ -s /tmp/breaking.md ]; then echo "breaking=true" >> "$GITHUB_OUTPUT"; else echo "breaking=false" >> "$GITHUB_OUTPUT"; fi
+            breaking /base/base.yaml /head/openapi.yaml --format markdown --fail-on ERR > /tmp/breaking.md
+          code=$?
+          set -e
+          # oasdiff exits 1 when an ERR-level (breaking) change exists, 0 otherwise.
+          case "$code" in
+            0) echo "breaking=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "breaking=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::oasdiff failed (exit $code)"; exit "$code" ;;
+          esac
 
       - name: Comment the report on the PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -45,7 +53,7 @@ jobs:
             const marker = '<!-- ahal-oasdiff -->';
             const report = fs.existsSync('/tmp/breaking.md') ? fs.readFileSync('/tmp/breaking.md', 'utf8').trim() : '';
             const body = [marker, '### Contract breaking-change report (oasdiff vs main)', '',
-              report || 'No breaking changes detected.', '',
+              report || 'No changes detected.', '',
               process.env.BREAKING === 'true' ? 'Breaking changes need the `breaking-contract` label and a same-day frontend update (Contract.md §16).' : ''].join('\n');
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;

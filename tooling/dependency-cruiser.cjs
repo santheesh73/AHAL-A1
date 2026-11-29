@@ -4,6 +4,10 @@
 /** Matches an npm package by name, whether resolved into node_modules or left unresolved. */
 const pkg = (names) => [`^(${names})`, `(^|/)node_modules/(${names})`];
 
+/** Backend workspace packages core must never import (matched by name even when unresolvable). */
+const BACKEND_PACKAGES =
+  '^@ahal/(db|github|history|outcomes|llm|api|worker|cli|config|observability|queues|errors)(/|$)';
+
 const NODE_IO_BUILTINS =
   '^(node:)?(fs|fs/promises|net|http|https|http2|child_process|dgram|worker_threads|cluster|dns|tls|inspector)$';
 
@@ -25,7 +29,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^backend/core/' },
       to: {
-        path: ['^backend/(adapters|apps|lib)/', NODE_IO_BUILTINS],
+        path: ['^backend/(adapters|apps|lib)/', BACKEND_PACKAGES, NODE_IO_BUILTINS],
       },
     },
     {

@@ -51,6 +51,35 @@ export default tseslint.config(
     },
   },
   {
+    // Determinism (CLAUDE.md rule 6, PRD NFR-07): no clocks or randomness in the pure core.
+    files: ['backend/core/**/src/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Date',
+          property: 'now',
+          message: 'Core must be deterministic: pass time in as an input.',
+        },
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Core must be deterministic: use a seeded PRNG passed in.',
+        },
+        { object: 'performance', property: 'now', message: 'Core must be deterministic.' },
+        { object: 'process', property: 'hrtime', message: 'Core must be deterministic.' },
+        { object: 'crypto', property: 'randomUUID', message: 'Core must be deterministic.' },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: 'Core must be deterministic: `new Date()` reads the wall clock.',
+        },
+      ],
+    },
+  },
+  {
     // CLIs and scripts talk to the terminal on purpose.
     files: [
       'backend/apps/cli/**',

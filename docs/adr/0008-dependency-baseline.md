@@ -17,10 +17,10 @@ peer compatibility.
 | Item | Version | Notes |
 | --- | --- | --- |
 | Node.js | `.nvmrc` = **26** (Lithium, Active LTS since Oct 2026); `engines.node >=22` | Verified locally on 22.23.5 (container) — see B0 report |
-| pnpm | **12.23.0** via Corepack (`packageManager`) | Build scripts are denied explicitly in `pnpm-workspace.yaml` (`allowBuilds`): esbuild, cpu-features, ssh2, msgpackr-extract, protobufjs — all optional |
+| pnpm | **12.23.0** via Corepack (`packageManager`); Dockerfiles install it with `npm i -g pnpm@12.23.0` because Node ≥ 25 no longer ships Corepack | Build scripts are denied explicitly in `pnpm-workspace.yaml` (`allowBuilds`): esbuild, cpu-features, ssh2, msgpackr-extract, protobufjs — all optional |
 | Turborepo | 2.11.13 | `envMode: loose` so Testcontainers/Docker env vars reach tasks |
 | TypeScript | **5.9.3** — *not* 7.0.2 | TS 7 is the native (Go) compiler without the JS API; `typescript-eslint` 8.74 needs `<6.1` and `openapi-typescript` 7.13 needs `^5` |
-| Python | 3.12.13 via uv 0.11.32 | pytest 9.2.0, ruff 0.17.6, hatchling 1.33.0 (`uv.lock`) |
+| Python | 3.12.13 via uv 0.11.32 | pytest 9.2.0, ruff 0.17.6, hatchling 1.33.0 (`uv.lock`); the calibration image installs uv from PyPI |
 
 ### Coupled sets (checked)
 
@@ -46,6 +46,9 @@ peer compatibility.
 No LLM SDK is installed (B10).
 
 ## Consequences
+
+- `pnpm ci` is a pnpm built-in (clean install) in pnpm ≥ 11 and an error in pnpm 10, so the root `ci` script
+  must be run as `pnpm run ci`.
 
 - Upgrades are deliberate PRs that update this ADR; Renovate-style bumps must keep the coupled sets in step.
 - Moving to TypeScript 7 waits for `typescript-eslint` and `openapi-typescript` support.

@@ -4,16 +4,16 @@
 ARG NODE_VERSION=26
 
 FROM node:${NODE_VERSION}-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+# Node ≥ 25 no longer bundles Corepack: install the pnpm and turbo versions pinned in package.json.
+RUN npm install -g pnpm@12.23.0 turbo@2.11.13
 WORKDIR /repo
 
 FROM base AS prune
 COPY . .
-RUN npm install -g turbo@2.11.13 && turbo prune @ahal/worker --docker
+RUN turbo prune @ahal/worker --docker
 
 FROM base AS build
-RUN npm install -g turbo@2.11.13
 COPY --from=prune /repo/out/json/ ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ ./
