@@ -1,0 +1,19 @@
+# Backend roadmap
+
+Source of milestone scope: [`docs/agents/prompts/BACKEND-KICKOFF.md`](../agents/prompts/BACKEND-KICKOFF.md) §7.
+Status values: `todo` · `in-progress` · `done` · `blocked`.
+
+| Milestone | Status | Branch | Report | Gate evidence |
+| --- | --- | --- | --- | --- |
+| B0 · Foundation & skeleton | done | `be/b0-foundation` | [B0.md](./B0.md) | `pnpm run ci`, `pnpm test:int`, `pnpm calibration:test` green; depcruise and contracts:check shown failing then passing (B0.md §Phase 5) |
+| B1 · Resolver spike | in-progress | `be/b1-resolver-spike` | — | — |
+| B2 · Graph store + impact engine | todo | — | — | — |
+| B3 · History miner + SZZ | todo | — | — | — |
+| B4 · Risk score + test selection | todo | — | — | — |
+| B5 · Backtest + mutation benchmark | todo | — | — | — |
+| B6 · GitHub App | todo | — | — | — |
+| B7 · Dashboard REST API | todo | — | — | — |
+| B8 · Outcome tracker | todo | — | — | — |
+| B9 · Hardening for private beta | todo | — | — | — |
+| B10 · Calibration + LLM summary | todo | — | — | — |
+| B11 · GitHub Actions (coverage, enforced test selection) | todo | — | — | — |
