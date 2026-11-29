@@ -3,8 +3,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
-const targets = ['backend', 'shared', 'evaluation'];
-if (existsSync(new URL('../frontend/package.json', import.meta.url))) targets.push('frontend');
+const root = new URL('../', import.meta.url);
+const targets = ['backend', 'shared', 'evaluation'].filter((dir) => existsSync(new URL(dir, root)));
+if (existsSync(new URL('frontend/package.json', root))) targets.push('frontend');
 
 const result = spawnSync(
   'pnpm',

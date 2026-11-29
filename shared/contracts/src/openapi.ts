@@ -1,9 +1,8 @@
 // Builds the OpenAPI 3.1 document from the endpoint registry (ADR 0005: Zod is the source of truth).
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
+import type { z } from 'zod';
 
 import { endpoints, API_PREFIX, type AuthMode, type EndpointDef } from './endpoints.js';
-
-import type { z } from 'zod';
 
 export const CONTRACT_VERSION = '1.2.0';
 

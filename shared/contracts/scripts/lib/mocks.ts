@@ -9,7 +9,6 @@ import {
   validateMock,
 } from '../../src/index.js';
 import { renderGraphFixtures } from '../gen-graph-fixtures.js';
-
 import { MOCKS_DIR } from './paths.js';
 
 const readJson = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'));

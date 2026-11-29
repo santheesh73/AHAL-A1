@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 
 import { endpoints, ERROR_MOCK_STATUSES } from '../../src/index.js';
-
 import { CONTRACT_MD } from './paths.js';
 
 const section = (md: string, n: number): string => {

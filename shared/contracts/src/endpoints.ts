@@ -1,5 +1,7 @@
 // The endpoint registry: one entry per endpoint in Contract.md §5 (E01–E16, S01–S04), in order.
 // It drives OpenAPI generation, API route registration, mock validation and contract tests.
+import type { z } from 'zod';
+
 import {
   AccuracyResponseSchema,
   CreateDismissalRequestSchema,
@@ -37,8 +39,6 @@ import {
   WebhookPayloadSchema,
   type ErrorCode,
 } from './schemas/index.js';
-
-import type { z } from 'zod';
 
 export type AuthMode = 'none' | 'session' | 'session+csrf' | 'admin' | 'signature' | 'internal';
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';

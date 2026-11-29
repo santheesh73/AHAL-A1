@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+
+import { ConfigError, loadApiConfig, loadWorkerConfig } from './index.js';
+
+const valid = {
+  NODE_ENV: 'test',
+  DATABASE_URL: 'postgres://ahal:ahal@localhost:5432/ahal',
+  REDIS_URL: 'redis://localhost:6379',
+  WEB_ORIGIN: 'http://localhost:5173',
+  SESSION_SECRET: 's'.repeat(32),
+  GITHUB_WEBHOOK_SECRET: 'super-secret-webhook-value',
+};
+
+describe('loadApiConfig', () => {
+  it('parses a valid environment with defaults', () => {
+    const c = loadApiConfig({ ...valid, GITHUB_APP_ID: '', METRICS_TOKEN: '' });
+    expect(c.API_PORT).toBe(4000);
+    expect(c.API_SERVE_MOCKS).toBe(false);
+    expect(c.GITHUB_APP_ID).toBeUndefined();
+    expect(c.LOG_LEVEL).toBe('info');
+    expect(c.TRUST_PROXY).toBe(0);
+  });
+
+  it('lists every missing or invalid variable, never their values', () => {
+    try {
+      loadApiConfig({
+        SESSION_SECRET: 'tooShortSecretValue',
+        API_PORT: 'abc',
+        WEB_ORIGIN: 'not a url',
+      });
+      expect.fail('should throw');
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConfigError);
+      const msg = (e as ConfigError).message;
+      expect(msg).toContain('DATABASE_URL is required but not set');
+      expect(msg).toContain('GITHUB_WEBHOOK_SECRET is required but not set');
+      expect(msg).toContain('SESSION_SECRET');
+      expect(msg).toContain('API_PORT');
+      expect(msg).toContain('WEB_ORIGIN');
+      expect(msg).not.toContain('tooShortSecretValue');
+    }
+  });
+
+  it('refuses API_SERVE_MOCKS in production', () => {
+    expect(() =>
+      loadApiConfig({ ...valid, NODE_ENV: 'production', API_SERVE_MOCKS: 'true' }),
+    ).toThrow(/API_SERVE_MOCKS must be false when NODE_ENV=production/);
+    expect(loadApiConfig({ ...valid, API_SERVE_MOCKS: 'true' }).API_SERVE_MOCKS).toBe(true);
+  });
+});
+
+describe('loadWorkerConfig', () => {
+  it('defaults concurrency to 4 and bounds it', () => {
+    expect(loadWorkerConfig({ REDIS_URL: 'redis://localhost:6379' }).WORKER_CONCURRENCY).toBe(4);
+    expect(() => loadWorkerConfig({ REDIS_URL: 'redis://x', WORKER_CONCURRENCY: '0' })).toThrow(
+      ConfigError,
+    );
+  });
+});

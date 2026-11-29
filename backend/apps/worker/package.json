@@ -1,0 +1,47 @@
+{
+  "name": "@ahal/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BullMQ workers for every queue.",
+  "exports": {
+    ".": {
+      "@ahal/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "dev": "tsx watch --conditions=@ahal/source --env-file-if-exists=../../../.env src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@ahal/config": "workspace:*",
+    "@ahal/observability": "workspace:*",
+    "@ahal/queues": "workspace:*",
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.0"
+  },
+  "devDependencies": {
+    "@ahal/eslint-config": "workspace:*",
+    "@ahal/tsconfig": "workspace:*",
+    "@ahal/vitest-config": "workspace:*",
+    "@testcontainers/redis": "12.2.2",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "pino": "10.4.0",
+    "pino-pretty": "13.2.0",
+    "testcontainers": "12.2.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

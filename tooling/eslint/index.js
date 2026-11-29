@@ -30,6 +30,7 @@ export default tseslint.config(
       },
     },
     plugins: { 'import-x': importX },
+    settings: { 'import-x/internal-regex': '^@ahal/' },
     rules: {
       'no-console': 'error',
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
@@ -42,9 +43,7 @@ export default tseslint.config(
       'import-x/order': [
         'error',
         {
-          groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index', 'type'],
-          pathGroups: [{ pattern: '@ahal/**', group: 'internal' }],
-          pathGroupsExcludedImportTypes: ['builtin'],
+          groups: ['builtin', 'external', 'internal', ['parent', 'sibling', 'index']],
           'newlines-between': 'always',
           alphabetize: { order: 'asc', caseInsensitive: true },
         },

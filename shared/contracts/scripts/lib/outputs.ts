@@ -3,7 +3,6 @@ import openapiTS, { astToString } from 'openapi-typescript';
 import { stringify } from 'yaml';
 
 import { buildOpenApiDocument, endpoints, fullPath } from '../../src/index.js';
-
 import type { OutputFile } from './paths.js';
 
 const BANNER =

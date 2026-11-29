@@ -1,0 +1,38 @@
+{
+  "name": "@ahal/github",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub App adapter: webhook verification, checks, comments.",
+  "exports": {
+    ".": {
+      "@ahal/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ahal/contracts": "workspace:*",
+    "@ahal/errors": "workspace:*",
+    "@octokit/webhooks-methods": "6.0.0"
+  },
+  "devDependencies": {
+    "@ahal/eslint-config": "workspace:*",
+    "@ahal/tsconfig": "workspace:*",
+    "@ahal/vitest-config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

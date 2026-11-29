@@ -1,0 +1,79 @@
+// Integration: one job per queue against Redis 7 (Testcontainers); every job completes.
+import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import { QueueEvents } from 'bullmq';
+import { pino } from 'pino';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  createQueue,
+  createRedisConnection,
+  QUEUE_NAMES,
+  type JobPayload,
+  type QueueName,
+} from '@ahal/queues';
+
+import { startWorkers, type WorkerPool } from '../src/workers.js';
+
+const SHA = 'a'.repeat(40);
+const base = { repoId: 'repo_01JD8Y6Q3W', installationId: 1 };
+const PAYLOADS: { [N in QueueName]: JobPayload<N> } = {
+  'analyze-pr': { ...base, prNumber: 482, headSha: SHA },
+  'backfill-repo': { ...base },
+  'mine-history': { ...base, untilSha: SHA },
+  'index-commit': { ...base, sha: SHA },
+  'ingest-ci': { ...base, workflowRunId: 9 },
+  'track-outcomes': { ...base, predictionId: 'pred_01JDA1P9Q8' },
+};
+
+describe('worker', () => {
+  let container: StartedRedisContainer;
+  let pool: WorkerPool;
+  const logs: { msg: string; queues?: string[] }[] = [];
+
+  beforeAll(async () => {
+    container = await new RedisContainer('redis:7-alpine').start();
+    const logger = pino(
+      { level: 'info' },
+      { write: (line: string) => void logs.push(JSON.parse(line) as { msg: string }) },
+    );
+    pool = await startWorkers({
+      connection: createRedisConnection(container.getConnectionUrl()),
+      concurrency: 2,
+      logger,
+    });
+  });
+
+  afterAll(async () => {
+    await pool?.close();
+    await container?.stop();
+  });
+
+  it('logs "worker ready" with all six queues', () => {
+    const ready = logs.find((l) => l.msg === 'worker ready');
+    expect(ready?.queues).toEqual([...QUEUE_NAMES]);
+  });
+
+  it.each([...QUEUE_NAMES])('completes a %s job', async (name) => {
+    const connection = createRedisConnection(container.getConnectionUrl());
+    const queue = createQueue(name, connection);
+    const events = new QueueEvents(name, {
+      connection: createRedisConnection(container.getConnectionUrl()),
+    });
+    try {
+      await events.waitUntilReady();
+      const job = await queue.add(`test-${name}`, PAYLOADS[name]);
+      const result = (await job.waitUntilFinished(events, 30_000)) as {
+        status: string;
+        queue: string;
+      };
+      expect(result).toMatchObject({ status: 'stub', queue: name });
+      expect(logs.some((l) => l.msg.startsWith(`${name} job received — implemented in B`))).toBe(
+        true,
+      );
+    } finally {
+      await queue.close();
+      await events.close();
+      await connection.quit();
+    }
+  });
+});

@@ -5,10 +5,10 @@
 // - integration: only *.int.test.ts, long timeouts, files run one at a time.
 import { defineConfig } from 'vitest/config';
 
-const conditions = ['@ahal/source', 'import', 'module', 'node', 'default'];
+const conditions = ['@ahal/source', 'module', 'node', 'development|production'];
 
 const resolve = { conditions };
-const ssr = { resolve: { conditions, externalConditions: conditions } };
+const ssr = { resolve: { conditions } };
 
 /** @param {{ coverage?: boolean }} [options] */
 export function unitConfig(options = {}) {

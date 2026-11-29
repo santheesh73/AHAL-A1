@@ -8,7 +8,6 @@ import {
   validateMock,
   type EndpointId,
 } from '../src/index.js';
-
 import { listMockFiles, loadMock } from './helpers.js';
 
 describe('mock fixtures', () => {

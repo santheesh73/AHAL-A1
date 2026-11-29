@@ -19,7 +19,6 @@ import {
   type Repo,
   type RepoSettings,
 } from '../src/index.js';
-
 import { loadMock } from './helpers.js';
 
 const clone = <T>(x: T): T => structuredClone(x);

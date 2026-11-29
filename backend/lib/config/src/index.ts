@@ -1,0 +1,125 @@
+// @ahal/config — Zod-validated environment loading. Fails fast with a readable list of missing or
+// invalid variables. Error messages name variables only; secret values are never printed.
+import { z } from 'zod';
+
+/** Empty strings (e.g. `FOO=` in .env) count as "not set". */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+const required = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema);
+
+const bool = (def: boolean) =>
+  z
+    .preprocess(
+      (v) => (v === '' || v === undefined ? String(def) : v),
+      z.enum(['true', 'false', '1', '0']),
+    )
+    .transform((v) => v === 'true' || v === '1');
+
+const port = (def: number) =>
+  z.preprocess(
+    (v) => (v === '' || v === undefined ? def : v),
+    z.coerce.number().int().min(1).max(65535),
+  );
+
+const base = {
+  NODE_ENV: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['development', 'test', 'production']).default('development'),
+  ),
+  LOG_LEVEL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  ),
+  OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.url()),
+};
+
+export const DbEnvSchema = z.object({
+  DATABASE_URL: required(z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// URL')),
+});
+
+export const RedisEnvSchema = z.object({
+  REDIS_URL: required(z.string().regex(/^rediss?:\/\//, 'must be a redis:// URL')),
+});
+
+/** Variables whose values must never appear in logs or errors. */
+export const SECRET_VARS = [
+  'SESSION_SECRET',
+  'GITHUB_WEBHOOK_SECRET',
+  'GITHUB_CLIENT_SECRET',
+  'METRICS_TOKEN',
+  'DATABASE_URL',
+  'REDIS_URL',
+] as const;
+
+export const ApiEnvSchema = z
+  .object({
+    ...base,
+    ...DbEnvSchema.shape,
+    ...RedisEnvSchema.shape,
+    API_PORT: port(4000),
+    WEB_ORIGIN: required(z.url()),
+    SESSION_SECRET: required(z.string().min(32, 'must be at least 32 characters')),
+    GITHUB_APP_ID: optional(z.string().regex(/^\d+$/, 'must be numeric')),
+    GITHUB_APP_PRIVATE_KEY_PATH: optional(z.string()),
+    GITHUB_WEBHOOK_SECRET: required(z.string().min(1)),
+    GITHUB_CLIENT_ID: optional(z.string()),
+    GITHUB_CLIENT_SECRET: optional(z.string()),
+    API_SERVE_MOCKS: bool(false),
+    METRICS_TOKEN: optional(z.string().min(16, 'must be at least 16 characters')),
+    /** Number of reverse-proxy hops to trust for the client IP (0 = trust none). */
+    TRUST_PROXY: z.preprocess(
+      (v) => (v === '' || v === undefined ? 0 : v),
+      z.coerce.number().int().min(0).max(5),
+    ),
+  })
+  .superRefine((env, ctx) => {
+    if (env.API_SERVE_MOCKS && env.NODE_ENV === 'production')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['API_SERVE_MOCKS'],
+        message: 'must be false when NODE_ENV=production',
+      });
+  });
+export type ApiConfig = z.infer<typeof ApiEnvSchema>;
+
+export const WorkerEnvSchema = z.object({
+  ...base,
+  ...RedisEnvSchema.shape,
+  WORKER_CONCURRENCY: z.preprocess(
+    (v) => (v === '' || v === undefined ? 4 : v),
+    z.coerce.number().int().min(1).max(64),
+  ),
+});
+export type WorkerConfig = z.infer<typeof WorkerEnvSchema>;
+
+export class ConfigError extends Error {
+  override readonly name = 'ConfigError';
+  constructor(readonly problems: string[]) {
+    super(`Invalid environment configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
+}
+
+/** Parses `env` with `schema`; throws ConfigError listing every bad variable (names only, never values). */
+export function loadConfig<S extends z.ZodType>(
+  schema: S,
+  env: Record<string, string | undefined> = process.env,
+): z.infer<S> {
+  const result = schema.safeParse(env);
+  if (result.success) return result.data;
+  const problems = result.error.issues.map((issue) => {
+    const name = issue.path.join('.') || '(environment)';
+    const missing = issue.code === 'invalid_type' && issue.input === undefined;
+    return missing
+      ? `${name} is required but not set`
+      : `${name} ${issue.message.replace(/^Invalid input: /, '')}`;
+  });
+  throw new ConfigError([...new Set(problems)].sort());
+}
+
+export const loadApiConfig = (env?: Record<string, string | undefined>) =>
+  loadConfig(ApiEnvSchema, env);
+export const loadWorkerConfig = (env?: Record<string, string | undefined>) =>
+  loadConfig(WorkerEnvSchema, env);
+export const loadDbConfig = (env?: Record<string, string | undefined>) =>
+  loadConfig(DbEnvSchema, env);

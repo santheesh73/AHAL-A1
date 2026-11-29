@@ -1,9 +1,8 @@
 // Mock fixture envelope (Contract.md §15): { status, headers?, body? }; body omitted for 204/302/304.
 import { z } from 'zod';
 
-import { ProblemDetailsSchema } from './schemas/index.js';
-
 import type { EndpointDef } from './endpoints.js';
+import { ProblemDetailsSchema } from './schemas/index.js';
 
 export const MockEnvelopeSchema = z
   .strictObject({

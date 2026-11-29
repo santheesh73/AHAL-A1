@@ -1,8 +1,6 @@
 // Cross-fixture coherence: the mocks describe one world the web app can click through.
 import { describe, expect, it } from 'vitest';
 
-import { listMockFiles, loadMock } from './helpers.js';
-
 import type {
   AccuracyResponse,
   GraphResponse,
@@ -15,6 +13,7 @@ import type {
   RepoOverview,
   RepoSettings,
 } from '../src/index.js';
+import { listMockFiles, loadMock } from './helpers.js';
 
 const bandFor = (score: number) => (score < 30 ? 'low' : score <= 65 ? 'medium' : 'high');
 const reports = listMockFiles()
