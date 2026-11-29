@@ -1,0 +1,368 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDA3M4N5\""
+  },
+  "body": {
+    "id": "pred_01JDA3M4N5",
+    "repoId": "repo_01JD8Y6Q3W",
+    "prId": "pr_01JD9X4C5D",
+    "prNumber": 479,
+    "baseSha": "4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c",
+    "headSha": "043612633d7c71fea25775797dc373f3165c6db4",
+    "inputHash": "sha256:2a67675c3d055b5f7aea2c3fcda2bb73f05b7f01188834305a8a8164222b13da",
+    "status": "completed",
+    "tier": "full",
+    "createdAt": "2026-11-29T08:12:30Z",
+    "durationMs": 21480,
+    "risk": {
+      "score": 48,
+      "band": "medium",
+      "calibrated": false,
+      "weightsVersion": "v0-handset",
+      "terms": [
+        {
+          "name": "fan_in",
+          "rawValue": 17,
+          "normalized": 0.41,
+          "contribution": 12,
+          "explanation": "17 symbols depend on the changed code"
+        },
+        {
+          "name": "public_surface",
+          "rawValue": 1,
+          "normalized": 0.25,
+          "contribution": 9,
+          "explanation": "Reaches 1 HTTP route"
+        },
+        {
+          "name": "depth",
+          "rawValue": 3,
+          "normalized": 0.5,
+          "contribution": 8,
+          "explanation": "Impact propagates 3 levels"
+        },
+        {
+          "name": "history",
+          "rawValue": 0.3,
+          "normalized": 0.3,
+          "contribution": 7,
+          "explanation": "1 usual co-change partner is not in this diff"
+        },
+        {
+          "name": "test_gap",
+          "rawValue": 0.2,
+          "normalized": 0.2,
+          "contribution": 6,
+          "explanation": "1 of 2 changed symbols has no test"
+        },
+        {
+          "name": "size",
+          "rawValue": 140,
+          "normalized": 0.35,
+          "contribution": 4,
+          "explanation": "140 lines changed in 4 files"
+        },
+        {
+          "name": "uncertainty",
+          "rawValue": 1,
+          "normalized": 0.1,
+          "contribution": 2,
+          "explanation": "1 call could not be resolved"
+        }
+      ]
+    },
+    "summary": null,
+    "items": [
+      {
+        "id": "item_01JDA3MB01",
+        "rank": 1,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/account.ts#GET /account",
+          "file": "src/api/routes/account.ts",
+          "line": 10,
+          "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/routes/account.ts#L10"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/account.ts#GET /account",
+              "file": "src/api/routes/account.ts",
+              "line": 10,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/routes/account.ts#L10"
+            },
+            "to": {
+              "symbol": "src/api/middleware/auth.ts#requireUser",
+              "file": "src/api/middleware/auth.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/middleware/auth.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA3MB02",
+        "rank": 2,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/orders.ts#GET /orders",
+          "file": "src/api/routes/orders.ts",
+          "line": 22,
+          "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/routes/orders.ts#L22"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/orders.ts#GET /orders",
+              "file": "src/api/routes/orders.ts",
+              "line": 22,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/routes/orders.ts#L22"
+            },
+            "to": {
+              "symbol": "src/api/middleware/auth.ts#requireUser",
+              "file": "src/api/middleware/auth.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/middleware/auth.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA3MB03",
+        "rank": 3,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/web/hooks/useSession.ts#useSession",
+          "file": "src/web/hooks/useSession.ts",
+          "line": 7,
+          "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/hooks/useSession.ts#L7"
+        },
+        "depth": 1,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/hooks/useSession.ts#useSession",
+              "file": "src/web/hooks/useSession.ts",
+              "line": 7,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/hooks/useSession.ts#L7"
+            },
+            "to": {
+              "symbol": "src/auth/session.ts#readSession",
+              "file": "src/auth/session.ts",
+              "line": 33,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/session.ts#L33"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/web/hooks/useSession.ts",
+              "file": "src/web/hooks/useSession.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/hooks/useSession.ts#L1"
+            },
+            "to": {
+              "symbol": "src/auth/session.ts",
+              "file": "src/auth/session.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/session.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA3MB04",
+        "rank": 4,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/components/AccountMenu.tsx#AccountMenu",
+          "file": "src/web/components/AccountMenu.tsx",
+          "line": 15,
+          "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/components/AccountMenu.tsx#L15"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/AccountMenu.tsx#AccountMenu",
+              "file": "src/web/components/AccountMenu.tsx",
+              "line": 15,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/components/AccountMenu.tsx#L15"
+            },
+            "to": {
+              "symbol": "src/web/hooks/useSession.ts#useSession",
+              "file": "src/web/hooks/useSession.ts",
+              "line": 7,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/hooks/useSession.ts#L7"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/hooks/useSession.ts#useSession",
+              "file": "src/web/hooks/useSession.ts",
+              "line": 7,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/hooks/useSession.ts#L7"
+            },
+            "to": {
+              "symbol": "src/auth/session.ts#readSession",
+              "file": "src/auth/session.ts",
+              "line": 33,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/session.ts#L33"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/web/hooks/useSession.ts",
+              "file": "src/web/hooks/useSession.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/web/hooks/useSession.ts#L1"
+            },
+            "to": {
+              "symbol": "src/auth/session.ts",
+              "file": "src/auth/session.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/session.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA3MB05",
+        "rank": 5,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/auth/csrf.ts#verifyCsrf",
+          "file": "src/auth/csrf.ts",
+          "line": 19,
+          "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/csrf.ts#L19"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/auth/csrf.ts",
+              "file": "src/auth/csrf.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/csrf.ts#L1"
+            },
+            "to": {
+              "symbol": "src/auth/session.ts",
+              "file": "src/auth/session.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/session.ts#L1"
+            },
+            "cochange": {
+              "support": 7,
+              "confidence": 0.8
+            }
+          }
+        ],
+        "dismissed": null
+      }
+    ],
+    "itemsTotal": 17,
+    "tests": {
+      "selected": [
+        {
+          "testId": "src/auth/__tests__/session.test.ts",
+          "file": "src/auth/__tests__/session.test.ts",
+          "name": null,
+          "via": "static"
+        },
+        {
+          "testId": "src/api/__tests__/account.test.ts",
+          "file": "src/api/__tests__/account.test.ts",
+          "name": null,
+          "via": "static"
+        }
+      ],
+      "selectedCount": 2,
+      "totalTestFiles": 412,
+      "command": "pnpm vitest run src/auth/__tests__/session.test.ts src/api/__tests__/account.test.ts",
+      "runner": "vitest",
+      "estMinutesSaved": 6.25,
+      "narrowedFrom": "turborepo"
+    },
+    "testGaps": [
+      {
+        "ref": {
+          "symbol": "src/api/middleware/auth.ts#requireUser",
+          "file": "src/api/middleware/auth.ts",
+          "line": 12,
+          "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/api/middleware/auth.ts#L12"
+        },
+        "kind": "function"
+      }
+    ],
+    "unresolved": {
+      "count": 1,
+      "byReason": {
+        "dynamic_import": 0,
+        "eval": 0,
+        "computed_call": 0,
+        "untyped_any": 1,
+        "parse_timeout": 0,
+        "unsupported_syntax": 0
+      },
+      "samples": [
+        {
+          "ref": {
+            "symbol": "src/auth/providers.ts#pickProvider",
+            "file": "src/auth/providers.ts",
+            "line": 28,
+            "url": "https://github.com/team-ragnarok/storefront/blob/04361263/src/auth/providers.ts#L28"
+          },
+          "reason": "untyped_any"
+        }
+      ]
+    },
+    "warnings": [],
+    "checkRunUrl": "https://github.com/team-ragnarok/storefront/runs/31416405",
+    "commentUrl": "https://github.com/team-ragnarok/storefront/pull/479#issuecomment-2718282307"
+  }
+}

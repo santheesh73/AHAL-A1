@@ -1,0 +1,148 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": "pr_01JDA0H8J9",
+        "number": 481,
+        "title": "Add Apple Pay to checkout",
+        "url": "https://github.com/team-ragnarok/storefront/pull/481",
+        "author": {
+          "login": "meera-s",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/3456789"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "9397bdf37a4dcde9fdc0e8dc2031cd16f0073929",
+        "updatedAt": "2026-11-29T09:38:50Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "running",
+          "predictionId": null,
+          "score": null,
+          "band": null,
+          "calibrated": null,
+          "itemsTotal": null,
+          "testsSelected": null,
+          "testGaps": null,
+          "unresolved": null,
+          "startedAt": "2026-11-29T09:39:01Z",
+          "completedAt": null
+        }
+      },
+      {
+        "id": "pr_01JDA0F6G7",
+        "number": 480,
+        "title": "Bump @tanstack/react-query to 5.90",
+        "url": "https://github.com/team-ragnarok/storefront/pull/480",
+        "author": {
+          "login": "renovate[bot]",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/29139614"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "e8a909a12340753e64011cc0490023d6cd28ef8c",
+        "updatedAt": "2026-11-29T09:37:12Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "queued",
+          "predictionId": null,
+          "score": null,
+          "band": null,
+          "calibrated": null,
+          "itemsTotal": null,
+          "testsSelected": null,
+          "testGaps": null,
+          "unresolved": null,
+          "startedAt": null,
+          "completedAt": null
+        }
+      },
+      {
+        "id": "pr_01JD9W2A3B",
+        "number": 478,
+        "title": "Migrate order exports to streams",
+        "url": "https://github.com/team-ragnarok/storefront/pull/478",
+        "author": {
+          "login": "shreekumar-b",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/1234567"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "1a72e00026437f076fd6a8a607d1e71e66318abf",
+        "updatedAt": "2026-11-29T07:58:40Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "failed",
+          "predictionId": null,
+          "score": null,
+          "band": null,
+          "calibrated": null,
+          "itemsTotal": null,
+          "testsSelected": null,
+          "testGaps": null,
+          "unresolved": null,
+          "startedAt": "2026-11-29T07:58:45Z",
+          "completedAt": "2026-11-29T07:59:02Z"
+        }
+      },
+      {
+        "id": "pr_01JD9T8G9H",
+        "number": 474,
+        "title": "Rewrite product search indexer",
+        "url": "https://github.com/team-ragnarok/storefront/pull/474",
+        "author": {
+          "login": "arun-k",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/2345678"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "5e801568a21111061a8c65d003c310e38715420f",
+        "updatedAt": "2026-11-29T07:43:30Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "partial",
+          "predictionId": "pred_01JDA5P6Q7",
+          "score": 61,
+          "band": "medium",
+          "calibrated": false,
+          "itemsTotal": 24,
+          "testsSelected": 1,
+          "testGaps": 1,
+          "unresolved": 9,
+          "startedAt": "2026-11-29T07:43:40Z",
+          "completedAt": "2026-11-29T07:45:10Z"
+        }
+      },
+      {
+        "id": "pr_01JD9R0J1K",
+        "number": 471,
+        "title": "Extract PricingEngine into its own module",
+        "url": "https://github.com/team-ragnarok/storefront/pull/471",
+        "author": {
+          "login": "shreekumar-b",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/1234567"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "191ff2a7871e3929c96a081d986ddddd37ed500a",
+        "updatedAt": "2026-11-28T11:17:00Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "over_budget",
+          "predictionId": "pred_01JDA6R8S9",
+          "score": 69,
+          "band": "high",
+          "calibrated": false,
+          "itemsTotal": 120,
+          "testsSelected": 2,
+          "testGaps": 0,
+          "unresolved": 4,
+          "startedAt": "2026-11-28T11:17:00Z",
+          "completedAt": "2026-11-28T11:20:00Z"
+        }
+      }
+    ],
+    "nextCursor": null
+  }
+}

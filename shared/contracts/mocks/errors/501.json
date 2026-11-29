@@ -1,0 +1,12 @@
+{
+  "status": 501,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/not_implemented",
+    "title": "Not implemented",
+    "status": 501,
+    "code": "not_implemented",
+    "detail": "Planned for milestone B7",
+    "instance": "/api/v1/repos/repo_01JD8Y6Q3W",
+    "requestId": "3581ba7c-e76a-456d-ab85-01e1ab6082d1"
+  }
+}

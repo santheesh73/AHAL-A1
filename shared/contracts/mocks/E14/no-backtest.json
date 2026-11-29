@@ -1,0 +1,26 @@
+{
+  "status": 200,
+  "body": {
+    "repoId": "repo_01JD8Y7R5X",
+    "backtest": null,
+    "live": {
+      "dismissalRateByWeek": [
+        {
+          "weekStart": "2026-11-23",
+          "rate": null,
+          "shownItems": 9
+        }
+      ],
+      "unresolvedRateByWeek": [
+        {
+          "weekStart": "2026-11-23",
+          "rate": 0.12
+        }
+      ]
+    },
+    "gates": {
+      "enforcedTestSelectionEligible": false,
+      "reason": "No completed backtest yet (runs after backfill completes)"
+    }
+  }
+}

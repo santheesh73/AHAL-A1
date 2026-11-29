@@ -1,0 +1,52 @@
+{
+  "name": "@ahal/contracts",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "AHAL API contract: Zod schemas, endpoint registry, OpenAPI, generated types and mock fixtures.",
+  "exports": {
+    ".": {
+      "@ahal/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./generated": {
+      "types": "./generated/openapi.d.ts"
+    },
+    "./generated/endpoints.json": "./generated/endpoints.json",
+    "./mocks/*": "./mocks/*",
+    "./openapi.yaml": "./openapi.yaml"
+  },
+  "files": [
+    "dist",
+    "generated",
+    "mocks",
+    "openapi.yaml",
+    "Contract.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "contracts:build": "tsx --conditions=@ahal/source scripts/build.ts",
+    "contracts:check": "tsx --conditions=@ahal/source scripts/check.ts",
+    "gen:graph-fixtures": "tsx --conditions=@ahal/source scripts/gen-graph-fixtures.ts"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "9.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ahal/eslint-config": "workspace:*",
+    "@ahal/tsconfig": "workspace:*",
+    "@ahal/vitest-config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "openapi-typescript": "7.13.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

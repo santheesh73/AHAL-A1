@@ -1,0 +1,51 @@
+{
+  "status": 200,
+  "body": {
+    "pullRequest": {
+      "id": "pr_01JDA1K2M3",
+      "number": 482,
+      "title": "Refactor price rounding in invoice util",
+      "url": "https://github.com/team-ragnarok/storefront/pull/482",
+      "author": {
+        "login": "riya-dev",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/7654321"
+      },
+      "state": "open",
+      "baseRef": "main",
+      "headSha": "9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f",
+      "updatedAt": "2026-11-29T09:40:02Z",
+      "mergedAt": null,
+      "latestAnalysis": {
+        "status": "completed",
+        "predictionId": "pred_01JDA1P9Q8",
+        "score": 72,
+        "band": "high",
+        "calibrated": false,
+        "itemsTotal": 38,
+        "testsSelected": 14,
+        "testGaps": 2,
+        "unresolved": 3,
+        "startedAt": "2026-11-29T09:40:05Z",
+        "completedAt": "2026-11-29T09:40:41Z"
+      }
+    },
+    "predictions": [
+      {
+        "predictionId": "pred_01JDA1P9Q8",
+        "headSha": "9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f",
+        "score": 72,
+        "band": "high",
+        "status": "completed",
+        "createdAt": "2026-11-29T09:40:41Z"
+      },
+      {
+        "predictionId": "pred_01JDA0Z1X2",
+        "headSha": "1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c",
+        "score": 58,
+        "band": "medium",
+        "status": "completed",
+        "createdAt": "2026-11-28T16:12:09Z"
+      }
+    ]
+  }
+}

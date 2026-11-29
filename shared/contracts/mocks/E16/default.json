@@ -1,0 +1,27 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"settings-repo_01JD8Y6Q3W-v4\""
+  },
+  "body": {
+    "repoId": "repo_01JD8Y6Q3W",
+    "mode": "required_high",
+    "commentThreshold": 40,
+    "enforceTestSelection": false,
+    "enforceTestSelectionEligible": true,
+    "llmSummary": true,
+    "budget": {
+      "computeMinutesPerMonth": 600,
+      "llmTokensPerMonth": 200000
+    },
+    "usage": {
+      "computeMinutesThisMonth": 212.4,
+      "llmTokensThisMonth": 0,
+      "periodStart": "2026-11-01T00:00:00Z"
+    },
+    "updatedAt": "2026-11-29T10:05:00Z",
+    "updatedBy": {
+      "login": "shreekumar-b"
+    }
+  }
+}

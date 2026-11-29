@@ -1,0 +1,7 @@
+{
+  "status": 302,
+  "headers": {
+    "Location": "http://localhost:5173/repos",
+    "Set-Cookie": "ahal_session=s%3Aexample-session-id.signature; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1209600"
+  }
+}

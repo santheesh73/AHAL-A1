@@ -1,0 +1,68 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": "repo_01JD8Y6Q3W",
+        "installationId": "inst_01JD8Y3A1B2C",
+        "githubRepoId": 812345678,
+        "fullName": "team-ragnarok/storefront",
+        "defaultBranch": "main",
+        "private": true,
+        "tier": "full",
+        "backfill": {
+          "status": "completed",
+          "progress": 1,
+          "startedAt": "2026-11-20T08:00:00Z",
+          "completedAt": "2026-11-20T08:11:42Z",
+          "error": null
+        },
+        "lastActivityAt": "2026-11-29T09:42:10Z",
+        "permissions": {
+          "canAdmin": true
+        }
+      },
+      {
+        "id": "repo_01JD8Y7R5X",
+        "installationId": "inst_01JD8Y3A1B2C",
+        "githubRepoId": 812345679,
+        "fullName": "team-ragnarok/billing-service",
+        "defaultBranch": "main",
+        "private": true,
+        "tier": "standard",
+        "backfill": {
+          "status": "running",
+          "progress": 0.42,
+          "startedAt": "2026-11-29T09:30:00Z",
+          "completedAt": null,
+          "error": null
+        },
+        "lastActivityAt": "2026-11-29T09:31:00Z",
+        "permissions": {
+          "canAdmin": false
+        }
+      },
+      {
+        "id": "repo_01JD8Y8S6Y",
+        "installationId": "inst_01JD8Y3A1B2C",
+        "githubRepoId": 812345680,
+        "fullName": "team-ragnarok/docs-site",
+        "defaultBranch": "main",
+        "private": false,
+        "tier": "low_history",
+        "backfill": {
+          "status": "completed",
+          "progress": 1,
+          "startedAt": "2026-11-21T10:00:00Z",
+          "completedAt": "2026-11-21T10:01:37Z",
+          "error": null
+        },
+        "lastActivityAt": "2026-11-27T14:05:00Z",
+        "permissions": {
+          "canAdmin": true
+        }
+      }
+    ],
+    "nextCursor": null
+  }
+}

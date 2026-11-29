@@ -1,0 +1,332 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": "pr_01JDA1K2M3",
+        "number": 482,
+        "title": "Refactor price rounding in invoice util",
+        "url": "https://github.com/team-ragnarok/storefront/pull/482",
+        "author": {
+          "login": "riya-dev",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/7654321"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f",
+        "updatedAt": "2026-11-29T09:40:02Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "completed",
+          "predictionId": "pred_01JDA1P9Q8",
+          "score": 72,
+          "band": "high",
+          "calibrated": false,
+          "itemsTotal": 38,
+          "testsSelected": 14,
+          "testGaps": 2,
+          "unresolved": 3,
+          "startedAt": "2026-11-29T09:40:05Z",
+          "completedAt": "2026-11-29T09:40:41Z"
+        }
+      },
+      {
+        "id": "pr_01JDA0H8J9",
+        "number": 481,
+        "title": "Add Apple Pay to checkout",
+        "url": "https://github.com/team-ragnarok/storefront/pull/481",
+        "author": {
+          "login": "meera-s",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/3456789"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "9397bdf37a4dcde9fdc0e8dc2031cd16f0073929",
+        "updatedAt": "2026-11-29T09:38:50Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "running",
+          "predictionId": null,
+          "score": null,
+          "band": null,
+          "calibrated": null,
+          "itemsTotal": null,
+          "testsSelected": null,
+          "testGaps": null,
+          "unresolved": null,
+          "startedAt": "2026-11-29T09:39:01Z",
+          "completedAt": null
+        }
+      },
+      {
+        "id": "pr_01JDA0F6G7",
+        "number": 480,
+        "title": "Bump @tanstack/react-query to 5.90",
+        "url": "https://github.com/team-ragnarok/storefront/pull/480",
+        "author": {
+          "login": "renovate[bot]",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/29139614"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "e8a909a12340753e64011cc0490023d6cd28ef8c",
+        "updatedAt": "2026-11-29T09:37:12Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "queued",
+          "predictionId": null,
+          "score": null,
+          "band": null,
+          "calibrated": null,
+          "itemsTotal": null,
+          "testsSelected": null,
+          "testGaps": null,
+          "unresolved": null,
+          "startedAt": null,
+          "completedAt": null
+        }
+      },
+      {
+        "id": "pr_01JD9X4C5D",
+        "number": 479,
+        "title": "Harden session middleware",
+        "url": "https://github.com/team-ragnarok/storefront/pull/479",
+        "author": {
+          "login": "arun-k",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/2345678"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "043612633d7c71fea25775797dc373f3165c6db4",
+        "updatedAt": "2026-11-29T08:12:00Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "completed",
+          "predictionId": "pred_01JDA3M4N5",
+          "score": 48,
+          "band": "medium",
+          "calibrated": false,
+          "itemsTotal": 17,
+          "testsSelected": 2,
+          "testGaps": 1,
+          "unresolved": 1,
+          "startedAt": "2026-11-29T08:12:08Z",
+          "completedAt": "2026-11-29T08:12:30Z"
+        }
+      },
+      {
+        "id": "pr_01JD9W2A3B",
+        "number": 478,
+        "title": "Migrate order exports to streams",
+        "url": "https://github.com/team-ragnarok/storefront/pull/478",
+        "author": {
+          "login": "shreekumar-b",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/1234567"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "1a72e00026437f076fd6a8a607d1e71e66318abf",
+        "updatedAt": "2026-11-29T07:58:40Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "failed",
+          "predictionId": null,
+          "score": null,
+          "band": null,
+          "calibrated": null,
+          "itemsTotal": null,
+          "testsSelected": null,
+          "testGaps": null,
+          "unresolved": null,
+          "startedAt": "2026-11-29T07:58:45Z",
+          "completedAt": "2026-11-29T07:59:02Z"
+        }
+      },
+      {
+        "id": "pr_01JD9T8G9H",
+        "number": 474,
+        "title": "Rewrite product search indexer",
+        "url": "https://github.com/team-ragnarok/storefront/pull/474",
+        "author": {
+          "login": "arun-k",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/2345678"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "5e801568a21111061a8c65d003c310e38715420f",
+        "updatedAt": "2026-11-29T07:43:30Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "partial",
+          "predictionId": "pred_01JDA5P6Q7",
+          "score": 61,
+          "band": "medium",
+          "calibrated": false,
+          "itemsTotal": 24,
+          "testsSelected": 1,
+          "testGaps": 1,
+          "unresolved": 9,
+          "startedAt": "2026-11-29T07:43:40Z",
+          "completedAt": "2026-11-29T07:45:10Z"
+        }
+      },
+      {
+        "id": "pr_01JD9V6E7F",
+        "number": 476,
+        "title": "Footer: add accessibility statement link",
+        "url": "https://github.com/team-ragnarok/storefront/pull/476",
+        "author": {
+          "login": "meera-s",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/3456789"
+        },
+        "state": "merged",
+        "baseRef": "main",
+        "headSha": "47231e950a327fdfb2e1613798a863bd3d266213",
+        "updatedAt": "2026-11-28T16:10:00Z",
+        "mergedAt": "2026-11-28T16:10:00Z",
+        "latestAnalysis": {
+          "status": "completed",
+          "predictionId": "pred_01JDA4K2H1",
+          "score": 12,
+          "band": "low",
+          "calibrated": false,
+          "itemsTotal": 2,
+          "testsSelected": 1,
+          "testGaps": 0,
+          "unresolved": 1,
+          "startedAt": "2026-11-28T15:02:02Z",
+          "completedAt": "2026-11-28T15:02:11Z"
+        }
+      },
+      {
+        "id": "pr_01JD9R0J1K",
+        "number": 471,
+        "title": "Extract PricingEngine into its own module",
+        "url": "https://github.com/team-ragnarok/storefront/pull/471",
+        "author": {
+          "login": "shreekumar-b",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/1234567"
+        },
+        "state": "open",
+        "baseRef": "main",
+        "headSha": "191ff2a7871e3929c96a081d986ddddd37ed500a",
+        "updatedAt": "2026-11-28T11:17:00Z",
+        "mergedAt": null,
+        "latestAnalysis": {
+          "status": "over_budget",
+          "predictionId": "pred_01JDA6R8S9",
+          "score": 69,
+          "band": "high",
+          "calibrated": false,
+          "itemsTotal": 120,
+          "testsSelected": 2,
+          "testGaps": 0,
+          "unresolved": 4,
+          "startedAt": "2026-11-28T11:17:00Z",
+          "completedAt": "2026-11-28T11:20:00Z"
+        }
+      },
+      {
+        "id": "pr_01JD9Q8K9M",
+        "number": 470,
+        "title": "WIP: experiment with edge caching",
+        "url": "https://github.com/team-ragnarok/storefront/pull/470",
+        "author": {
+          "login": "riya-dev",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/7654321"
+        },
+        "state": "closed",
+        "baseRef": "main",
+        "headSha": "8f29aba9d1ecc92550e79e20507ea18e5eee6ba9",
+        "updatedAt": "2026-11-27T18:00:00Z",
+        "mergedAt": null,
+        "latestAnalysis": null
+      },
+      {
+        "id": "pr_01JD9N4P5Q",
+        "number": 468,
+        "title": "Shipping quotes per zone",
+        "url": "https://github.com/team-ragnarok/storefront/pull/468",
+        "author": {
+          "login": "meera-s",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/3456789"
+        },
+        "state": "merged",
+        "baseRef": "main",
+        "headSha": "baf52b493528389cf703166c0e8a43b1ab87d14a",
+        "updatedAt": "2026-11-27T12:00:00Z",
+        "mergedAt": "2026-11-27T12:00:00Z",
+        "latestAnalysis": {
+          "status": "completed",
+          "predictionId": "pred_01JDA8W2X3",
+          "score": 55,
+          "band": "medium",
+          "calibrated": false,
+          "itemsTotal": 12,
+          "testsSelected": 2,
+          "testGaps": 1,
+          "unresolved": 2,
+          "startedAt": "2026-11-27T10:29:41Z",
+          "completedAt": "2026-11-27T10:30:00Z"
+        }
+      },
+      {
+        "id": "pr_01JD9M6R7S",
+        "number": 465,
+        "title": "Feature flag for promo banner",
+        "url": "https://github.com/team-ragnarok/storefront/pull/465",
+        "author": {
+          "login": "arun-k",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/2345678"
+        },
+        "state": "merged",
+        "baseRef": "main",
+        "headSha": "4710d4759f24118656fb4c8dd44f0eeb1a1a1b6d",
+        "updatedAt": "2026-11-26T17:30:00Z",
+        "mergedAt": "2026-11-26T17:30:00Z",
+        "latestAnalysis": {
+          "status": "completed",
+          "predictionId": "pred_01JDA9Y4Z5",
+          "score": 22,
+          "band": "low",
+          "calibrated": false,
+          "itemsTotal": 8,
+          "testsSelected": 1,
+          "testGaps": 0,
+          "unresolved": 0,
+          "startedAt": "2026-11-26T16:43:47Z",
+          "completedAt": "2026-11-26T16:44:00Z"
+        }
+      },
+      {
+        "id": "pr_01JD9K8T9V",
+        "number": 463,
+        "title": "Move cart totals to integer cents",
+        "url": "https://github.com/team-ragnarok/storefront/pull/463",
+        "author": {
+          "login": "riya-dev",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/7654321"
+        },
+        "state": "merged",
+        "baseRef": "main",
+        "headSha": "3dbaf9a262b5c731b1bed6880a81e814f7a46c10",
+        "updatedAt": "2026-11-25T13:00:00Z",
+        "mergedAt": "2026-11-25T13:00:00Z",
+        "latestAnalysis": {
+          "status": "completed",
+          "predictionId": "pred_01JDAAB3C4",
+          "score": 81,
+          "band": "high",
+          "calibrated": false,
+          "itemsTotal": 1240,
+          "testsSelected": 61,
+          "testGaps": 4,
+          "unresolved": 7,
+          "startedAt": "2026-11-25T11:02:00Z",
+          "completedAt": "2026-11-25T11:03:10Z"
+        }
+      }
+    ],
+    "nextCursor": "eyJ1IjoiMjAyNi0xMS0yNVQxMzowMDowMFoiLCJpIjoicHJfMDFKRDlLOFQ5ViJ9"
+  }
+}

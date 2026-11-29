@@ -1,0 +1,12 @@
+{
+  "status": 403,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/forbidden",
+    "title": "Forbidden",
+    "status": 403,
+    "code": "forbidden",
+    "detail": "You need admin or maintain permission on this repository.",
+    "instance": "/api/v1/repos/repo_01JD8Y6Q3W",
+    "requestId": "e8f3bb77-468b-475e-af15-1c87fc2f5653"
+  }
+}

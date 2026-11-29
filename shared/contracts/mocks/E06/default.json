@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "body": {
+    "id": "repo_01JD8Y6Q3W",
+    "installationId": "inst_01JD8Y3A1B2C",
+    "githubRepoId": 812345678,
+    "fullName": "team-ragnarok/storefront",
+    "defaultBranch": "main",
+    "private": true,
+    "tier": "full",
+    "backfill": {
+      "status": "completed",
+      "progress": 1,
+      "startedAt": "2026-11-20T08:00:00Z",
+      "completedAt": "2026-11-20T08:11:42Z",
+      "error": null
+    },
+    "lastActivityAt": "2026-11-29T09:42:10Z",
+    "permissions": {
+      "canAdmin": true
+    }
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "status": 200,
+  "body": {
+    "repoId": "repo_01JD8Y6Q3W",
+    "backtest": {
+      "runId": "bt_01JD9A0F7H",
+      "status": "completed",
+      "preregistrationHash": "sha256:c3edd0d75048ae7d968e6129651236db866e59d9424585fc599c9e98ef51ed45",
+      "labelTiers": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "prCount": 200,
+      "completedAt": "2026-11-20T09:30:00Z",
+      "reportUrl": "https://ahal.dev/benchmarks/bt_01JD9A0F7H",
+      "methods": [
+        {
+          "method": "ahal",
+          "recallAt10": 0.49,
+          "recallAt25": 0.64,
+          "precisionAt10": 0.31,
+          "precisionAt25": 0.19
+        },
+        {
+          "method": "cochange",
+          "recallAt10": 0.38,
+          "recallAt25": 0.51,
+          "precisionAt10": 0.24,
+          "precisionAt25": 0.15
+        },
+        {
+          "method": "static",
+          "recallAt10": 0.35,
+          "recallAt25": 0.47,
+          "precisionAt10": 0.22,
+          "precisionAt25": 0.14
+        },
+        {
+          "method": "directory",
+          "recallAt10": 0.27,
+          "recallAt25": 0.36,
+          "precisionAt10": 0.17,
+          "precisionAt25": 0.11
+        },
+        {
+          "method": "changed_files",
+          "recallAt10": 0.21,
+          "recallAt25": 0.21,
+          "precisionAt10": 0.21,
+          "precisionAt25": 0.21
+        }
+      ],
+      "recallCurve": [
+        {
+          "method": "ahal",
+          "points": [
+            {
+              "k": 5,
+              "recall": 0.33
+            },
+            {
+              "k": 10,
+              "recall": 0.49
+            },
+            {
+              "k": 25,
+              "recall": 0.64
+            },
+            {
+              "k": 50,
+              "recall": 0.74
+            },
+            {
+              "k": 100,
+              "recall": 0.81
+            }
+          ]
+        },
+        {
+          "method": "cochange",
+          "points": [
+            {
+              "k": 5,
+              "recall": 0.25
+            },
+            {
+              "k": 10,
+              "recall": 0.38
+            },
+            {
+              "k": 25,
+              "recall": 0.51
+            },
+            {
+              "k": 50,
+              "recall": 0.6
+            },
+            {
+              "k": 100,
+              "recall": 0.68
+            }
+          ]
+        },
+        {
+          "method": "static",
+          "points": [
+            {
+              "k": 5,
+              "recall": 0.22
+            },
+            {
+              "k": 10,
+              "recall": 0.35
+            },
+            {
+              "k": 25,
+              "recall": 0.47
+            },
+            {
+              "k": 50,
+              "recall": 0.57
+            },
+            {
+              "k": 100,
+              "recall": 0.66
+            }
+          ]
+        },
+        {
+          "method": "directory",
+          "points": [
+            {
+              "k": 5,
+              "recall": 0.18
+            },
+            {
+              "k": 10,
+              "recall": 0.27
+            },
+            {
+              "k": 25,
+              "recall": 0.36
+            },
+            {
+              "k": 50,
+              "recall": 0.45
+            },
+            {
+              "k": 100,
+              "recall": 0.53
+            }
+          ]
+        },
+        {
+          "method": "changed_files",
+          "points": [
+            {
+              "k": 5,
+              "recall": 0.21
+            },
+            {
+              "k": 10,
+              "recall": 0.21
+            },
+            {
+              "k": 25,
+              "recall": 0.21
+            },
+            {
+              "k": 50,
+              "recall": 0.21
+            },
+            {
+              "k": 100,
+              "recall": 0.21
+            }
+          ]
+        }
+      ],
+      "testSelection": {
+        "recall": 0.96,
+        "ciTimeSavedPercent": 0.34
+      }
+    },
+    "live": {
+      "dismissalRateByWeek": [
+        {
+          "weekStart": "2026-11-02",
+          "rate": null,
+          "shownItems": 12
+        },
+        {
+          "weekStart": "2026-11-09",
+          "rate": 0.24,
+          "shownItems": 96
+        },
+        {
+          "weekStart": "2026-11-16",
+          "rate": 0.21,
+          "shownItems": 140
+        },
+        {
+          "weekStart": "2026-11-23",
+          "rate": 0.17,
+          "shownItems": 155
+        }
+      ],
+      "unresolvedRateByWeek": [
+        {
+          "weekStart": "2026-11-02",
+          "rate": 0.11
+        },
+        {
+          "weekStart": "2026-11-09",
+          "rate": 0.1
+        },
+        {
+          "weekStart": "2026-11-16",
+          "rate": 0.1
+        },
+        {
+          "weekStart": "2026-11-23",
+          "rate": 0.09
+        }
+      ]
+    },
+    "gates": {
+      "enforcedTestSelectionEligible": true,
+      "reason": null
+    }
+  }
+}

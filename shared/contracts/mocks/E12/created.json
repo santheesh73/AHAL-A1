@@ -1,0 +1,12 @@
+{
+  "status": 201,
+  "body": {
+    "id": "dis_01JDA2B7C8",
+    "predictionId": "pred_01JDA1P9Q8",
+    "itemId": "item_01JDA1PA01",
+    "reason": "dynamic_dispatch",
+    "note": "Handler is registered at runtime, not called here",
+    "createdAt": "2026-11-29T10:02:11Z",
+    "undoableUntil": "2026-11-30T10:02:11Z"
+  }
+}

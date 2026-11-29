@@ -1,0 +1,190 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDA4K2H1\""
+  },
+  "body": {
+    "id": "pred_01JDA4K2H1",
+    "repoId": "repo_01JD8Y6Q3W",
+    "prId": "pr_01JD9V6E7F",
+    "prNumber": 476,
+    "baseSha": "911ef4bf2ed7e18b3af6749be1f6b43962b3d8ea",
+    "headSha": "47231e950a327fdfb2e1613798a863bd3d266213",
+    "inputHash": "sha256:beea39a909dbdb36e3ca07d8db2fa32543302f76da7a65c99b8fe706c73df0ef",
+    "status": "completed",
+    "tier": "full",
+    "createdAt": "2026-11-28T15:02:11Z",
+    "durationMs": 9050,
+    "risk": {
+      "score": 12,
+      "band": "low",
+      "calibrated": false,
+      "weightsVersion": "v0-handset",
+      "terms": [
+        {
+          "name": "size",
+          "rawValue": 18,
+          "normalized": 0.05,
+          "contribution": 4,
+          "explanation": "18 lines changed in 1 file"
+        },
+        {
+          "name": "fan_in",
+          "rawValue": 2,
+          "normalized": 0.05,
+          "contribution": 3,
+          "explanation": "2 symbols depend on the changed code"
+        },
+        {
+          "name": "depth",
+          "rawValue": 1,
+          "normalized": 0.17,
+          "contribution": 2,
+          "explanation": "Impact propagates 1 level"
+        },
+        {
+          "name": "public_surface",
+          "rawValue": 0,
+          "normalized": 0,
+          "contribution": 1,
+          "explanation": "Reaches no HTTP routes"
+        },
+        {
+          "name": "history",
+          "rawValue": 0.05,
+          "normalized": 0.05,
+          "contribution": 1,
+          "explanation": "Usual co-change partners are in this diff"
+        },
+        {
+          "name": "uncertainty",
+          "rawValue": 1,
+          "normalized": 0.1,
+          "contribution": 1,
+          "explanation": "1 call could not be resolved"
+        },
+        {
+          "name": "test_gap",
+          "rawValue": 0,
+          "normalized": 0,
+          "contribution": 0,
+          "explanation": "Every changed symbol has a test"
+        }
+      ]
+    },
+    "summary": null,
+    "items": [
+      {
+        "id": "item_01JDA4KC01",
+        "rank": 1,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/layouts/MainLayout.tsx#MainLayout",
+          "file": "src/web/layouts/MainLayout.tsx",
+          "line": 11,
+          "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/layouts/MainLayout.tsx#L11"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/layouts/MainLayout.tsx#MainLayout",
+              "file": "src/web/layouts/MainLayout.tsx",
+              "line": 11,
+              "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/layouts/MainLayout.tsx#L11"
+            },
+            "to": {
+              "symbol": "src/web/components/Footer.tsx#Footer",
+              "file": "src/web/components/Footer.tsx",
+              "line": 4,
+              "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/components/Footer.tsx#L4"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA4KC02",
+        "rank": 2,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/layouts/CheckoutLayout.tsx#CheckoutLayout",
+          "file": "src/web/layouts/CheckoutLayout.tsx",
+          "line": 9,
+          "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/layouts/CheckoutLayout.tsx#L9"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/layouts/CheckoutLayout.tsx#CheckoutLayout",
+              "file": "src/web/layouts/CheckoutLayout.tsx",
+              "line": 9,
+              "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/layouts/CheckoutLayout.tsx#L9"
+            },
+            "to": {
+              "symbol": "src/web/components/Footer.tsx#Footer",
+              "file": "src/web/components/Footer.tsx",
+              "line": 4,
+              "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/components/Footer.tsx#L4"
+            }
+          }
+        ],
+        "dismissed": null
+      }
+    ],
+    "itemsTotal": 2,
+    "tests": {
+      "selected": [
+        {
+          "testId": "src/web/components/__tests__/Footer.test.tsx",
+          "file": "src/web/components/__tests__/Footer.test.tsx",
+          "name": null,
+          "via": "static"
+        }
+      ],
+      "selectedCount": 1,
+      "totalTestFiles": 412,
+      "command": "pnpm vitest run src/web/components/__tests__/Footer.test.tsx",
+      "runner": "vitest",
+      "estMinutesSaved": 13,
+      "narrowedFrom": "turborepo"
+    },
+    "testGaps": [],
+    "unresolved": {
+      "count": 1,
+      "byReason": {
+        "dynamic_import": 1,
+        "eval": 0,
+        "computed_call": 0,
+        "untyped_any": 0,
+        "parse_timeout": 0,
+        "unsupported_syntax": 0
+      },
+      "samples": [
+        {
+          "ref": {
+            "symbol": "src/web/i18n/load.ts#loadLocale",
+            "file": "src/web/i18n/load.ts",
+            "line": 6,
+            "url": "https://github.com/team-ragnarok/storefront/blob/47231e95/src/web/i18n/load.ts#L6"
+          },
+          "reason": "dynamic_import"
+        }
+      ]
+    },
+    "warnings": [],
+    "checkRunUrl": "https://github.com/team-ragnarok/storefront/runs/31416402",
+    "commentUrl": null
+  }
+}

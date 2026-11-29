@@ -1,0 +1,204 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDA7T0V1\""
+  },
+  "body": {
+    "id": "pred_01JDA7T0V1",
+    "repoId": "repo_01JD8Y8S6Y",
+    "prId": "pr_01JD9P2M3N",
+    "prNumber": 57,
+    "baseSha": "ead9394fc0a23d4182c23e5b27be7cea25879318",
+    "headSha": "934a8f5cc90a502526b31fa83095f884c4bff7d1",
+    "inputHash": "sha256:6f9733f4661e04e1ea41f43cc358f7dfd365b629ddb5895fec5b527437bda5f0",
+    "status": "completed",
+    "tier": "low_history",
+    "createdAt": "2026-11-27T14:05:00Z",
+    "durationMs": 4200,
+    "risk": {
+      "score": 34,
+      "band": "medium",
+      "calibrated": false,
+      "weightsVersion": "v0-handset",
+      "terms": [
+        {
+          "name": "fan_in",
+          "rawValue": 9,
+          "normalized": 0.4,
+          "contribution": 11,
+          "explanation": "9 symbols depend on the changed code"
+        },
+        {
+          "name": "depth",
+          "rawValue": 2,
+          "normalized": 0.33,
+          "contribution": 8,
+          "explanation": "Impact propagates 2 levels"
+        },
+        {
+          "name": "size",
+          "rawValue": 220,
+          "normalized": 0.45,
+          "contribution": 7,
+          "explanation": "220 lines changed in 5 files"
+        },
+        {
+          "name": "test_gap",
+          "rawValue": 0.5,
+          "normalized": 0.5,
+          "contribution": 5,
+          "explanation": "1 of 2 changed symbols has no test"
+        },
+        {
+          "name": "public_surface",
+          "rawValue": 0,
+          "normalized": 0,
+          "contribution": 2,
+          "explanation": "Reaches no HTTP routes"
+        },
+        {
+          "name": "uncertainty",
+          "rawValue": 0,
+          "normalized": 0,
+          "contribution": 1,
+          "explanation": "Every call was resolved"
+        },
+        {
+          "name": "history",
+          "rawValue": 0,
+          "normalized": 0,
+          "contribution": 0,
+          "explanation": "Not enough history (312 commits) to score co-change"
+        }
+      ]
+    },
+    "summary": null,
+    "items": [
+      {
+        "id": "item_01JDA7TF01",
+        "rank": 1,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/layouts/DocsLayout.tsx#DocsLayout",
+          "file": "src/layouts/DocsLayout.tsx",
+          "line": 12,
+          "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/layouts/DocsLayout.tsx#L12"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/layouts/DocsLayout.tsx#DocsLayout",
+              "file": "src/layouts/DocsLayout.tsx",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/layouts/DocsLayout.tsx#L12"
+            },
+            "to": {
+              "symbol": "src/components/Sidebar.tsx#Sidebar",
+              "file": "src/components/Sidebar.tsx",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/components/Sidebar.tsx#L8"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA7TF02",
+        "rank": 2,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/pages/[...slug].tsx#DocPage",
+          "file": "src/pages/[...slug].tsx",
+          "line": 20,
+          "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/pages/[...slug].tsx#L20"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/pages/[...slug].tsx#DocPage",
+              "file": "src/pages/[...slug].tsx",
+              "line": 20,
+              "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/pages/[...slug].tsx#L20"
+            },
+            "to": {
+              "symbol": "src/layouts/DocsLayout.tsx#DocsLayout",
+              "file": "src/layouts/DocsLayout.tsx",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/layouts/DocsLayout.tsx#L12"
+            }
+          },
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/layouts/DocsLayout.tsx#DocsLayout",
+              "file": "src/layouts/DocsLayout.tsx",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/layouts/DocsLayout.tsx#L12"
+            },
+            "to": {
+              "symbol": "src/components/Sidebar.tsx#Sidebar",
+              "file": "src/components/Sidebar.tsx",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/components/Sidebar.tsx#L8"
+            }
+          }
+        ],
+        "dismissed": null
+      }
+    ],
+    "itemsTotal": 9,
+    "tests": {
+      "selected": [],
+      "selectedCount": 0,
+      "totalTestFiles": 3,
+      "command": "",
+      "runner": "unknown",
+      "estMinutesSaved": null,
+      "narrowedFrom": null
+    },
+    "testGaps": [
+      {
+        "ref": {
+          "symbol": "src/lib/nav.ts#buildNav",
+          "file": "src/lib/nav.ts",
+          "line": 5,
+          "url": "https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/lib/nav.ts#L5"
+        },
+        "kind": "function"
+      }
+    ],
+    "unresolved": {
+      "count": 0,
+      "byReason": {
+        "dynamic_import": 0,
+        "eval": 0,
+        "computed_call": 0,
+        "untyped_any": 0,
+        "parse_timeout": 0,
+        "unsupported_syntax": 0
+      },
+      "samples": []
+    },
+    "warnings": [
+      {
+        "code": "low_history",
+        "message": "Only 312 commits of history: the co-change (history) term is disabled and scores are less reliable"
+      }
+    ],
+    "checkRunUrl": "https://github.com/team-ragnarok/docs-site/runs/31415983",
+    "commentUrl": "https://github.com/team-ragnarok/docs-site/pull/57#issuecomment-2718281885"
+  }
+}

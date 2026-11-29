@@ -1,0 +1,13 @@
+{
+  "status": 409,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/conflict",
+    "title": "Conflict",
+    "status": 409,
+    "code": "conflict",
+    "detail": "You already dismissed this item.",
+    "instance": "/api/v1/predictions/pred_01JDA1P9Q8/items/item_01JDA1PA01/dismissals",
+    "requestId": "6f183bd0-73dc-46e4-ad81-d8de06e7dfa1",
+    "existingDismissalId": "dis_01JDA2B7C8"
+  }
+}

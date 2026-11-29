@@ -1,0 +1,12 @@
+{
+  "status": 404,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/not_found",
+    "title": "Not found",
+    "status": 404,
+    "code": "not_found",
+    "detail": "The requested resource does not exist.",
+    "instance": "/api/v1/repos/repo_01JD8Y6Q3W",
+    "requestId": "4bb1982d-cb6d-4d6c-a717-53134bf3bb44"
+  }
+}

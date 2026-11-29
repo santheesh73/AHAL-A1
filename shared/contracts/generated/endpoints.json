@@ -1,0 +1,257 @@
+[
+  {
+    "id": "E01",
+    "method": "GET",
+    "path": "/auth/github/login",
+    "fullPath": "/api/v1/auth/github/login",
+    "auth": "none",
+    "priority": "P0",
+    "mockStates": [
+      "default"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E02",
+    "method": "GET",
+    "path": "/auth/github/callback",
+    "fullPath": "/api/v1/auth/github/callback",
+    "auth": "none",
+    "priority": "P0",
+    "mockStates": [
+      "default"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E03",
+    "method": "POST",
+    "path": "/auth/logout",
+    "fullPath": "/api/v1/auth/logout",
+    "auth": "session+csrf",
+    "priority": "P0",
+    "mockStates": [
+      "default"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E04",
+    "method": "GET",
+    "path": "/me",
+    "fullPath": "/api/v1/me",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default",
+      "no-installations"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E05",
+    "method": "GET",
+    "path": "/repos",
+    "fullPath": "/api/v1/repos",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default",
+      "empty",
+      "backfilling",
+      "low-history",
+      "backfill-failed"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E06",
+    "method": "GET",
+    "path": "/repos/{repoId}",
+    "fullPath": "/api/v1/repos/{repoId}",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E07",
+    "method": "GET",
+    "path": "/repos/{repoId}/overview",
+    "fullPath": "/api/v1/repos/{repoId}/overview",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default",
+      "backfilling",
+      "no-data"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E08",
+    "method": "GET",
+    "path": "/repos/{repoId}/prs",
+    "fullPath": "/api/v1/repos/{repoId}/prs",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default",
+      "empty",
+      "mixed-status"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E09",
+    "method": "GET",
+    "path": "/repos/{repoId}/prs/{prNumber}",
+    "fullPath": "/api/v1/repos/{repoId}/prs/{prNumber}",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E10",
+    "method": "GET",
+    "path": "/predictions/{predictionId}",
+    "fullPath": "/api/v1/predictions/{predictionId}",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "high",
+      "medium",
+      "low",
+      "partial",
+      "over-budget",
+      "low-history",
+      "with-summary",
+      "zero-unresolved"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E11",
+    "method": "GET",
+    "path": "/predictions/{predictionId}/graph",
+    "fullPath": "/api/v1/predictions/{predictionId}/graph",
+    "auth": "session",
+    "priority": "P1",
+    "mockStates": [
+      "small",
+      "large",
+      "truncated"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E12",
+    "method": "POST",
+    "path": "/predictions/{predictionId}/items/{itemId}/dismissals",
+    "fullPath": "/api/v1/predictions/{predictionId}/items/{itemId}/dismissals",
+    "auth": "session+csrf",
+    "priority": "P0",
+    "mockStates": [
+      "created",
+      "conflict"
+    ],
+    "milestone": "B8"
+  },
+  {
+    "id": "E13",
+    "method": "DELETE",
+    "path": "/dismissals/{dismissalId}",
+    "fullPath": "/api/v1/dismissals/{dismissalId}",
+    "auth": "session+csrf",
+    "priority": "P1",
+    "mockStates": [
+      "default"
+    ],
+    "milestone": "B8"
+  },
+  {
+    "id": "E14",
+    "method": "GET",
+    "path": "/repos/{repoId}/accuracy",
+    "fullPath": "/api/v1/repos/{repoId}/accuracy",
+    "auth": "session",
+    "priority": "P1",
+    "mockStates": [
+      "default",
+      "no-backtest",
+      "not-eligible"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E15",
+    "method": "GET",
+    "path": "/repos/{repoId}/settings",
+    "fullPath": "/api/v1/repos/{repoId}/settings",
+    "auth": "session",
+    "priority": "P0",
+    "mockStates": [
+      "default",
+      "non-admin"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "E16",
+    "method": "PATCH",
+    "path": "/repos/{repoId}/settings",
+    "fullPath": "/api/v1/repos/{repoId}/settings",
+    "auth": "admin",
+    "priority": "P0",
+    "mockStates": [
+      "default",
+      "gate-not-met"
+    ],
+    "milestone": "B7"
+  },
+  {
+    "id": "S01",
+    "method": "POST",
+    "path": "/webhooks/github",
+    "fullPath": "/webhooks/github",
+    "auth": "signature",
+    "priority": "P0",
+    "mockStates": [],
+    "milestone": "B6"
+  },
+  {
+    "id": "S02",
+    "method": "GET",
+    "path": "/healthz",
+    "fullPath": "/healthz",
+    "auth": "none",
+    "priority": "P0",
+    "mockStates": [],
+    "milestone": "B0"
+  },
+  {
+    "id": "S03",
+    "method": "GET",
+    "path": "/readyz",
+    "fullPath": "/readyz",
+    "auth": "none",
+    "priority": "P0",
+    "mockStates": [],
+    "milestone": "B0"
+  },
+  {
+    "id": "S04",
+    "method": "GET",
+    "path": "/metrics",
+    "fullPath": "/metrics",
+    "auth": "internal",
+    "priority": "P0",
+    "mockStates": [],
+    "milestone": "B0"
+  }
+]

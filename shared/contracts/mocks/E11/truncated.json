@@ -1,0 +1,1193 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDAAB3C4-graph-d6-all-50\""
+  },
+  "body": {
+    "predictionId": "pred_01JDAAB3C4",
+    "nodes": [
+      {
+        "id": "node_buildLine",
+        "label": "buildLine",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/jobs/buildLine.ts#buildLine",
+          "file": "src/jobs/buildLine.ts",
+          "line": 183,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/jobs/buildLine.ts#L183"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.93,
+        "hasTestGap": false
+      },
+      {
+        "id": "node_formatQuote",
+        "label": "formatQuote",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/api/routes/formatQuote.ts#formatQuote",
+          "file": "src/api/routes/formatQuote.ts",
+          "line": 28,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/api/routes/formatQuote.ts#L28"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.88,
+        "hasTestGap": false
+      },
+      {
+        "id": "node_DiscountService_updateDiscount",
+        "label": "DiscountService.updateDiscount",
+        "kind": "method",
+        "ref": {
+          "symbol": "src/cart/discountServiceupdateDis.ts#DiscountService.updateDiscount",
+          "file": "src/cart/discountServiceupdateDis.ts",
+          "line": 287,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/cart/discountServiceupdateDis.ts#L287"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.99,
+        "hasTestGap": false
+      },
+      {
+        "id": "node_renderSummary",
+        "label": "renderSummary",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/pricing/renderSummary.ts#renderSummary",
+          "file": "src/pricing/renderSummary.ts",
+          "line": 189,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/pricing/renderSummary.ts#L189"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.98,
+        "hasTestGap": true
+      },
+      {
+        "id": "node_RefundService_applyRefund",
+        "label": "RefundService.applyRefund",
+        "kind": "method",
+        "ref": {
+          "symbol": "src/accounts/refundServiceapplyRefund.ts#RefundService.applyRefund",
+          "file": "src/accounts/refundServiceapplyRefund.ts",
+          "line": 290,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/accounts/refundServiceapplyRefund.ts#L290"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.98,
+        "hasTestGap": true
+      },
+      {
+        "id": "node_validateAccount",
+        "label": "validateAccount",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/api/routes/validateAccount.ts#validateAccount",
+          "file": "src/api/routes/validateAccount.ts",
+          "line": 351,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/api/routes/validateAccount.ts#L351"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.92,
+        "hasTestGap": true
+      },
+      {
+        "id": "node_validateCoupon",
+        "label": "validateCoupon",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/shipping/validateCoupon.ts#validateCoupon",
+          "file": "src/shipping/validateCoupon.ts",
+          "line": 349,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/shipping/validateCoupon.ts#L349"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.92,
+        "hasTestGap": false
+      },
+      {
+        "id": "node_AccountService_loadAccount",
+        "label": "AccountService.loadAccount",
+        "kind": "method",
+        "ref": {
+          "symbol": "src/pricing/accountServiceloadAccoun.ts#AccountService.loadAccount",
+          "file": "src/pricing/accountServiceloadAccoun.ts",
+          "line": 222,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/pricing/accountServiceloadAccoun.ts#L222"
+        },
+        "depth": 0,
+        "source": "STATIC",
+        "isChanged": true,
+        "isPublicSurface": false,
+        "riskContribution": 0.89,
+        "hasTestGap": true
+      },
+      {
+        "id": "item_01JDB00007",
+        "label": "DiscountRow",
+        "kind": "component",
+        "ref": {
+          "symbol": "src/jobs/discountRow.tsx#DiscountRow",
+          "file": "src/jobs/discountRow.tsx",
+          "line": 11,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/jobs/discountRow.tsx#L11"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.69,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0000J",
+        "label": "validateAccount",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/orders/validateAccount.ts#validateAccount",
+          "file": "src/orders/validateAccount.ts",
+          "line": 275,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/orders/validateAccount.ts#L275"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.68,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00012",
+        "label": "PriceService.getPrice",
+        "kind": "method",
+        "ref": {
+          "symbol": "src/cart/priceServicegetPrice.ts#PriceService.getPrice",
+          "file": "src/cart/priceServicegetPrice.ts",
+          "line": 73,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/cart/priceServicegetPrice.ts#L73"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.77,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0001B",
+        "label": "applyRefundsJob",
+        "kind": "job",
+        "ref": {
+          "symbol": "src/promotions/applyRefundsJob.ts#applyRefundsJob",
+          "file": "src/promotions/applyRefundsJob.ts",
+          "line": 190,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/promotions/applyRefundsJob.ts#L190"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.79,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00023",
+        "label": "applyOrder",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/pricing/applyOrder.ts#applyOrder",
+          "file": "src/pricing/applyOrder.ts",
+          "line": 234,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/pricing/applyOrder.ts#L234"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.7,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00028",
+        "label": "QuoteRow",
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/pages/quoteRow.tsx#QuoteRow",
+          "file": "src/web/pages/quoteRow.tsx",
+          "line": 92,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/pages/quoteRow.tsx#L92"
+        },
+        "depth": 2,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.7,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00032",
+        "label": "buildCouponsJob",
+        "kind": "job",
+        "ref": {
+          "symbol": "src/promotions/buildCouponsJob.ts#buildCouponsJob",
+          "file": "src/promotions/buildCouponsJob.ts",
+          "line": 399,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/promotions/buildCouponsJob.ts#L399"
+        },
+        "depth": 2,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.7,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0003K",
+        "label": "applyProduct",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/promotions/applyProduct.ts#applyProduct",
+          "file": "src/promotions/applyProduct.ts",
+          "line": 142,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/promotions/applyProduct.ts#L142"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.82,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0003X",
+        "label": "DELETE /pricing/discounts",
+        "kind": "route",
+        "ref": {
+          "symbol": "src/pricing/dELETEpricingdiscounts.ts#DELETE /pricing/discounts",
+          "file": "src/pricing/dELETEpricingdiscounts.ts",
+          "line": 116,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/pricing/dELETEpricingdiscounts.ts#L116"
+        },
+        "depth": 2,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00043",
+        "label": "OrderService",
+        "kind": "class",
+        "ref": {
+          "symbol": "src/web/pages/orderService.ts#OrderService",
+          "file": "src/web/pages/orderService.ts",
+          "line": 328,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/pages/orderService.ts#L328"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.81,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0004A",
+        "label": "validatePrice",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/search/validatePrice.ts#validatePrice",
+          "file": "src/search/validatePrice.ts",
+          "line": 26,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/search/validatePrice.ts#L26"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.85,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0004C",
+        "label": "createRefund",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/checkout/createRefund.ts#createRefund",
+          "file": "src/checkout/createRefund.ts",
+          "line": 369,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/checkout/createRefund.ts#L369"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.75,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0004J",
+        "label": "loadDiscount",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/jobs/loadDiscount.ts#loadDiscount",
+          "file": "src/jobs/loadDiscount.ts",
+          "line": 277,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/jobs/loadDiscount.ts#L277"
+        },
+        "depth": 1,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.84,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0004W",
+        "label": "AccountService",
+        "kind": "class",
+        "ref": {
+          "symbol": "src/catalog/accountService.ts#AccountService",
+          "file": "src/catalog/accountService.ts",
+          "line": 16,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/catalog/accountService.ts#L16"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.79,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0007H",
+        "label": "DiscountPanel",
+        "kind": "component",
+        "ref": {
+          "symbol": "src/shipping/discountPanel.tsx#DiscountPanel",
+          "file": "src/shipping/discountPanel.tsx",
+          "line": 87,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/shipping/discountPanel.tsx#L87"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.76,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0007M",
+        "label": "TaxBadge",
+        "kind": "component",
+        "ref": {
+          "symbol": "src/pricing/taxBadge.tsx#TaxBadge",
+          "file": "src/pricing/taxBadge.tsx",
+          "line": 168,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/pricing/taxBadge.tsx#L168"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.74,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0007N",
+        "label": "AccountCard",
+        "kind": "component",
+        "ref": {
+          "symbol": "src/shipping/accountCard.tsx#AccountCard",
+          "file": "src/shipping/accountCard.tsx",
+          "line": 119,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/shipping/accountCard.tsx#L119"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00088",
+        "label": "applyCoupon",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/jobs/applyCoupon.ts#applyCoupon",
+          "file": "src/jobs/applyCoupon.ts",
+          "line": 186,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/jobs/applyCoupon.ts#L186"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.82,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0008E",
+        "label": "validateDiscount",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/pricing/validateDiscount.ts#validateDiscount",
+          "file": "src/pricing/validateDiscount.ts",
+          "line": 274,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/pricing/validateDiscount.ts#L274"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.84,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB0008N",
+        "label": "computeSummary",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/catalog/computeSummary.ts#computeSummary",
+          "file": "src/catalog/computeSummary.ts",
+          "line": 149,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/catalog/computeSummary.ts#L149"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.79,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB00093",
+        "label": "updateDiscount",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/catalog/updateDiscount.ts#updateDiscount",
+          "file": "src/catalog/updateDiscount.ts",
+          "line": 158,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/catalog/updateDiscount.ts#L158"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000AC",
+        "label": "syncProduct",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/web/pages/syncProduct.ts#syncProduct",
+          "file": "src/web/pages/syncProduct.ts",
+          "line": 276,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/pages/syncProduct.ts#L276"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.83,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000AG",
+        "label": "PATCH /admin/discounts",
+        "kind": "route",
+        "ref": {
+          "symbol": "src/admin/pATCHadmindiscounts.ts#PATCH /admin/discounts",
+          "file": "src/admin/pATCHadmindiscounts.ts",
+          "line": 362,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/admin/pATCHadmindiscounts.ts#L362"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000B3",
+        "label": "PATCH /components/orders",
+        "kind": "route",
+        "ref": {
+          "symbol": "src/web/components/pATCHcomponentsorders.ts#PATCH /components/orders",
+          "file": "src/web/components/pATCHcomponentsorders.ts",
+          "line": 88,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/components/pATCHcomponentsorders.ts#L88"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "riskContribution": 0.83,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000B8",
+        "label": "validateCart",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/orders/validateCart.ts#validateCart",
+          "file": "src/orders/validateCart.ts",
+          "line": 46,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/orders/validateCart.ts#L46"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.73,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000BA",
+        "label": "getOrder",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/web/components/getOrder.ts#getOrder",
+          "file": "src/web/components/getOrder.ts",
+          "line": 232,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/components/getOrder.ts#L232"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.83,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000BX",
+        "label": "updateSummary",
+        "kind": "export",
+        "ref": {
+          "symbol": "src/orders/updateSummary.ts#updateSummary",
+          "file": "src/orders/updateSummary.ts",
+          "line": 58,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/orders/updateSummary.ts#L58"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "riskContribution": 0.7,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000C1",
+        "label": "updateCart",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/jobs/updateCart.ts#updateCart",
+          "file": "src/jobs/updateCart.ts",
+          "line": 92,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/jobs/updateCart.ts#L92"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000CE",
+        "label": "TaxService",
+        "kind": "class",
+        "ref": {
+          "symbol": "src/web/pages/taxService.ts#TaxService",
+          "file": "src/web/pages/taxService.ts",
+          "line": 338,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/pages/taxService.ts#L338"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.76,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000CJ",
+        "label": "RefundBuilder",
+        "kind": "class",
+        "ref": {
+          "symbol": "src/search/refundBuilder.ts#RefundBuilder",
+          "file": "src/search/refundBuilder.ts",
+          "line": 311,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/search/refundBuilder.ts#L311"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.76,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000CW",
+        "label": "updateRefund",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/accounts/updateRefund.ts#updateRefund",
+          "file": "src/accounts/updateRefund.ts",
+          "line": 245,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/accounts/updateRefund.ts#L245"
+        },
+        "depth": 2,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000CY",
+        "label": "renderAccount",
+        "kind": "export",
+        "ref": {
+          "symbol": "src/accounts/renderAccount.ts#renderAccount",
+          "file": "src/accounts/renderAccount.ts",
+          "line": 16,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/accounts/renderAccount.ts#L16"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "riskContribution": 0.78,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000D0",
+        "label": "buildAccount",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/billing/buildAccount.ts#buildAccount",
+          "file": "src/billing/buildAccount.ts",
+          "line": 47,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/billing/buildAccount.ts#L47"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.76,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000D1",
+        "label": "updateQuotesJob",
+        "kind": "job",
+        "ref": {
+          "symbol": "src/catalog/updateQuotesJob.ts#updateQuotesJob",
+          "file": "src/catalog/updateQuotesJob.ts",
+          "line": 372,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/catalog/updateQuotesJob.ts#L372"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.83,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000D3",
+        "label": "buildRefund",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/api/routes/buildRefund.ts#buildRefund",
+          "file": "src/api/routes/buildRefund.ts",
+          "line": 136,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/api/routes/buildRefund.ts#L136"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.84,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000D7",
+        "label": "computePrice",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/admin/computePrice.ts#computePrice",
+          "file": "src/admin/computePrice.ts",
+          "line": 4,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/admin/computePrice.ts#L4"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000D9",
+        "label": "updateCart",
+        "kind": "export",
+        "ref": {
+          "symbol": "src/web/pages/updateCart.ts#updateCart",
+          "file": "src/web/pages/updateCart.ts",
+          "line": 251,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/pages/updateCart.ts#L251"
+        },
+        "depth": 2,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "riskContribution": 0.69,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000DQ",
+        "label": "updateProduct",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/web/pages/updateProduct.ts#updateProduct",
+          "file": "src/web/pages/updateProduct.ts",
+          "line": 97,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/web/pages/updateProduct.ts#L97"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.71,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000DV",
+        "label": "computeShipment",
+        "kind": "file",
+        "ref": {
+          "symbol": "src/accounts/computeShipment.ts#computeShipment",
+          "file": "src/accounts/computeShipment.ts",
+          "line": 357,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/accounts/computeShipment.ts#L357"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.72,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000EF",
+        "label": "formatShipment",
+        "kind": "export",
+        "ref": {
+          "symbol": "src/cart/formatShipment.ts#formatShipment",
+          "file": "src/cart/formatShipment.ts",
+          "line": 369,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/cart/formatShipment.ts#L369"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.69,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000EQ",
+        "label": "syncShipment",
+        "kind": "function",
+        "ref": {
+          "symbol": "src/jobs/syncShipment.ts#syncShipment",
+          "file": "src/jobs/syncShipment.ts",
+          "line": 167,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/jobs/syncShipment.ts#L167"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.76,
+        "hasTestGap": false
+      },
+      {
+        "id": "item_01JDB000F8",
+        "label": "OrderPanel",
+        "kind": "component",
+        "ref": {
+          "symbol": "src/billing/orderPanel.tsx#OrderPanel",
+          "file": "src/billing/orderPanel.tsx",
+          "line": 395,
+          "url": "https://github.com/team-ragnarok/storefront/blob/3dbaf9a2/src/billing/orderPanel.tsx#L395"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "riskContribution": 0.73,
+        "hasTestGap": false
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge_0009",
+        "source": "item_01JDB00007",
+        "target": "node_RefundService_applyRefund",
+        "edgeKind": "render",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0042",
+        "source": "item_01JDB00012",
+        "target": "node_AccountService_loadAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0053",
+        "source": "item_01JDB0001B",
+        "target": "node_validateAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0092",
+        "source": "item_01JDB00028",
+        "target": "node_validateAccount",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0125",
+        "source": "item_01JDB00032",
+        "target": "item_01JDB0001B",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0126",
+        "source": "item_01JDB00032",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0146",
+        "source": "item_01JDB0003K",
+        "target": "node_validateAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0160",
+        "source": "item_01JDB0003X",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0169",
+        "source": "item_01JDB00043",
+        "target": "node_RefundService_applyRefund",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0178",
+        "source": "item_01JDB0004A",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0180",
+        "source": "item_01JDB0004C",
+        "target": "node_validateAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0187",
+        "source": "item_01JDB0004J",
+        "target": "node_validateCoupon",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SYNTACTIC"
+      },
+      {
+        "id": "edge_0188",
+        "source": "item_01JDB0004J",
+        "target": "node_validateCoupon",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0201",
+        "source": "item_01JDB0004W",
+        "target": "node_AccountService_loadAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0307",
+        "source": "item_01JDB0007H",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "render",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0312",
+        "source": "item_01JDB0007M",
+        "target": "node_buildLine",
+        "edgeKind": "render",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0313",
+        "source": "item_01JDB0007N",
+        "target": "node_renderSummary",
+        "edgeKind": "render",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0338",
+        "source": "item_01JDB00088",
+        "target": "node_renderSummary",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0346",
+        "source": "item_01JDB0008E",
+        "target": "node_validateAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0353",
+        "source": "item_01JDB0008N",
+        "target": "node_RefundService_applyRefund",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0423",
+        "source": "item_01JDB000AC",
+        "target": "node_renderSummary",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0456",
+        "source": "item_01JDB000B3",
+        "target": "node_validateCoupon",
+        "edgeKind": "route",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0461",
+        "source": "item_01JDB000B8",
+        "target": "node_AccountService_loadAccount",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0464",
+        "source": "item_01JDB000BA",
+        "target": "node_AccountService_loadAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SYNTACTIC"
+      },
+      {
+        "id": "edge_0487",
+        "source": "item_01JDB000BX",
+        "target": "node_formatQuote",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0493",
+        "source": "item_01JDB000C1",
+        "target": "node_renderSummary",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0512",
+        "source": "item_01JDB000CE",
+        "target": "node_validateAccount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0517",
+        "source": "item_01JDB000CJ",
+        "target": "node_AccountService_loadAccount",
+        "edgeKind": "import",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0531",
+        "source": "item_01JDB000CW",
+        "target": "item_01JDB0004W",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SYNTACTIC"
+      },
+      {
+        "id": "edge_0532",
+        "source": "item_01JDB000CW",
+        "target": "node_buildLine",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0534",
+        "source": "item_01JDB000CY",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0536",
+        "source": "item_01JDB000D0",
+        "target": "node_renderSummary",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0537",
+        "source": "item_01JDB000D1",
+        "target": "node_AccountService_loadAccount",
+        "edgeKind": "import",
+        "impactSource": "STATIC",
+        "resolution": "SYNTACTIC"
+      },
+      {
+        "id": "edge_0540",
+        "source": "item_01JDB000D3",
+        "target": "node_RefundService_applyRefund",
+        "edgeKind": "import",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0545",
+        "source": "item_01JDB000D7",
+        "target": "item_01JDB0007H",
+        "edgeKind": "import",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0548",
+        "source": "item_01JDB000D9",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0568",
+        "source": "item_01JDB000DQ",
+        "target": "node_RefundService_applyRefund",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0573",
+        "source": "item_01JDB000DV",
+        "target": "node_formatQuote",
+        "edgeKind": "cochange",
+        "impactSource": "HISTORY",
+        "resolution": null
+      },
+      {
+        "id": "edge_0598",
+        "source": "item_01JDB000EF",
+        "target": "node_DiscountService_updateDiscount",
+        "edgeKind": "call",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0607",
+        "source": "item_01JDB000EQ",
+        "target": "node_formatQuote",
+        "edgeKind": "import",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      },
+      {
+        "id": "edge_0629",
+        "source": "item_01JDB000F8",
+        "target": "node_RefundService_applyRefund",
+        "edgeKind": "render",
+        "impactSource": "STATIC",
+        "resolution": "SEMANTIC"
+      }
+    ],
+    "totalNodes": 500,
+    "truncated": true
+  }
+}

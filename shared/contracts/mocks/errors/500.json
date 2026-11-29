@@ -1,0 +1,12 @@
+{
+  "status": 500,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/internal",
+    "title": "Internal server error",
+    "status": 500,
+    "code": "internal",
+    "detail": "An unexpected error occurred.",
+    "instance": "/api/v1/repos/repo_01JD8Y6Q3W",
+    "requestId": "06009401-bc92-4c43-aac4-fcceb34405d9"
+  }
+}

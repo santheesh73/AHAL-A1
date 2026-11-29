@@ -10,7 +10,6 @@ backend/calibration
 backend/core/fixtures/*/repo
 shared/contracts/openapi.yaml
 shared/contracts/generated
-shared/contracts/mocks/E11/large.json
-shared/contracts/mocks/E11/truncated.json
+shared/contracts/mocks
 shared/contracts/Contract.md
 *.md

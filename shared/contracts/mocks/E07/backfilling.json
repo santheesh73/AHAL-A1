@@ -1,0 +1,32 @@
+{
+  "status": 200,
+  "body": {
+    "repoId": "repo_01JD8Y7R5X",
+    "window": "30d",
+    "generatedAt": "2026-11-29T10:00:00Z",
+    "predictions": {
+      "total": 6,
+      "byBand": {
+        "low": 4,
+        "medium": 2,
+        "high": 0
+      }
+    },
+    "dismissalRate": null,
+    "unresolvedRate": 0.12,
+    "ciMinutesSaved": null,
+    "accuracy": {
+      "recallAt25": null,
+      "calibrated": false,
+      "backtestRunId": null
+    },
+    "riskTrend": [
+      {
+        "weekStart": "2026-11-23",
+        "low": 4,
+        "medium": 2,
+        "high": 0
+      }
+    ]
+  }
+}

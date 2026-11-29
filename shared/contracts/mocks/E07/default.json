@@ -1,0 +1,54 @@
+{
+  "status": 200,
+  "body": {
+    "repoId": "repo_01JD8Y6Q3W",
+    "window": "30d",
+    "generatedAt": "2026-11-29T10:00:00Z",
+    "predictions": {
+      "total": 214,
+      "byBand": {
+        "low": 151,
+        "medium": 47,
+        "high": 16
+      }
+    },
+    "dismissalRate": 0.18,
+    "unresolvedRate": 0.09,
+    "ciMinutesSaved": {
+      "total": 1840,
+      "percentVsRunAll": 0.34,
+      "enforced": false
+    },
+    "accuracy": {
+      "recallAt25": 0.64,
+      "calibrated": false,
+      "backtestRunId": "bt_01JD9A0F7H"
+    },
+    "riskTrend": [
+      {
+        "weekStart": "2026-11-02",
+        "low": 34,
+        "medium": 11,
+        "high": 3
+      },
+      {
+        "weekStart": "2026-11-09",
+        "low": 39,
+        "medium": 12,
+        "high": 5
+      },
+      {
+        "weekStart": "2026-11-16",
+        "low": 41,
+        "medium": 13,
+        "high": 4
+      },
+      {
+        "weekStart": "2026-11-23",
+        "low": 37,
+        "medium": 11,
+        "high": 4
+      }
+    ]
+  }
+}

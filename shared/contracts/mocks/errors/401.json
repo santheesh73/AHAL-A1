@@ -1,0 +1,12 @@
+{
+  "status": 401,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/unauthenticated",
+    "title": "Unauthenticated",
+    "status": 401,
+    "code": "unauthenticated",
+    "detail": "Sign in to continue.",
+    "instance": "/api/v1/repos/repo_01JD8Y6Q3W",
+    "requestId": "fe755624-ba37-4cec-ad54-d9e25433ea41"
+  }
+}

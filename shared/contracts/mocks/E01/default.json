@@ -1,0 +1,7 @@
+{
+  "status": 302,
+  "headers": {
+    "Location": "https://github.com/login/oauth/authorize?client_id=Iv1.0123456789abcdef&redirect_uri=http%3A%2F%2Flocalhost%3A4000%2Fapi%2Fv1%2Fauth%2Fgithub%2Fcallback&state=6b1f2e9c0d4a4f7e8c3b5a9d1e2f4c6a",
+    "Set-Cookie": "ahal_oauth_state=6b1f2e9c0d4a4f7e8c3b5a9d1e2f4c6a; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=600"
+  }
+}

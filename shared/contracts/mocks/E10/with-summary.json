@@ -1,0 +1,247 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDA8W2X3\""
+  },
+  "body": {
+    "id": "pred_01JDA8W2X3",
+    "repoId": "repo_01JD8Y6Q3W",
+    "prId": "pr_01JD9N4P5Q",
+    "prNumber": 468,
+    "baseSha": "2cbe55ab84297da3b3f01810b20d0b4c7b623393",
+    "headSha": "baf52b493528389cf703166c0e8a43b1ab87d14a",
+    "inputHash": "sha256:639a95df1f6985dd3faf11b30c0217cb45328f72b7f49c41ca6d54cb0b38e925",
+    "status": "completed",
+    "tier": "full",
+    "createdAt": "2026-11-27T10:30:00Z",
+    "durationMs": 18800,
+    "risk": {
+      "score": 55,
+      "band": "medium",
+      "calibrated": false,
+      "weightsVersion": "v0-handset",
+      "terms": [
+        {
+          "name": "public_surface",
+          "rawValue": 2,
+          "normalized": 0.5,
+          "contribution": 14,
+          "explanation": "Reaches 2 HTTP routes"
+        },
+        {
+          "name": "fan_in",
+          "rawValue": 15,
+          "normalized": 0.38,
+          "contribution": 11,
+          "explanation": "15 symbols depend on the changed code"
+        },
+        {
+          "name": "history",
+          "rawValue": 0.5,
+          "normalized": 0.5,
+          "contribution": 9,
+          "explanation": "1 usual co-change partner is not in this diff"
+        },
+        {
+          "name": "depth",
+          "rawValue": 3,
+          "normalized": 0.5,
+          "contribution": 8,
+          "explanation": "Impact propagates 3 levels"
+        },
+        {
+          "name": "test_gap",
+          "rawValue": 0.33,
+          "normalized": 0.33,
+          "contribution": 7,
+          "explanation": "1 of 3 changed symbols has no test"
+        },
+        {
+          "name": "size",
+          "rawValue": 95,
+          "normalized": 0.22,
+          "contribution": 4,
+          "explanation": "95 lines changed in 2 files"
+        },
+        {
+          "name": "uncertainty",
+          "rawValue": 2,
+          "normalized": 0.2,
+          "contribution": 2,
+          "explanation": "2 calls could not be resolved"
+        }
+      ]
+    },
+    "summary": {
+      "text": "Changing quoteShipping affects 2 HTTP routes (POST /checkout and GET /shipping/quote). zoneFor has no test. printLabels usually changes together with src/shipping/rates.ts but is not in this diff.",
+      "verified": true
+    },
+    "items": [
+      {
+        "id": "item_01JDA8WG01",
+        "rank": 1,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/checkout.ts#POST /checkout",
+          "file": "src/api/routes/checkout.ts",
+          "line": 27,
+          "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/api/routes/checkout.ts#L27"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/checkout.ts#POST /checkout",
+              "file": "src/api/routes/checkout.ts",
+              "line": 27,
+              "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/api/routes/checkout.ts#L27"
+            },
+            "to": {
+              "symbol": "src/shipping/rates.ts#quoteShipping",
+              "file": "src/shipping/rates.ts",
+              "line": 30,
+              "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/shipping/rates.ts#L30"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA8WG02",
+        "rank": 2,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/shipping.ts#GET /shipping/quote",
+          "file": "src/api/routes/shipping.ts",
+          "line": 9,
+          "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/api/routes/shipping.ts#L9"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/shipping.ts#GET /shipping/quote",
+              "file": "src/api/routes/shipping.ts",
+              "line": 9,
+              "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/api/routes/shipping.ts#L9"
+            },
+            "to": {
+              "symbol": "src/shipping/rates.ts#quoteShipping",
+              "file": "src/shipping/rates.ts",
+              "line": 30,
+              "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/shipping/rates.ts#L30"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA8WG03",
+        "rank": 3,
+        "kind": "job",
+        "ref": {
+          "symbol": "src/jobs/labelPrinting.ts#printLabels",
+          "file": "src/jobs/labelPrinting.ts",
+          "line": 33,
+          "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/jobs/labelPrinting.ts#L33"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/jobs/labelPrinting.ts",
+              "file": "src/jobs/labelPrinting.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/jobs/labelPrinting.ts#L1"
+            },
+            "to": {
+              "symbol": "src/shipping/rates.ts",
+              "file": "src/shipping/rates.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/shipping/rates.ts#L1"
+            },
+            "cochange": {
+              "support": 12,
+              "confidence": 0.7
+            }
+          }
+        ],
+        "dismissed": null
+      }
+    ],
+    "itemsTotal": 12,
+    "tests": {
+      "selected": [
+        {
+          "testId": "src/shipping/__tests__/rates.test.ts",
+          "file": "src/shipping/__tests__/rates.test.ts",
+          "name": null,
+          "via": "static"
+        },
+        {
+          "testId": "src/api/__tests__/checkout.test.ts",
+          "file": "src/api/__tests__/checkout.test.ts",
+          "name": null,
+          "via": "static"
+        }
+      ],
+      "selectedCount": 2,
+      "totalTestFiles": 412,
+      "command": "pnpm vitest run src/shipping/__tests__/rates.test.ts src/api/__tests__/checkout.test.ts",
+      "runner": "vitest",
+      "estMinutesSaved": 9.75,
+      "narrowedFrom": "turborepo"
+    },
+    "testGaps": [
+      {
+        "ref": {
+          "symbol": "src/shipping/zones.ts#zoneFor",
+          "file": "src/shipping/zones.ts",
+          "line": 11,
+          "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/shipping/zones.ts#L11"
+        },
+        "kind": "function"
+      }
+    ],
+    "unresolved": {
+      "count": 2,
+      "byReason": {
+        "dynamic_import": 0,
+        "eval": 0,
+        "computed_call": 2,
+        "untyped_any": 0,
+        "parse_timeout": 0,
+        "unsupported_syntax": 0
+      },
+      "samples": [
+        {
+          "ref": {
+            "symbol": "src/shipping/carriers.ts#carrierFor",
+            "file": "src/shipping/carriers.ts",
+            "line": 18,
+            "url": "https://github.com/team-ragnarok/storefront/blob/baf52b49/src/shipping/carriers.ts#L18"
+          },
+          "reason": "computed_call"
+        }
+      ]
+    },
+    "warnings": [],
+    "checkRunUrl": "https://github.com/team-ragnarok/storefront/runs/31416394",
+    "commentUrl": "https://github.com/team-ragnarok/storefront/pull/468#issuecomment-2718282296"
+  }
+}

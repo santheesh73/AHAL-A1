@@ -1,0 +1,281 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDA5P6Q7\""
+  },
+  "body": {
+    "id": "pred_01JDA5P6Q7",
+    "repoId": "repo_01JD8Y6Q3W",
+    "prId": "pr_01JD9T8G9H",
+    "prNumber": 474,
+    "baseSha": "4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c",
+    "headSha": "5e801568a21111061a8c65d003c310e38715420f",
+    "inputHash": "sha256:ecd812ccedb993806c5b908b8897a2bbed42293963fd8a7382c8a820c056d614",
+    "status": "partial",
+    "tier": "full",
+    "createdAt": "2026-11-29T07:45:10Z",
+    "durationMs": 90000,
+    "risk": {
+      "score": 61,
+      "band": "medium",
+      "calibrated": false,
+      "weightsVersion": "v0-handset",
+      "terms": [
+        {
+          "name": "uncertainty",
+          "rawValue": 9,
+          "normalized": 0.9,
+          "contribution": 18,
+          "explanation": "9 calls could not be resolved"
+        },
+        {
+          "name": "fan_in",
+          "rawValue": 24,
+          "normalized": 0.5,
+          "contribution": 13,
+          "explanation": "24 symbols depend on the changed code"
+        },
+        {
+          "name": "depth",
+          "rawValue": 4,
+          "normalized": 0.67,
+          "contribution": 9,
+          "explanation": "Impact propagates 4 levels"
+        },
+        {
+          "name": "public_surface",
+          "rawValue": 1,
+          "normalized": 0.25,
+          "contribution": 7,
+          "explanation": "Reaches 1 HTTP route"
+        },
+        {
+          "name": "size",
+          "rawValue": 410,
+          "normalized": 0.8,
+          "contribution": 6,
+          "explanation": "410 lines changed in 9 files"
+        },
+        {
+          "name": "history",
+          "rawValue": 0.4,
+          "normalized": 0.4,
+          "contribution": 5,
+          "explanation": "1 usual co-change partner is not in this diff"
+        },
+        {
+          "name": "test_gap",
+          "rawValue": 0.1,
+          "normalized": 0.1,
+          "contribution": 3,
+          "explanation": "1 of 4 changed symbols has no test"
+        }
+      ]
+    },
+    "summary": null,
+    "items": [
+      {
+        "id": "item_01JDA5PD01",
+        "rank": 1,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/search.ts#GET /search",
+          "file": "src/api/routes/search.ts",
+          "line": 18,
+          "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/api/routes/search.ts#L18"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/search.ts#GET /search",
+              "file": "src/api/routes/search.ts",
+              "line": 18,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/api/routes/search.ts#L18"
+            },
+            "to": {
+              "symbol": "src/search/indexer.ts#indexProducts",
+              "file": "src/search/indexer.ts",
+              "line": 55,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/indexer.ts#L55"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA5PD02",
+        "rank": 2,
+        "kind": "job",
+        "ref": {
+          "symbol": "src/jobs/reindex.ts#reindexCatalog",
+          "file": "src/jobs/reindex.ts",
+          "line": 12,
+          "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/jobs/reindex.ts#L12"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/jobs/reindex.ts#reindexCatalog",
+              "file": "src/jobs/reindex.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/jobs/reindex.ts#L12"
+            },
+            "to": {
+              "symbol": "src/search/indexer.ts#indexProducts",
+              "file": "src/search/indexer.ts",
+              "line": 55,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/indexer.ts#L55"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA5PD03",
+        "rank": 3,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/admin/catalog/import.ts#importCatalog",
+          "file": "src/admin/catalog/import.ts",
+          "line": 40,
+          "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/admin/catalog/import.ts#L40"
+        },
+        "depth": 1,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/admin/catalog/import.ts#importCatalog",
+              "file": "src/admin/catalog/import.ts",
+              "line": 40,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/admin/catalog/import.ts#L40"
+            },
+            "to": {
+              "symbol": "src/search/indexer.ts#indexProducts",
+              "file": "src/search/indexer.ts",
+              "line": 55,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/indexer.ts#L55"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/admin/catalog/import.ts",
+              "file": "src/admin/catalog/import.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/admin/catalog/import.ts#L1"
+            },
+            "to": {
+              "symbol": "src/search/indexer.ts",
+              "file": "src/search/indexer.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/indexer.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      }
+    ],
+    "itemsTotal": 24,
+    "tests": {
+      "selected": [
+        {
+          "testId": "src/search/__tests__/indexer.test.ts",
+          "file": "src/search/__tests__/indexer.test.ts",
+          "name": null,
+          "via": "static"
+        }
+      ],
+      "selectedCount": 1,
+      "totalTestFiles": 412,
+      "command": "pnpm vitest run src/search/__tests__/indexer.test.ts",
+      "runner": "vitest",
+      "estMinutesSaved": null,
+      "narrowedFrom": "turborepo"
+    },
+    "testGaps": [
+      {
+        "ref": {
+          "symbol": "src/search/schema.ts#ProductDoc",
+          "file": "src/search/schema.ts",
+          "line": 3,
+          "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/schema.ts#L3"
+        },
+        "kind": "class"
+      }
+    ],
+    "unresolved": {
+      "count": 9,
+      "byReason": {
+        "dynamic_import": 0,
+        "eval": 1,
+        "computed_call": 2,
+        "untyped_any": 0,
+        "parse_timeout": 6,
+        "unsupported_syntax": 0
+      },
+      "samples": [
+        {
+          "ref": {
+            "symbol": "src/search/generated/synonyms.ts#synonyms",
+            "file": "src/search/generated/synonyms.ts",
+            "line": 1,
+            "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/generated/synonyms.ts#L1"
+          },
+          "reason": "parse_timeout"
+        },
+        {
+          "ref": {
+            "symbol": "src/search/rank.ts#scoreFor",
+            "file": "src/search/rank.ts",
+            "line": 90,
+            "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/rank.ts#L90"
+          },
+          "reason": "computed_call"
+        },
+        {
+          "ref": {
+            "symbol": "src/search/legacy/query.js#compileQuery",
+            "file": "src/search/legacy/query.js",
+            "line": 12,
+            "url": "https://github.com/team-ragnarok/storefront/blob/5e801568/src/search/legacy/query.js#L12"
+          },
+          "reason": "eval"
+        }
+      ]
+    },
+    "warnings": [
+      {
+        "code": "parse_timeout",
+        "message": "6 files exceeded the 10 s parse budget; their callers are counted as UNRESOLVED"
+      },
+      {
+        "code": "high_unresolved",
+        "message": "9 calls (27%) could not be resolved; the blast radius may be incomplete"
+      }
+    ],
+    "checkRunUrl": "https://github.com/team-ragnarok/storefront/runs/31416400",
+    "commentUrl": "https://github.com/team-ragnarok/storefront/pull/474#issuecomment-2718282302"
+  }
+}

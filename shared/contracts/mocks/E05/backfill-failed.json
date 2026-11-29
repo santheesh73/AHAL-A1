@@ -1,0 +1,48 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": "repo_01JD8Y6Q3W",
+        "installationId": "inst_01JD8Y3A1B2C",
+        "githubRepoId": 812345678,
+        "fullName": "team-ragnarok/storefront",
+        "defaultBranch": "main",
+        "private": true,
+        "tier": "full",
+        "backfill": {
+          "status": "completed",
+          "progress": 1,
+          "startedAt": "2026-11-20T08:00:00Z",
+          "completedAt": "2026-11-20T08:11:42Z",
+          "error": null
+        },
+        "lastActivityAt": "2026-11-29T09:42:10Z",
+        "permissions": {
+          "canAdmin": true
+        }
+      },
+      {
+        "id": "repo_01JD8Y9T7Z",
+        "installationId": "inst_01JD8Y3A1B2C",
+        "githubRepoId": 812345681,
+        "fullName": "team-ragnarok/mobile-app",
+        "defaultBranch": "develop",
+        "private": true,
+        "tier": "full",
+        "backfill": {
+          "status": "failed",
+          "progress": 0.37,
+          "startedAt": "2026-11-29T08:00:00Z",
+          "completedAt": null,
+          "error": "git clone timed out after 15 minutes; AHAL will retry automatically"
+        },
+        "lastActivityAt": "2026-11-29T08:15:00Z",
+        "permissions": {
+          "canAdmin": true
+        }
+      }
+    ],
+    "nextCursor": null
+  }
+}

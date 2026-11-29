@@ -1,0 +1,1987 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"pred_01JDA1P9Q8\""
+  },
+  "body": {
+    "id": "pred_01JDA1P9Q8",
+    "repoId": "repo_01JD8Y6Q3W",
+    "prId": "pr_01JDA1K2M3",
+    "prNumber": 482,
+    "baseSha": "4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c",
+    "headSha": "9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f",
+    "inputHash": "sha256:bed454a557beb8c1dd791d10fe93600bcfee5e8f677d918ec500852d9762b019",
+    "status": "completed",
+    "tier": "full",
+    "createdAt": "2026-11-29T09:40:41Z",
+    "durationMs": 36120,
+    "risk": {
+      "score": 72,
+      "band": "high",
+      "calibrated": false,
+      "weightsVersion": "v0-handset",
+      "terms": [
+        {
+          "name": "public_surface",
+          "rawValue": 3,
+          "normalized": 0.75,
+          "contribution": 21,
+          "explanation": "Reaches 3 HTTP routes"
+        },
+        {
+          "name": "test_gap",
+          "rawValue": 0.4,
+          "normalized": 0.4,
+          "contribution": 14,
+          "explanation": "2 of 5 changed symbols have no test"
+        },
+        {
+          "name": "fan_in",
+          "rawValue": 42,
+          "normalized": 0.68,
+          "contribution": 13,
+          "explanation": "42 symbols depend on the changed code"
+        },
+        {
+          "name": "history",
+          "rawValue": 0.55,
+          "normalized": 0.55,
+          "contribution": 10,
+          "explanation": "2 usual co-change partners are not in this diff"
+        },
+        {
+          "name": "depth",
+          "rawValue": 4,
+          "normalized": 0.67,
+          "contribution": 7,
+          "explanation": "Impact propagates 4 levels"
+        },
+        {
+          "name": "uncertainty",
+          "rawValue": 3,
+          "normalized": 0.3,
+          "contribution": 4,
+          "explanation": "3 calls could not be resolved"
+        },
+        {
+          "name": "size",
+          "rawValue": 86,
+          "normalized": 0.2,
+          "contribution": 3,
+          "explanation": "86 lines changed in 3 files"
+        }
+      ]
+    },
+    "summary": null,
+    "items": [
+      {
+        "id": "item_01JDA1PA01",
+        "rank": 1,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/checkout.ts#POST /checkout",
+          "file": "src/api/routes/checkout.ts",
+          "line": 27,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/checkout.ts#L27"
+        },
+        "depth": 3,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "route",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/checkout.ts#POST /checkout",
+              "file": "src/api/routes/checkout.ts",
+              "line": 27,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/checkout.ts#L27"
+            },
+            "to": {
+              "symbol": "src/api/routes/checkout.ts#handleCheckout",
+              "file": "src/api/routes/checkout.ts",
+              "line": 41,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/checkout.ts#L41"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/checkout.ts#handleCheckout",
+              "file": "src/api/routes/checkout.ts",
+              "line": 41,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/checkout.ts#L41"
+            },
+            "to": {
+              "symbol": "src/orders/summary.ts#buildOrderSummary",
+              "file": "src/orders/summary.ts",
+              "line": 19,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/orders/summary.ts#L19"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/orders/summary.ts#buildOrderSummary",
+              "file": "src/orders/summary.ts",
+              "line": 19,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/orders/summary.ts#L19"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA02",
+        "rank": 2,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/api/routes/checkout.ts#handleCheckout",
+          "file": "src/api/routes/checkout.ts",
+          "line": 41,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/checkout.ts#L41"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/checkout.ts#handleCheckout",
+              "file": "src/api/routes/checkout.ts",
+              "line": 41,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/checkout.ts#L41"
+            },
+            "to": {
+              "symbol": "src/orders/summary.ts#buildOrderSummary",
+              "file": "src/orders/summary.ts",
+              "line": 19,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/orders/summary.ts#L19"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/orders/summary.ts#buildOrderSummary",
+              "file": "src/orders/summary.ts",
+              "line": 19,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/orders/summary.ts#L19"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA03",
+        "rank": 3,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/orders/summary.ts#buildOrderSummary",
+          "file": "src/orders/summary.ts",
+          "line": 19,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/orders/summary.ts#L19"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/orders/summary.ts#buildOrderSummary",
+              "file": "src/orders/summary.ts",
+              "line": 19,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/orders/summary.ts#L19"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA04",
+        "rank": 4,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/cart/totals.ts#computeCartTotals",
+          "file": "src/cart/totals.ts",
+          "line": 57,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+        },
+        "depth": 1,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/cart/totals.ts",
+              "file": "src/cart/totals.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA05",
+        "rank": 5,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/cart.ts#GET /cart",
+          "file": "src/api/routes/cart.ts",
+          "line": 18,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/cart.ts#L18"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/cart.ts#GET /cart",
+              "file": "src/api/routes/cart.ts",
+              "line": 18,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/cart.ts#L18"
+            },
+            "to": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/cart/totals.ts",
+              "file": "src/cart/totals.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA06",
+        "rank": 6,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/invoices.ts#GET /invoices/:id/pdf",
+          "file": "src/api/routes/invoices.ts",
+          "line": 33,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/invoices.ts#L33"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/invoices.ts#GET /invoices/:id/pdf",
+              "file": "src/api/routes/invoices.ts",
+              "line": 33,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/invoices.ts#L33"
+            },
+            "to": {
+              "symbol": "src/billing/pdf/renderInvoice.ts#renderInvoicePdf",
+              "file": "src/billing/pdf/renderInvoice.ts",
+              "line": 22,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/pdf/renderInvoice.ts#L22"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/pdf/renderInvoice.ts#renderInvoicePdf",
+              "file": "src/billing/pdf/renderInvoice.ts",
+              "line": 22,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/pdf/renderInvoice.ts#L22"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA07",
+        "rank": 7,
+        "kind": "method",
+        "ref": {
+          "symbol": "src/billing/refunds.ts#RefundService.issueRefund",
+          "file": "src/billing/refunds.ts",
+          "line": 63,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/refunds.ts#L63"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/refunds.ts#RefundService.issueRefund",
+              "file": "src/billing/refunds.ts",
+              "line": 63,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/refunds.ts#L63"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA08",
+        "rank": 8,
+        "kind": "export",
+        "ref": {
+          "symbol": "src/shared/money/format.ts#formatMoney",
+          "file": "src/shared/money/format.ts",
+          "line": 8,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA09",
+        "rank": 9,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/components/CartSummary.tsx#CartSummary",
+          "file": "src/web/components/CartSummary.tsx",
+          "line": 9,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/CartSummary.tsx#L9"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/CartSummary.tsx#CartSummary",
+              "file": "src/web/components/CartSummary.tsx",
+              "line": 9,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/CartSummary.tsx#L9"
+            },
+            "to": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/cart/totals.ts",
+              "file": "src/cart/totals.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA10",
+        "rank": 10,
+        "kind": "job",
+        "ref": {
+          "symbol": "src/jobs/renewSubscriptions.ts#renewSubscriptions",
+          "file": "src/jobs/renewSubscriptions.ts",
+          "line": 15,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/renewSubscriptions.ts#L15"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/jobs/renewSubscriptions.ts#renewSubscriptions",
+              "file": "src/jobs/renewSubscriptions.ts",
+              "line": 15,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/renewSubscriptions.ts#L15"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA11",
+        "rank": 11,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/api/routes/refunds.ts#handleRefund",
+          "file": "src/api/routes/refunds.ts",
+          "line": 21,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/refunds.ts#L21"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/refunds.ts#handleRefund",
+              "file": "src/api/routes/refunds.ts",
+              "line": 21,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/refunds.ts#L21"
+            },
+            "to": {
+              "symbol": "src/billing/refunds.ts#RefundService.issueRefund",
+              "file": "src/billing/refunds.ts",
+              "line": 63,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/refunds.ts#L63"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/refunds.ts#RefundService.issueRefund",
+              "file": "src/billing/refunds.ts",
+              "line": 63,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/refunds.ts#L63"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA12",
+        "rank": 12,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/subscriptions.ts#PATCH /subscriptions/:id",
+          "file": "src/api/routes/subscriptions.ts",
+          "line": 52,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/subscriptions.ts#L52"
+        },
+        "depth": 3,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "route",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/subscriptions.ts#PATCH /subscriptions/:id",
+              "file": "src/api/routes/subscriptions.ts",
+              "line": 52,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/subscriptions.ts#L52"
+            },
+            "to": {
+              "symbol": "src/subscriptions/plans.ts#PlanChange.apply",
+              "file": "src/subscriptions/plans.ts",
+              "line": 71,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/plans.ts#L71"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/subscriptions/plans.ts#PlanChange.apply",
+              "file": "src/subscriptions/plans.ts",
+              "line": 71,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/plans.ts#L71"
+            },
+            "to": {
+              "symbol": "src/subscriptions/proration.ts#prorate",
+              "file": "src/subscriptions/proration.ts",
+              "line": 44,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/proration.ts#L44"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/subscriptions/proration.ts#prorate",
+              "file": "src/subscriptions/proration.ts",
+              "line": 44,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/proration.ts#L44"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA13",
+        "rank": 13,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/billing/pdf/renderInvoice.ts#renderInvoicePdf",
+          "file": "src/billing/pdf/renderInvoice.ts",
+          "line": 22,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/pdf/renderInvoice.ts#L22"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/pdf/renderInvoice.ts#renderInvoicePdf",
+              "file": "src/billing/pdf/renderInvoice.ts",
+              "line": 22,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/pdf/renderInvoice.ts#L22"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA14",
+        "rank": 14,
+        "kind": "route",
+        "ref": {
+          "symbol": "src/api/routes/quotes.ts#POST /quotes",
+          "file": "src/api/routes/quotes.ts",
+          "line": 15,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/quotes.ts#L15"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "route",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/api/routes/quotes.ts#POST /quotes",
+              "file": "src/api/routes/quotes.ts",
+              "line": 15,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/api/routes/quotes.ts#L15"
+            },
+            "to": {
+              "symbol": "src/quotes/builder.ts#QuoteBuilder.finalize",
+              "file": "src/quotes/builder.ts",
+              "line": 102,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/quotes/builder.ts#L102"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/quotes/builder.ts#QuoteBuilder.finalize",
+              "file": "src/quotes/builder.ts",
+              "line": 102,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/quotes/builder.ts#L102"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA15",
+        "rank": 15,
+        "kind": "job",
+        "ref": {
+          "symbol": "src/jobs/settleRefunds.ts#settleRefunds",
+          "file": "src/jobs/settleRefunds.ts",
+          "line": 11,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/settleRefunds.ts#L11"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/jobs/settleRefunds.ts#settleRefunds",
+              "file": "src/jobs/settleRefunds.ts",
+              "line": 11,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/settleRefunds.ts#L11"
+            },
+            "to": {
+              "symbol": "src/billing/refunds.ts#RefundService.issueRefund",
+              "file": "src/billing/refunds.ts",
+              "line": 63,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/refunds.ts#L63"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/refunds.ts#RefundService.issueRefund",
+              "file": "src/billing/refunds.ts",
+              "line": 63,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/refunds.ts#L63"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA16",
+        "rank": 16,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/subscriptions/proration.ts#prorate",
+          "file": "src/subscriptions/proration.ts",
+          "line": 44,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/proration.ts#L44"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/subscriptions/proration.ts#prorate",
+              "file": "src/subscriptions/proration.ts",
+              "line": 44,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/proration.ts#L44"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA17",
+        "rank": 17,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/billing/tax/vat.ts#applyVat",
+          "file": "src/billing/tax/vat.ts",
+          "line": 18,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax/vat.ts#L18"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/tax/vat.ts#applyVat",
+              "file": "src/billing/tax/vat.ts",
+              "line": 18,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax/vat.ts#L18"
+            },
+            "to": {
+              "symbol": "src/billing/tax.ts#computeTax",
+              "file": "src/billing/tax.ts",
+              "line": 40,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax.ts#L40"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA18",
+        "rank": 18,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/pages/CartPage.tsx#CartPage",
+          "file": "src/web/pages/CartPage.tsx",
+          "line": 14,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/pages/CartPage.tsx#L14"
+        },
+        "depth": 3,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/pages/CartPage.tsx#CartPage",
+              "file": "src/web/pages/CartPage.tsx",
+              "line": 14,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/pages/CartPage.tsx#L14"
+            },
+            "to": {
+              "symbol": "src/web/components/CartSummary.tsx#CartSummary",
+              "file": "src/web/components/CartSummary.tsx",
+              "line": 9,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/CartSummary.tsx#L9"
+            }
+          },
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/CartSummary.tsx#CartSummary",
+              "file": "src/web/components/CartSummary.tsx",
+              "line": 9,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/CartSummary.tsx#L9"
+            },
+            "to": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/cart/totals.ts#computeCartTotals",
+              "file": "src/cart/totals.ts",
+              "line": 57,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L57"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/cart/totals.ts",
+              "file": "src/cart/totals.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/cart/totals.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA19",
+        "rank": 19,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/billing/tax/usSalesTax.ts#applySalesTax",
+          "file": "src/billing/tax/usSalesTax.ts",
+          "line": 25,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax/usSalesTax.ts#L25"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/tax/usSalesTax.ts#applySalesTax",
+              "file": "src/billing/tax/usSalesTax.ts",
+              "line": 25,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax/usSalesTax.ts#L25"
+            },
+            "to": {
+              "symbol": "src/billing/tax.ts#computeTax",
+              "file": "src/billing/tax.ts",
+              "line": 40,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax.ts#L40"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA20",
+        "rank": 20,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/components/PriceTag.tsx#PriceTag",
+          "file": "src/web/components/PriceTag.tsx",
+          "line": 6,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/PriceTag.tsx#L6"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/PriceTag.tsx#PriceTag",
+              "file": "src/web/components/PriceTag.tsx",
+              "line": 6,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/PriceTag.tsx#L6"
+            },
+            "to": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA21",
+        "rank": 21,
+        "kind": "method",
+        "ref": {
+          "symbol": "src/quotes/builder.ts#QuoteBuilder.finalize",
+          "file": "src/quotes/builder.ts",
+          "line": 102,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/quotes/builder.ts#L102"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/quotes/builder.ts#QuoteBuilder.finalize",
+              "file": "src/quotes/builder.ts",
+              "line": 102,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/quotes/builder.ts#L102"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA22",
+        "rank": 22,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/marketplace/payouts.ts#computePayout",
+          "file": "src/marketplace/payouts.ts",
+          "line": 76,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/marketplace/payouts.ts#L76"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/marketplace/payouts.ts#computePayout",
+              "file": "src/marketplace/payouts.ts",
+              "line": 76,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/marketplace/payouts.ts#L76"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA23",
+        "rank": 23,
+        "kind": "method",
+        "ref": {
+          "symbol": "src/subscriptions/plans.ts#PlanChange.apply",
+          "file": "src/subscriptions/plans.ts",
+          "line": 71,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/plans.ts#L71"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/subscriptions/plans.ts#PlanChange.apply",
+              "file": "src/subscriptions/plans.ts",
+              "line": 71,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/plans.ts#L71"
+            },
+            "to": {
+              "symbol": "src/subscriptions/proration.ts#prorate",
+              "file": "src/subscriptions/proration.ts",
+              "line": 44,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/proration.ts#L44"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/subscriptions/proration.ts#prorate",
+              "file": "src/subscriptions/proration.ts",
+              "line": 44,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/subscriptions/proration.ts#L44"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA24",
+        "rank": 24,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/admin/reports/revenue.ts#revenueByMonth",
+          "file": "src/admin/reports/revenue.ts",
+          "line": 61,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/admin/reports/revenue.ts#L61"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/admin/reports/revenue.ts",
+              "file": "src/admin/reports/revenue.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/admin/reports/revenue.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 13,
+              "confidence": 0.5
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA25",
+        "rank": 25,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/emails/receipt.ts#renderReceiptEmail",
+          "file": "src/emails/receipt.ts",
+          "line": 27,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/emails/receipt.ts#L27"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/emails/receipt.ts#renderReceiptEmail",
+              "file": "src/emails/receipt.ts",
+              "line": 27,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/emails/receipt.ts#L27"
+            },
+            "to": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA26",
+        "rank": 26,
+        "kind": "class",
+        "ref": {
+          "symbol": "src/billing/ledger.ts#LedgerEntry",
+          "file": "src/billing/ledger.ts",
+          "line": 12,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/ledger.ts#L12"
+        },
+        "depth": 1,
+        "source": "BOTH",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/ledger.ts#LedgerEntry",
+              "file": "src/billing/ledger.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/ledger.ts#L12"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#InvoiceLine",
+              "file": "src/billing/invoice.ts",
+              "line": 14,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L14"
+            }
+          },
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/billing/ledger.ts",
+              "file": "src/billing/ledger.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/ledger.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.62
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA27",
+        "rank": 27,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/billing/creditNotes.ts#createCreditNote",
+          "file": "src/billing/creditNotes.ts",
+          "line": 37,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/creditNotes.ts#L37"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/creditNotes.ts#createCreditNote",
+              "file": "src/billing/creditNotes.ts",
+              "line": 37,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/creditNotes.ts#L37"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#InvoiceLine",
+              "file": "src/billing/invoice.ts",
+              "line": 14,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L14"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA28",
+        "rank": 28,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/components/OrderRow.tsx#OrderRow",
+          "file": "src/web/components/OrderRow.tsx",
+          "line": 12,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/OrderRow.tsx#L12"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/OrderRow.tsx#OrderRow",
+              "file": "src/web/components/OrderRow.tsx",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/OrderRow.tsx#L12"
+            },
+            "to": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA29",
+        "rank": 29,
+        "kind": "job",
+        "ref": {
+          "symbol": "src/jobs/sendReceipts.ts#sendReceipts",
+          "file": "src/jobs/sendReceipts.ts",
+          "line": 9,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/sendReceipts.ts#L9"
+        },
+        "depth": 3,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/jobs/sendReceipts.ts#sendReceipts",
+              "file": "src/jobs/sendReceipts.ts",
+              "line": 9,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/sendReceipts.ts#L9"
+            },
+            "to": {
+              "symbol": "src/emails/receipt.ts#renderReceiptEmail",
+              "file": "src/emails/receipt.ts",
+              "line": 27,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/emails/receipt.ts#L27"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/emails/receipt.ts#renderReceiptEmail",
+              "file": "src/emails/receipt.ts",
+              "line": 27,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/emails/receipt.ts#L27"
+            },
+            "to": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA30",
+        "rank": 30,
+        "kind": "export",
+        "ref": {
+          "symbol": "src/billing/tax/index.ts#tax",
+          "file": "src/billing/tax/index.ts",
+          "line": 3,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax/index.ts#L3"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": true,
+        "evidence": [
+          {
+            "edgeKind": "import",
+            "resolution": "SYNTACTIC",
+            "from": {
+              "symbol": "src/billing/tax/index.ts#tax",
+              "file": "src/billing/tax/index.ts",
+              "line": 3,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax/index.ts#L3"
+            },
+            "to": {
+              "symbol": "src/billing/tax.ts#computeTax",
+              "file": "src/billing/tax.ts",
+              "line": 40,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/tax.ts#L40"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA31",
+        "rank": 31,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/billing/ledger.ts#postToLedger",
+          "file": "src/billing/ledger.ts",
+          "line": 88,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/ledger.ts#L88"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/ledger.ts#postToLedger",
+              "file": "src/billing/ledger.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/ledger.ts#L88"
+            },
+            "to": {
+              "symbol": "src/billing/creditNotes.ts#createCreditNote",
+              "file": "src/billing/creditNotes.ts",
+              "line": 37,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/creditNotes.ts#L37"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/creditNotes.ts#createCreditNote",
+              "file": "src/billing/creditNotes.ts",
+              "line": 37,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/creditNotes.ts#L37"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#InvoiceLine",
+              "file": "src/billing/invoice.ts",
+              "line": 14,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L14"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA32",
+        "rank": 32,
+        "kind": "job",
+        "ref": {
+          "symbol": "src/jobs/payouts.ts#runPayouts",
+          "file": "src/jobs/payouts.ts",
+          "line": 20,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/payouts.ts#L20"
+        },
+        "depth": 2,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/jobs/payouts.ts#runPayouts",
+              "file": "src/jobs/payouts.ts",
+              "line": 20,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/jobs/payouts.ts#L20"
+            },
+            "to": {
+              "symbol": "src/marketplace/payouts.ts#computePayout",
+              "file": "src/marketplace/payouts.ts",
+              "line": 76,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/marketplace/payouts.ts#L76"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/marketplace/payouts.ts#computePayout",
+              "file": "src/marketplace/payouts.ts",
+              "line": 76,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/marketplace/payouts.ts#L76"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundToCents",
+              "file": "src/billing/rounding.ts",
+              "line": 31,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA33",
+        "rank": 33,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/plugins/discounts/loyalty.ts#loyaltyDiscount",
+          "file": "src/plugins/discounts/loyalty.ts",
+          "line": 23,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/plugins/discounts/loyalty.ts#L23"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/plugins/discounts/loyalty.ts#loyaltyDiscount",
+              "file": "src/plugins/discounts/loyalty.ts",
+              "line": 23,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/plugins/discounts/loyalty.ts#L23"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#calculateTotal",
+              "file": "src/billing/invoice.ts",
+              "line": 88,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L88"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA34",
+        "rank": 34,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/pages/InvoicePage.tsx#InvoicePage",
+          "file": "src/web/pages/InvoicePage.tsx",
+          "line": 30,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/pages/InvoicePage.tsx#L30"
+        },
+        "depth": 3,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/pages/InvoicePage.tsx#InvoicePage",
+              "file": "src/web/pages/InvoicePage.tsx",
+              "line": 30,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/pages/InvoicePage.tsx#L30"
+            },
+            "to": {
+              "symbol": "src/web/components/OrderRow.tsx#OrderRow",
+              "file": "src/web/components/OrderRow.tsx",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/OrderRow.tsx#L12"
+            }
+          },
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/OrderRow.tsx#OrderRow",
+              "file": "src/web/components/OrderRow.tsx",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/OrderRow.tsx#L12"
+            },
+            "to": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA35",
+        "rank": 35,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/analytics/events.ts#trackPurchase",
+          "file": "src/analytics/events.ts",
+          "line": 49,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/analytics/events.ts#L49"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/analytics/events.ts",
+              "file": "src/analytics/events.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/analytics/events.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts",
+              "file": "src/billing/invoice.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L1"
+            },
+            "cochange": {
+              "support": 10,
+              "confidence": 0.8
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA36",
+        "rank": 36,
+        "kind": "component",
+        "ref": {
+          "symbol": "src/web/pages/admin/RefundsPage.tsx#RefundsPage",
+          "file": "src/web/pages/admin/RefundsPage.tsx",
+          "line": 17,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/pages/admin/RefundsPage.tsx#L17"
+        },
+        "depth": 3,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/pages/admin/RefundsPage.tsx#RefundsPage",
+              "file": "src/web/pages/admin/RefundsPage.tsx",
+              "line": 17,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/pages/admin/RefundsPage.tsx#L17"
+            },
+            "to": {
+              "symbol": "src/web/components/PriceTag.tsx#PriceTag",
+              "file": "src/web/components/PriceTag.tsx",
+              "line": 6,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/PriceTag.tsx#L6"
+            }
+          },
+          {
+            "edgeKind": "render",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/web/components/PriceTag.tsx#PriceTag",
+              "file": "src/web/components/PriceTag.tsx",
+              "line": 6,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/web/components/PriceTag.tsx#L6"
+            },
+            "to": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            }
+          },
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/shared/money/format.ts#formatMoney",
+              "file": "src/shared/money/format.ts",
+              "line": 8,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/shared/money/format.ts#L8"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts#roundHalfEven",
+              "file": "src/billing/rounding.ts",
+              "line": 12,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA37",
+        "rank": 37,
+        "kind": "file",
+        "ref": {
+          "symbol": "src/i18n/currency.ts#currencyFor",
+          "file": "src/i18n/currency.ts",
+          "line": 14,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/i18n/currency.ts#L14"
+        },
+        "depth": 1,
+        "source": "HISTORY",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "cochange",
+            "resolution": null,
+            "from": {
+              "symbol": "src/i18n/currency.ts",
+              "file": "src/i18n/currency.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/i18n/currency.ts#L1"
+            },
+            "to": {
+              "symbol": "src/billing/rounding.ts",
+              "file": "src/billing/rounding.ts",
+              "line": 1,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L1"
+            },
+            "cochange": {
+              "support": 11,
+              "confidence": 0.8
+            }
+          }
+        ],
+        "dismissed": null
+      },
+      {
+        "id": "item_01JDA1PA38",
+        "rank": 38,
+        "kind": "function",
+        "ref": {
+          "symbol": "src/billing/invoice.test-helpers.ts#makeInvoice",
+          "file": "src/billing/invoice.test-helpers.ts",
+          "line": 5,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.test-helpers.ts#L5"
+        },
+        "depth": 1,
+        "source": "STATIC",
+        "isChanged": false,
+        "isPublicSurface": false,
+        "evidence": [
+          {
+            "edgeKind": "call",
+            "resolution": "SEMANTIC",
+            "from": {
+              "symbol": "src/billing/invoice.test-helpers.ts#makeInvoice",
+              "file": "src/billing/invoice.test-helpers.ts",
+              "line": 5,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.test-helpers.ts#L5"
+            },
+            "to": {
+              "symbol": "src/billing/invoice.ts#InvoiceLine",
+              "file": "src/billing/invoice.ts",
+              "line": 14,
+              "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/invoice.ts#L14"
+            }
+          }
+        ],
+        "dismissed": null
+      }
+    ],
+    "itemsTotal": 38,
+    "tests": {
+      "selected": [
+        {
+          "testId": "src/billing/__tests__/invoice.test.ts",
+          "file": "src/billing/__tests__/invoice.test.ts",
+          "name": null,
+          "via": "both"
+        },
+        {
+          "testId": "src/api/__tests__/checkout.test.ts",
+          "file": "src/api/__tests__/checkout.test.ts",
+          "name": null,
+          "via": "static"
+        },
+        {
+          "testId": "src/cart/__tests__/totals.test.ts",
+          "file": "src/cart/__tests__/totals.test.ts",
+          "name": null,
+          "via": "both"
+        },
+        {
+          "testId": "src/billing/__tests__/refunds.test.ts",
+          "file": "src/billing/__tests__/refunds.test.ts",
+          "name": null,
+          "via": "coverage"
+        },
+        {
+          "testId": "src/subscriptions/__tests__/proration.test.ts",
+          "file": "src/subscriptions/__tests__/proration.test.ts",
+          "name": null,
+          "via": "static"
+        }
+      ],
+      "selectedCount": 14,
+      "totalTestFiles": 412,
+      "command": "pnpm vitest run src/billing/__tests__/invoice.test.ts src/api/__tests__/checkout.test.ts src/cart/__tests__/totals.test.ts src/billing/__tests__/refunds.test.ts src/subscriptions/__tests__/proration.test.ts",
+      "runner": "vitest",
+      "estMinutesSaved": 11.5,
+      "narrowedFrom": "turborepo"
+    },
+    "testGaps": [
+      {
+        "ref": {
+          "symbol": "src/billing/rounding.ts#roundHalfEven",
+          "file": "src/billing/rounding.ts",
+          "line": 12,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L12"
+        },
+        "kind": "function"
+      },
+      {
+        "ref": {
+          "symbol": "src/billing/rounding.ts#roundToCents",
+          "file": "src/billing/rounding.ts",
+          "line": 31,
+          "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/rounding.ts#L31"
+        },
+        "kind": "function"
+      }
+    ],
+    "unresolved": {
+      "count": 3,
+      "byReason": {
+        "dynamic_import": 1,
+        "eval": 0,
+        "computed_call": 2,
+        "untyped_any": 0,
+        "parse_timeout": 0,
+        "unsupported_syntax": 0
+      },
+      "samples": [
+        {
+          "ref": {
+            "symbol": "src/plugins/loader.ts#loadPlugin",
+            "file": "src/plugins/loader.ts",
+            "line": 19,
+            "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/plugins/loader.ts#L19"
+          },
+          "reason": "dynamic_import"
+        },
+        {
+          "ref": {
+            "symbol": "src/billing/strategies.ts#applyStrategy",
+            "file": "src/billing/strategies.ts",
+            "line": 44,
+            "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/strategies.ts#L44"
+          },
+          "reason": "computed_call"
+        },
+        {
+          "ref": {
+            "symbol": "src/billing/strategies.ts#resolveHandler",
+            "file": "src/billing/strategies.ts",
+            "line": 71,
+            "url": "https://github.com/team-ragnarok/storefront/blob/9f2c4e1a/src/billing/strategies.ts#L71"
+          },
+          "reason": "computed_call"
+        }
+      ]
+    },
+    "warnings": [],
+    "checkRunUrl": "https://github.com/team-ragnarok/storefront/runs/31416408",
+    "commentUrl": "https://github.com/team-ragnarok/storefront/pull/482#issuecomment-2718282310"
+  }
+}

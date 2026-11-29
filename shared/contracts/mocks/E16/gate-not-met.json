@@ -1,0 +1,12 @@
+{
+  "status": 409,
+  "body": {
+    "type": "https://docs.ahal.dev/errors/gate_not_met",
+    "title": "Gate not met",
+    "status": 409,
+    "code": "gate_not_met",
+    "detail": "Enforced test selection needs a completed backtest with test-selection recall ≥ 0.95 (current: 0.92).",
+    "instance": "/api/v1/repos/repo_01JD8Y6Q3W/settings",
+    "requestId": "48b0740a-4101-4ace-a5c5-a28856cd9986"
+  }
+}

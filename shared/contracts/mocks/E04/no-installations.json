@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "body": {
+    "user": {
+      "id": "usr_01JD8Y2M4K7Q",
+      "githubLogin": "shreekumar-b",
+      "name": "Shreekumar B",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/1234567"
+    },
+    "installations": [],
+    "csrfToken": "c1f4b7e2a9d84d6f8e2b5a7c3d9e1f20"
+  }
+}

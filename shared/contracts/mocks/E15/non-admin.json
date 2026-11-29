@@ -1,0 +1,25 @@
+{
+  "status": 200,
+  "headers": {
+    "ETag": "\"settings-repo_01JD8Y7R5X-v1\""
+  },
+  "body": {
+    "repoId": "repo_01JD8Y7R5X",
+    "mode": "advisory",
+    "commentThreshold": 30,
+    "enforceTestSelection": false,
+    "enforceTestSelectionEligible": false,
+    "llmSummary": false,
+    "budget": {
+      "computeMinutesPerMonth": 600,
+      "llmTokensPerMonth": 0
+    },
+    "usage": {
+      "computeMinutesThisMonth": 18.2,
+      "llmTokensThisMonth": 0,
+      "periodStart": "2026-11-01T00:00:00Z"
+    },
+    "updatedAt": "2026-11-29T09:30:00Z",
+    "updatedBy": null
+  }
+}
