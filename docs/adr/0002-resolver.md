@@ -1,6 +1,6 @@
 # ADR 0002-resolver — Resolver spike results and decision (amends ADR 0002)
 
-- **Status:** Proposed — **stop condition hit (UNRESOLVED > 30%); awaiting owner decision**
+- **Status:** Accepted (option A) — the stop condition was hit (UNRESOLVED > 30%) and the owner chose A on 2026-11-30
 - **Date:** 2026-11-29
 - **Milestone:** B1
 - **Amends:** [ADR 0002 — Tree-sitter + SCIP two-tier parsing](./0002-two-tier-parsing.md)
@@ -157,7 +157,12 @@ time would help most. Staleness of the base is a named risk for B2.
 
 ## Decision
 
-**STOP AND ASK. B1 does not clear its gate, and this ADR does not pick a way past it.**
+**Owner decision (2026-11-30): option A — production indexing installs the repository's dependencies, inside a hardened sandbox.**
+Options B, C, D and E below are *not* decided by this; B (code generators) and C (redefining the gate) still need
+their own approval.
+
+Why a decision was needed: B1 does not clear its gate. By the kickoff rule (> 30% stop and ask), five of the six
+measured configurations were above 30%.
 
 By the kickoff rule (≤ 15% proceed · 15–30% mitigations · **> 30% stop and ask**) five of the six measured
 configurations are above 30% and the pooled rates are 51.9% (no dependencies) and 34.4% (with dependencies). Only
@@ -172,22 +177,39 @@ be moving the goalposts, so the options below are for the owner to choose:
 | **D. Typed receivers without a full install** | `ts-morph`/SCIP over a vendored `@types` snapshot, or stub `any`-typed receivers by project convention | Not measured. Only helps `untyped_any`; no effect on `computed_call`. |
 | **E. Accept and degrade gracefully** | Ship with UNRESOLVED edges surfaced as such (FR-05); impact reports flag a coverage level per repo | Matches the product's design (UNRESOLVED is first-class), but a 44–60% unresolved base makes "high recall blast radius" claims hard to defend. |
 
-**Recommendation (for discussion, not decided):** A with a hardened sandbox, plus E as the fallback for repos that
-refuse installation; revisit C only with the PRD owner. Without A the approach does not work on cal-com-class
-monorepos; with A it is borderline on trpc/tanstack-class repos and fails on cal-com until B or a typed-receivers
-mitigation lands.
+**What A does and does not achieve.** With dependencies, trpc is 16.9% and tanstack-query 29.3% (51.6% in product
+code), but **cal-com is still 44.3%**, above the 30% line. Choosing A therefore does not make the gate pass; it
+takes the one lever that moves every repo by ~17 points. The remaining gap needs B, D or E. E (surface UNRESOLVED
+edges and a per-repo coverage level; never guess) is the default for repos where installation fails, is refused or
+times out, and for the residual on repos like cal-com until the owner decides on B or D.
 
-**Not decided here:** B2 must not start on the assumption that this is resolved. What *is* settled by B1 and
-safe to build on: the symbol ID scheme (above), the classification taxonomy, the module/alias resolver, the
+**Conditions attached to A** (binding on B6/B9, which implement checkout and workers; none of this is built in B1):
+
+1. Installation runs only in a throwaway, unprivileged container per job: no host or AHAL secrets in its
+   environment (allowlisted `childEnv`, already the indexer's behaviour), no mounted volumes beyond the job directory,
+   no access to the database, Redis or cloud metadata, CPU / memory / disk / wall-clock limits (3–7 GB measured for
+   a base index), and the directory is destroyed afterwards.
+2. Network egress is limited to the package registries (and Corepack's) through an allowlisting proxy; no other hosts.
+3. Lifecycle scripts, pnpmfiles and equivalent hooks stay disabled (`--ignore-scripts`, `--ignore-pnpmfile`,
+   `--mode=skip-build`, `YARN_ENABLE_SCRIPTS=0`). Yarn plugins and Corepack-downloaded package managers remain the
+   residual execution surface and are why the sandbox, not the flags, is the control.
+4. Install failure or timeout degrades to the no-deps index (mode recorded on the report), never fails the run.
+5. Installed `node_modules` are never persisted or shipped; source text is still never stored.
+6. B9 includes a hardening review and a test that the sandbox cannot read the worker's environment or reach internal hosts.
+
+**B2 may start on this basis:** the indexing path assumes installed dependencies where the sandbox allows it and
+degrades to no-deps otherwise, with UNRESOLVED edges and their reasons carried through (hard rule 2). B2 must not
+assume the 15% target is met. Settled by B1 and safe to build on: the symbol ID scheme (above), the classification taxonomy, the module/alias resolver, the
 carry-over keying for hybrid, and the cost envelope (hybrid PR path is two orders of magnitude inside budget).
 
 ## Consequences
 
-- ADR 0002's "UNRESOLVED ≤ 15%" target is **not met**; B2's critical-path assumption is open until the owner decides
-  (§Decision). `0002-two-tier-parsing` stays *Accepted* for the tier split, which the measurements support
+- ADR 0002's "UNRESOLVED ≤ 15%" target is **not met** (cal-com stays at 44.3% even with A); B2 proceeds on the
+  decision in §Decision, with B/D/E open for the residual. `0002-two-tier-parsing` stays *Accepted* for the tier split, which the measurements support
   (with dependencies SCIP resolves 82% of in-repo sites in trpc, 69% in tanstack-query and 41% in cal-com); this ADR supersedes only its target.
-- Production indexing must decide on dependency installation before B6 (checkout) and B9 (hardening): it changes the
-  threat model (executing third-party package-manager code) and the worker sizing (3–7 GB).
+- Dependency installation in production is approved (A) with the conditions above; it changes the threat model
+  (executing third-party package-manager code) and the worker sizing (3–7 GB), so B6 (checkout) and B9 (hardening)
+  carry the sandbox work.
 - The hybrid PR-time path is cheap and mostly carried (62–78%); its weakest part is *new* call sites, where SCIP
   at PR time or ts-morph targeted queries would pay off. Candidate B2 work, not measured here.
 - Symbol IDs are stable under in-place edits (92–100% of edited declarations keep their ID). A moved/renamed file
