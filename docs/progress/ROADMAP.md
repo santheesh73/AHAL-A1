@@ -6,7 +6,7 @@ Status values: `todo` · `in-progress` · `done` · `blocked`.
 | Milestone | Status | Branch | Report | Gate evidence |
 | --- | --- | --- | --- | --- |
 | B0 · Foundation & skeleton | done | `be/b0-foundation` | [B0.md](./B0.md) | `pnpm run ci`, `pnpm test:int`, `pnpm calibration:test` green; depcruise and contracts:check shown failing then passing (B0.md §Phase 5) |
-| B1 · Resolver spike | in-progress | `be/b1-resolver-spike` | — | — |
+| B1 · Resolver spike | blocked | `be/b1-resolver-spike` | [B1.md](./B1.md) | Gate **not met**: UNRESOLVED 16.9–60.9% (pooled 34.4% with deps, 51.9% without); stop-and-ask, see [ADR 0002-resolver](../adr/0002-resolver.md) |
 | B2 · Graph store + impact engine | todo | — | — | — |
 | B3 · History miner + SZZ | todo | — | — | — |
 | B4 · Risk score + test selection | todo | — | — | — |

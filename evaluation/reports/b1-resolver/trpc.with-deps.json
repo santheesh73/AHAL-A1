@@ -1,0 +1,1105 @@
+{
+  "repo": "trpc",
+  "url": "https://github.com/trpc/trpc",
+  "pinned": "07180f3a07094649340d864db9f5cb4a22dfbe7b",
+  "baseCommit": "4dd5bc7a7374ed5b9009b9dc31bbe62ffd92bbeb",
+  "index": {
+    "mode": "with-deps",
+    "ok": true,
+    "exitCode": 0,
+    "durationMs": 85852,
+    "peakRssMb": 4615,
+    "indexBytes": 32594720,
+    "documents": 1486,
+    "projects": 52,
+    "install": {
+      "ok": true,
+      "durationMs": 2261,
+      "note": null
+    },
+    "note": null
+  },
+  "parse": {
+    "durationMs": 3657,
+    "files": 1420,
+    "bytes": 5548696
+  },
+  "scipCoverage": {
+    "files": 1420,
+    "covered": 1411
+  },
+  "classifyMs": 186,
+  "snapshotTotalMs": 91049,
+  "runnerPeakRssMb": 464,
+  "metrics": {
+    "files": 1420,
+    "filesTooLarge": 0,
+    "filesWithSyntaxErrors": 4,
+    "symbols": 16781,
+    "callSites": 54141,
+    "byKind": {
+      "call": 50189,
+      "new": 2027,
+      "jsx": 1925
+    },
+    "routes": 30,
+    "dynamicImports": {
+      "literal": 42,
+      "computed": 1
+    },
+    "counts": {
+      "total": 54141,
+      "SEMANTIC": 17283,
+      "SYNTACTIC": 180,
+      "UNRESOLVED": 3558,
+      "EXTERNAL": 33120,
+      "byReason": {
+        "dynamic_import": 0,
+        "eval": 8,
+        "computed_call": 2862,
+        "untyped_any": 450,
+        "parse_timeout": 0,
+        "unsupported_syntax": 238
+      }
+    },
+    "unresolvedRate": 0.1693,
+    "semanticRate": 0.8222,
+    "syntacticRate": 0.0086,
+    "externalShare": 0.6117,
+    "byShape": {
+      "computed": {
+        "total": 152,
+        "SEMANTIC": 22,
+        "SYNTACTIC": 0,
+        "UNRESOLVED": 64,
+        "EXTERNAL": 66,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 64,
+          "untyped_any": 0,
+          "parse_timeout": 0,
+          "unsupported_syntax": 0
+        }
+      },
+      "eval": {
+        "total": 8,
+        "SEMANTIC": 0,
+        "SYNTACTIC": 0,
+        "UNRESOLVED": 8,
+        "EXTERNAL": 0,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 8,
+          "computed_call": 0,
+          "untyped_any": 0,
+          "parse_timeout": 0,
+          "unsupported_syntax": 0
+        }
+      },
+      "identifier": {
+        "total": 25466,
+        "SEMANTIC": 10776,
+        "SYNTACTIC": 121,
+        "UNRESOLVED": 1733,
+        "EXTERNAL": 12836,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 1678,
+          "untyped_any": 2,
+          "parse_timeout": 0,
+          "unsupported_syntax": 53
+        }
+      },
+      "iife": {
+        "total": 27,
+        "SEMANTIC": 0,
+        "SYNTACTIC": 0,
+        "UNRESOLVED": 27,
+        "EXTERNAL": 0,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 27,
+          "untyped_any": 0,
+          "parse_timeout": 0,
+          "unsupported_syntax": 0
+        }
+      },
+      "member": {
+        "total": 28140,
+        "SEMANTIC": 6420,
+        "SYNTACTIC": 8,
+        "UNRESOLVED": 1702,
+        "EXTERNAL": 20010,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 1077,
+          "untyped_any": 446,
+          "parse_timeout": 0,
+          "unsupported_syntax": 179
+        }
+      },
+      "other": {
+        "total": 303,
+        "SEMANTIC": 65,
+        "SYNTACTIC": 34,
+        "UNRESOLVED": 23,
+        "EXTERNAL": 181,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 16,
+          "untyped_any": 1,
+          "parse_timeout": 0,
+          "unsupported_syntax": 6
+        }
+      },
+      "super": {
+        "total": 45,
+        "SEMANTIC": 0,
+        "SYNTACTIC": 17,
+        "UNRESOLVED": 1,
+        "EXTERNAL": 27,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 0,
+          "untyped_any": 1,
+          "parse_timeout": 0,
+          "unsupported_syntax": 0
+        }
+      }
+    },
+    "byFileClass": {
+      "source": {
+        "total": 18468,
+        "SEMANTIC": 6835,
+        "SYNTACTIC": 131,
+        "UNRESOLVED": 1317,
+        "EXTERNAL": 10185,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 774,
+          "untyped_any": 327,
+          "parse_timeout": 0,
+          "unsupported_syntax": 216
+        }
+      },
+      "test": {
+        "total": 35673,
+        "SEMANTIC": 10448,
+        "SYNTACTIC": 49,
+        "UNRESOLVED": 2241,
+        "EXTERNAL": 22935,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 8,
+          "computed_call": 2088,
+          "untyped_any": 123,
+          "parse_timeout": 0,
+          "unsupported_syntax": 22
+        }
+      }
+    }
+  },
+  "baseGraph": {
+    "nodesWithCallers": 3653,
+    "edges": 9227,
+    "buildMs": 101
+  },
+  "examples": [
+    {
+      "path": "examples/.experimental/next-app-dir/src/app/post-example/page.tsx",
+      "line": 18,
+      "shape": "member",
+      "name": "mutate",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "examples/next-websockets-encoder/src/app/random-number.tsx",
+      "line": 7,
+      "shape": "identifier",
+      "name": "useTRPC",
+      "reason": "unsupported_syntax"
+    },
+    {
+      "path": "packages/openapi/test/cyclicTypes.test.ts",
+      "line": 220,
+      "shape": "identifier",
+      "name": "getDoc",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/openapi/test/routers/descriptionsRouter-heyapi/core/utils.gen.ts",
+      "line": 102,
+      "shape": "identifier",
+      "name": "querySerializer",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/react-query/test/queryOptions.test.tsx",
+      "line": 355,
+      "shape": "identifier",
+      "name": "useTRPC",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/server/src/observable/observable.ts",
+      "line": 50,
+      "shape": "identifier",
+      "name": "notify",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/tests/server/adapters/fastify.test.ts",
+      "line": 104,
+      "shape": "identifier",
+      "name": "onNewMessageSubscription",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/tests/server/links.test.ts",
+      "line": 317,
+      "shape": "identifier",
+      "name": "createContextFn",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/tests/server/streaming.test.ts",
+      "line": 953,
+      "shape": "member",
+      "name": "query",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/tests/server/websockets.test.ts",
+      "line": 1535,
+      "shape": "identifier",
+      "name": "reconnectWithFailingConnectionParams",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/tests/server/websockets.test.ts",
+      "line": 4005,
+      "shape": "identifier",
+      "name": "stopsOn",
+      "reason": "computed_call"
+    },
+    {
+      "path": "www/api-reference/convert.ts",
+      "line": 55,
+      "shape": "member",
+      "name": "indexOf",
+      "reason": "untyped_any"
+    }
+  ],
+  "topUnresolvedRoots": [
+    {
+      "root": "ctx",
+      "count": 612
+    },
+    {
+      "root": "(member)",
+      "count": 144
+    },
+    {
+      "root": "client",
+      "count": 138
+    },
+    {
+      "root": "App",
+      "count": 135
+    },
+    {
+      "root": "getDoc",
+      "count": 109
+    },
+    {
+      "root": "trpc",
+      "count": 101
+    },
+    {
+      "root": "opts",
+      "count": 100
+    },
+    {
+      "root": "useTRPC",
+      "count": 93
+    },
+    {
+      "root": "resolve",
+      "count": 80
+    },
+    {
+      "root": "fn",
+      "count": 73
+    },
+    {
+      "root": "t",
+      "count": 69
+    },
+    {
+      "root": "receivedFor",
+      "count": 64
+    },
+    {
+      "root": "server",
+      "count": 52
+    },
+    {
+      "root": "next",
+      "count": 45
+    },
+    {
+      "root": "Wrapped",
+      "count": 43
+    }
+  ],
+  "prs": [
+    {
+      "number": 8220,
+      "sha": "886a5ab63ff68abbc13b217c68e8accdeb3d9320",
+      "parent": "8afaa1443888e812be9631effcd1ddc4312a2cc1",
+      "stalenessCommits": 46,
+      "changedFiles": 8,
+      "changedSourceFiles": 6,
+      "linesChanged": 100,
+      "timings": {
+        "readMs": 57,
+        "parseMs": 68,
+        "resolveMs": 4,
+        "changedSymbolsMs": 3,
+        "traverseMs": 1,
+        "totalMs": 133
+      },
+      "sites": 576,
+      "carried": 454,
+      "resolvedFresh": 23,
+      "external": 341,
+      "unresolved": 36,
+      "changedSymbols": 11,
+      "reached": 22,
+      "maxDepthReached": 4,
+      "idSurvival": {
+        "before": 1430,
+        "survived": 1430
+      },
+      "touchedIdSurvival": {
+        "before": 14,
+        "survived": 14
+      },
+      "lineIdSurvival": {
+        "before": 1430,
+        "survived": 1307
+      }
+    },
+    {
+      "number": 8219,
+      "sha": "47e10d981ddebbeaa73a6de150ba06a942306c42",
+      "parent": "18333d150c953b9cfc1049db4ffaaba3b55435ab",
+      "stalenessCommits": 44,
+      "changedFiles": 3,
+      "changedSourceFiles": 3,
+      "linesChanged": 20,
+      "timings": {
+        "readMs": 32,
+        "parseMs": 34,
+        "resolveMs": 3,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 70
+      },
+      "sites": 524,
+      "carried": 435,
+      "resolvedFresh": 15,
+      "external": 312,
+      "unresolved": 27,
+      "changedSymbols": 3,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 131,
+        "survived": 131
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 131,
+        "survived": 78
+      }
+    },
+    {
+      "number": 8216,
+      "sha": "18333d150c953b9cfc1049db4ffaaba3b55435ab",
+      "parent": "4441b92df1db25ad4ed248d796a6e1fdaf904021",
+      "stalenessCommits": 43,
+      "changedFiles": 3,
+      "changedSourceFiles": 3,
+      "linesChanged": 113,
+      "timings": {
+        "readMs": 37,
+        "parseMs": 10,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 49
+      },
+      "sites": 94,
+      "carried": 24,
+      "resolvedFresh": 7,
+      "external": 37,
+      "unresolved": 41,
+      "changedSymbols": 7,
+      "reached": 165,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 22,
+        "survived": 22
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 22,
+        "survived": 9
+      }
+    },
+    {
+      "number": 8217,
+      "sha": "4441b92df1db25ad4ed248d796a6e1fdaf904021",
+      "parent": "105754bb671a8c562f1805c0368c48ed5a215da1",
+      "stalenessCommits": 42,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 97,
+      "timings": {
+        "readMs": 26,
+        "parseMs": 7,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 35
+      },
+      "sites": 71,
+      "carried": 19,
+      "resolvedFresh": 5,
+      "external": 31,
+      "unresolved": 30,
+      "changedSymbols": 5,
+      "reached": 164,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 13,
+        "survived": 13
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 13,
+        "survived": 13
+      }
+    },
+    {
+      "number": 8212,
+      "sha": "65e989608a8b7faf8935b547c18743afe235290e",
+      "parent": "71daa954e8cbaeb71b7075af4af51c92a2ae4d2b",
+      "stalenessCommits": 35,
+      "changedFiles": 10,
+      "changedSourceFiles": 9,
+      "linesChanged": 2689,
+      "timings": {
+        "readMs": 77,
+        "parseMs": 75,
+        "resolveMs": 9,
+        "changedSymbolsMs": 2,
+        "traverseMs": 0,
+        "totalMs": 163
+      },
+      "sites": 1478,
+      "carried": 925,
+      "resolvedFresh": 164,
+      "external": 807,
+      "unresolved": 153,
+      "changedSymbols": 276,
+      "reached": 63,
+      "maxDepthReached": 3,
+      "idSurvival": {
+        "before": 207,
+        "survived": 89
+      },
+      "touchedIdSurvival": {
+        "before": 2,
+        "survived": 2
+      },
+      "lineIdSurvival": {
+        "before": 207,
+        "survived": 54
+      }
+    },
+    {
+      "number": 8213,
+      "sha": "4d80fe331e90d53959257d64fb9142c44b2fbb06",
+      "parent": "ac7c652c0261c554c794abcf7e81cb0d241396cf",
+      "stalenessCommits": 33,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 71,
+      "timings": {
+        "readMs": 24,
+        "parseMs": 8,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 34
+      },
+      "sites": 51,
+      "carried": 31,
+      "resolvedFresh": 2,
+      "external": 24,
+      "unresolved": 9,
+      "changedSymbols": 3,
+      "reached": 255,
+      "maxDepthReached": 5,
+      "idSurvival": {
+        "before": 45,
+        "survived": 45
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 45,
+        "survived": 37
+      }
+    },
+    {
+      "number": 8209,
+      "sha": "7fbfd216a653c7f1bb095a4f1727df9d6b6f3e5a",
+      "parent": "037ff7f208fde8e0641c76aeb2cd13954986dff1",
+      "stalenessCommits": 31,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 125,
+      "timings": {
+        "readMs": 21,
+        "parseMs": 10,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 32
+      },
+      "sites": 244,
+      "carried": 178,
+      "resolvedFresh": 4,
+      "external": 134,
+      "unresolved": 35,
+      "changedSymbols": 2,
+      "reached": 2,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 11,
+        "survived": 11
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 11,
+        "survived": 4
+      }
+    },
+    {
+      "number": 8193,
+      "sha": "970c820600e3aa9be682079056e57c1d6342f2a8",
+      "parent": "9987bc4f1998bce5edb45d6e6c07f4f5d3d9719c",
+      "stalenessCommits": 28,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 337,
+      "timings": {
+        "readMs": 19,
+        "parseMs": 28,
+        "resolveMs": 7,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 55
+      },
+      "sites": 372,
+      "carried": 210,
+      "resolvedFresh": 24,
+      "external": 124,
+      "unresolved": 60,
+      "changedSymbols": 16,
+      "reached": 288,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 61,
+        "survived": 61
+      },
+      "touchedIdSurvival": {
+        "before": 5,
+        "survived": 5
+      },
+      "lineIdSurvival": {
+        "before": 61,
+        "survived": 22
+      }
+    },
+    {
+      "number": 8203,
+      "sha": "9987bc4f1998bce5edb45d6e6c07f4f5d3d9719c",
+      "parent": "8138cd55514457ef6994a7abd88c09359958cb78",
+      "stalenessCommits": 27,
+      "changedFiles": 3,
+      "changedSourceFiles": 3,
+      "linesChanged": 121,
+      "timings": {
+        "readMs": 30,
+        "parseMs": 5,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 36
+      },
+      "sites": 71,
+      "carried": 14,
+      "resolvedFresh": 8,
+      "external": 32,
+      "unresolved": 24,
+      "changedSymbols": 6,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 15,
+        "survived": 15
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 15,
+        "survived": 15
+      }
+    },
+    {
+      "number": 8205,
+      "sha": "6ceab49a24fd7b1ce2230bb807014d261d6c79b1",
+      "parent": "71420eae6ea25128b1f7b1e5dceb21366634154d",
+      "stalenessCommits": 25,
+      "changedFiles": 7,
+      "changedSourceFiles": 6,
+      "linesChanged": 155,
+      "timings": {
+        "readMs": 59,
+        "parseMs": 90,
+        "resolveMs": 3,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 152
+      },
+      "sites": 923,
+      "carried": 727,
+      "resolvedFresh": 17,
+      "external": 534,
+      "unresolved": 132,
+      "changedSymbols": 14,
+      "reached": 20,
+      "maxDepthReached": 4,
+      "idSurvival": {
+        "before": 1475,
+        "survived": 1475
+      },
+      "touchedIdSurvival": {
+        "before": 10,
+        "survived": 10
+      },
+      "lineIdSurvival": {
+        "before": 1474,
+        "survived": 1354
+      }
+    },
+    {
+      "number": 8202,
+      "sha": "71420eae6ea25128b1f7b1e5dceb21366634154d",
+      "parent": "268f5ba78c62d09a436ca4ae4be5e70789e4e201",
+      "stalenessCommits": 24,
+      "changedFiles": 6,
+      "changedSourceFiles": 5,
+      "linesChanged": 291,
+      "timings": {
+        "readMs": 45,
+        "parseMs": 47,
+        "resolveMs": 7,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 100
+      },
+      "sites": 410,
+      "carried": 243,
+      "resolvedFresh": 19,
+      "external": 182,
+      "unresolved": 52,
+      "changedSymbols": 14,
+      "reached": 298,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 108,
+        "survived": 108
+      },
+      "touchedIdSurvival": {
+        "before": 5,
+        "survived": 5
+      },
+      "lineIdSurvival": {
+        "before": 108,
+        "survived": 35
+      }
+    },
+    {
+      "number": 8208,
+      "sha": "268f5ba78c62d09a436ca4ae4be5e70789e4e201",
+      "parent": "14042c8efa0cdd6c9a3769643350aacc0ec53a19",
+      "stalenessCommits": 23,
+      "changedFiles": 3,
+      "changedSourceFiles": 3,
+      "linesChanged": 92,
+      "timings": {
+        "readMs": 29,
+        "parseMs": 39,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 71
+      },
+      "sites": 467,
+      "carried": 435,
+      "resolvedFresh": 8,
+      "external": 279,
+      "unresolved": 10,
+      "changedSymbols": 13,
+      "reached": 31,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 123,
+        "survived": 123
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 123,
+        "survived": 27
+      }
+    },
+    {
+      "number": 8206,
+      "sha": "8f56fce33db8baab9990f3a0efcb6601dac85d8f",
+      "parent": "f6d113b3aa64ac07533a727fbf81774e8de81e67",
+      "stalenessCommits": 20,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 82,
+      "timings": {
+        "readMs": 23,
+        "parseMs": 31,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 56
+      },
+      "sites": 492,
+      "carried": 415,
+      "resolvedFresh": 6,
+      "external": 233,
+      "unresolved": 53,
+      "changedSymbols": 2,
+      "reached": 18,
+      "maxDepthReached": 5,
+      "idSurvival": {
+        "before": 27,
+        "survived": 27
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 27,
+        "survived": 0
+      }
+    },
+    {
+      "number": 8200,
+      "sha": "21bbb2593ccc278b854c9fbfdf7856d287e965ba",
+      "parent": "374bda36ece14680b8357d724055bb6c389577e0",
+      "stalenessCommits": 15,
+      "changedFiles": 19,
+      "changedSourceFiles": 0,
+      "linesChanged": 8192,
+      "timings": {
+        "readMs": 37,
+        "parseMs": 0,
+        "resolveMs": 0,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 38
+      },
+      "sites": 0,
+      "carried": 0,
+      "resolvedFresh": 0,
+      "external": 0,
+      "unresolved": 0,
+      "changedSymbols": 22,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 0,
+        "survived": 0
+      }
+    },
+    {
+      "number": 8199,
+      "sha": "5708c6f422afeaaf0f5b9d0ae9fa56be1568e58b",
+      "parent": "19e84b8efab7a64b39e825601a43f39270fd119a",
+      "stalenessCommits": 12,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 58,
+      "timings": {
+        "readMs": 21,
+        "parseMs": 16,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 38
+      },
+      "sites": 251,
+      "carried": 212,
+      "resolvedFresh": 5,
+      "external": 63,
+      "unresolved": 19,
+      "changedSymbols": 2,
+      "reached": 23,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 61,
+        "survived": 61
+      },
+      "touchedIdSurvival": {
+        "before": 2,
+        "survived": 2
+      },
+      "lineIdSurvival": {
+        "before": 61,
+        "survived": 57
+      }
+    },
+    {
+      "number": 8195,
+      "sha": "93c893b90dd8cb23f28fa8733f49332b6704b5de",
+      "parent": "6f790eec4993cae0f825f80ae4f0ccb6b86f3695",
+      "stalenessCommits": 10,
+      "changedFiles": 4,
+      "changedSourceFiles": 4,
+      "linesChanged": 223,
+      "timings": {
+        "readMs": 40,
+        "parseMs": 66,
+        "resolveMs": 8,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 114
+      },
+      "sites": 1065,
+      "carried": 912,
+      "resolvedFresh": 11,
+      "external": 750,
+      "unresolved": 68,
+      "changedSymbols": 17,
+      "reached": 266,
+      "maxDepthReached": 4,
+      "idSurvival": {
+        "before": 121,
+        "survived": 120
+      },
+      "touchedIdSurvival": {
+        "before": 8,
+        "survived": 8
+      },
+      "lineIdSurvival": {
+        "before": 121,
+        "survived": 76
+      }
+    },
+    {
+      "number": 8194,
+      "sha": "3b6387ec4681b898ab545eb51c8475ac4f35378b",
+      "parent": "d3882f3c11e377b07c867e394846454da57a0f42",
+      "stalenessCommits": 8,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 77,
+      "timings": {
+        "readMs": 24,
+        "parseMs": 22,
+        "resolveMs": 3,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 50
+      },
+      "sites": 272,
+      "carried": 222,
+      "resolvedFresh": 5,
+      "external": 176,
+      "unresolved": 25,
+      "changedSymbols": 3,
+      "reached": 266,
+      "maxDepthReached": 4,
+      "idSurvival": {
+        "before": 14,
+        "survived": 14
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 14,
+        "survived": 3
+      }
+    },
+    {
+      "number": 7608,
+      "sha": "2071fb5793e7dee0567910ac0b1b2527b4af9870",
+      "parent": "fb08162dc3ac0a0bfafaed9a4515b9bf10e3e827",
+      "stalenessCommits": 6,
+      "changedFiles": 4,
+      "changedSourceFiles": 2,
+      "linesChanged": 112,
+      "timings": {
+        "readMs": 25,
+        "parseMs": 51,
+        "resolveMs": 3,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 80
+      },
+      "sites": 478,
+      "carried": 417,
+      "resolvedFresh": 4,
+      "external": 236,
+      "unresolved": 47,
+      "changedSymbols": 3,
+      "reached": 256,
+      "maxDepthReached": 5,
+      "idSurvival": {
+        "before": 107,
+        "survived": 107
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 107,
+        "survived": 58
+      }
+    },
+    {
+      "number": 7914,
+      "sha": "f9f9084a33be9e5fb7d671a3433594aebf933cf5",
+      "parent": "13cdb3f396765d486497ff6fb1479b04904b1721",
+      "stalenessCommits": 2,
+      "changedFiles": 4,
+      "changedSourceFiles": 4,
+      "linesChanged": 357,
+      "timings": {
+        "readMs": 36,
+        "parseMs": 29,
+        "resolveMs": 4,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 69
+      },
+      "sites": 503,
+      "carried": 326,
+      "resolvedFresh": 25,
+      "external": 195,
+      "unresolved": 76,
+      "changedSymbols": 15,
+      "reached": 288,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 99,
+        "survived": 99
+      },
+      "touchedIdSurvival": {
+        "before": 5,
+        "survived": 5
+      },
+      "lineIdSurvival": {
+        "before": 99,
+        "survived": 24
+      }
+    },
+    {
+      "number": 8162,
+      "sha": "2c1677b6e0f4c7e9472e999bac835d44fc26771c",
+      "parent": "4dd5bc7a7374ed5b9009b9dc31bbe62ffd92bbeb",
+      "stalenessCommits": 0,
+      "changedFiles": 11,
+      "changedSourceFiles": 8,
+      "linesChanged": 945,
+      "timings": {
+        "readMs": 101,
+        "parseMs": 30,
+        "resolveMs": 6,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 138
+      },
+      "sites": 325,
+      "carried": 199,
+      "resolvedFresh": 20,
+      "external": 121,
+      "unresolved": 86,
+      "changedSymbols": 28,
+      "reached": 2,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 55,
+        "survived": 49
+      },
+      "touchedIdSurvival": {
+        "before": 17,
+        "survived": 17
+      },
+      "lineIdSurvival": {
+        "before": 55,
+        "survived": 8
+      }
+    }
+  ],
+  "accuracy": []
+}

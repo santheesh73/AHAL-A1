@@ -1,0 +1,1105 @@
+{
+  "repo": "cal-com",
+  "url": "https://github.com/calcom/cal.com",
+  "pinned": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+  "baseCommit": "b879a542509d908d40141a82bf0caa8cd2fc8f9a",
+  "index": {
+    "mode": "with-deps",
+    "ok": true,
+    "exitCode": 0,
+    "durationMs": 143662,
+    "peakRssMb": 6910,
+    "indexBytes": 76568205,
+    "documents": 4067,
+    "projects": 27,
+    "install": {
+      "ok": true,
+      "durationMs": 64765,
+      "note": null
+    },
+    "note": null
+  },
+  "parse": {
+    "durationMs": 10683,
+    "files": 5063,
+    "bytes": 18215124
+  },
+  "scipCoverage": {
+    "files": 5063,
+    "covered": 4067
+  },
+  "classifyMs": 559,
+  "snapshotTotalMs": 158804,
+  "runnerPeakRssMb": 859,
+  "metrics": {
+    "files": 5064,
+    "filesTooLarge": 1,
+    "filesWithSyntaxErrors": 23,
+    "symbols": 44417,
+    "callSites": 139938,
+    "byKind": {
+      "call": 127157,
+      "new": 6499,
+      "jsx": 6282
+    },
+    "routes": 385,
+    "dynamicImports": {
+      "literal": 844,
+      "computed": 1
+    },
+    "counts": {
+      "total": 139938,
+      "SEMANTIC": 23016,
+      "SYNTACTIC": 8146,
+      "UNRESOLVED": 24804,
+      "EXTERNAL": 83972,
+      "byReason": {
+        "dynamic_import": 40,
+        "eval": 1,
+        "computed_call": 8665,
+        "untyped_any": 15733,
+        "parse_timeout": 0,
+        "unsupported_syntax": 365
+      }
+    },
+    "unresolvedRate": 0.4432,
+    "semanticRate": 0.4112,
+    "syntacticRate": 0.1456,
+    "externalShare": 0.6001,
+    "byShape": {
+      "computed": {
+        "total": 269,
+        "SEMANTIC": 7,
+        "SYNTACTIC": 0,
+        "UNRESOLVED": 117,
+        "EXTERNAL": 145,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 111,
+          "untyped_any": 0,
+          "parse_timeout": 0,
+          "unsupported_syntax": 6
+        }
+      },
+      "eval": {
+        "total": 1,
+        "SEMANTIC": 0,
+        "SYNTACTIC": 0,
+        "UNRESOLVED": 1,
+        "EXTERNAL": 0,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 1,
+          "computed_call": 0,
+          "untyped_any": 0,
+          "parse_timeout": 0,
+          "unsupported_syntax": 0
+        }
+      },
+      "identifier": {
+        "total": 70976,
+        "SEMANTIC": 17351,
+        "SYNTACTIC": 7326,
+        "UNRESOLVED": 8541,
+        "EXTERNAL": 37758,
+        "byReason": {
+          "dynamic_import": 18,
+          "eval": 0,
+          "computed_call": 8325,
+          "untyped_any": 53,
+          "parse_timeout": 0,
+          "unsupported_syntax": 145
+        }
+      },
+      "iife": {
+        "total": 48,
+        "SEMANTIC": 0,
+        "SYNTACTIC": 0,
+        "UNRESOLVED": 48,
+        "EXTERNAL": 0,
+        "byReason": {
+          "dynamic_import": 0,
+          "eval": 0,
+          "computed_call": 48,
+          "untyped_any": 0,
+          "parse_timeout": 0,
+          "unsupported_syntax": 0
+        }
+      },
+      "member": {
+        "total": 68344,
+        "SEMANTIC": 5642,
+        "SYNTACTIC": 692,
+        "UNRESOLVED": 16013,
+        "EXTERNAL": 45997,
+        "byReason": {
+          "dynamic_import": 10,
+          "eval": 0,
+          "computed_call": 161,
+          "untyped_any": 15638,
+          "parse_timeout": 0,
+          "unsupported_syntax": 204
+        }
+      },
+      "other": {
+        "total": 162,
+        "SEMANTIC": 16,
+        "SYNTACTIC": 34,
+        "UNRESOLVED": 70,
+        "EXTERNAL": 42,
+        "byReason": {
+          "dynamic_import": 1,
+          "eval": 0,
+          "computed_call": 20,
+          "untyped_any": 40,
+          "parse_timeout": 0,
+          "unsupported_syntax": 9
+        }
+      },
+      "super": {
+        "total": 138,
+        "SEMANTIC": 0,
+        "SYNTACTIC": 94,
+        "UNRESOLVED": 14,
+        "EXTERNAL": 30,
+        "byReason": {
+          "dynamic_import": 11,
+          "eval": 0,
+          "computed_call": 0,
+          "untyped_any": 2,
+          "parse_timeout": 0,
+          "unsupported_syntax": 1
+        }
+      }
+    },
+    "byFileClass": {
+      "source": {
+        "total": 94328,
+        "SEMANTIC": 18186,
+        "SYNTACTIC": 4233,
+        "UNRESOLVED": 20868,
+        "EXTERNAL": 51041,
+        "byReason": {
+          "dynamic_import": 8,
+          "eval": 0,
+          "computed_call": 7728,
+          "untyped_any": 12836,
+          "parse_timeout": 0,
+          "unsupported_syntax": 296
+        }
+      },
+      "test": {
+        "total": 45610,
+        "SEMANTIC": 4830,
+        "SYNTACTIC": 3913,
+        "UNRESOLVED": 3936,
+        "EXTERNAL": 32931,
+        "byReason": {
+          "dynamic_import": 32,
+          "eval": 1,
+          "computed_call": 937,
+          "untyped_any": 2897,
+          "parse_timeout": 0,
+          "unsupported_syntax": 69
+        }
+      }
+    }
+  },
+  "baseGraph": {
+    "nodesWithCallers": 7572,
+    "edges": 18492,
+    "buildMs": 211
+  },
+  "examples": [
+    {
+      "path": "__checks__/calcom-dashboard.check.js",
+      "line": 11,
+      "shape": "member",
+      "name": "newPage",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "apps/web/components/setup/AdminUser.tsx",
+      "line": 78,
+      "shape": "member",
+      "name": "onSubmit",
+      "reason": "computed_call"
+    },
+    {
+      "path": "apps/web/modules/event-types/components/tabs/advanced/EventAdvancedTab.tsx",
+      "line": 917,
+      "shape": "identifier",
+      "name": "t",
+      "reason": "computed_call"
+    },
+    {
+      "path": "apps/web/playwright/apps/conferencing/conferencingApps.e2e.ts",
+      "line": 28,
+      "shape": "member",
+      "name": "skip",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "apps/web/playwright/event-types.e2e.ts",
+      "line": 642,
+      "shape": "member",
+      "name": "click",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "apps/web/playwright/oauth/oauth-client-helpers.ts",
+      "line": 47,
+      "shape": "member",
+      "name": "fill",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "packages/app-store/giphy/api/search.ts",
+      "line": 24,
+      "shape": "member",
+      "name": "findFirst",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "packages/app-store/salesforce/lib/CrmService.ts",
+      "line": 1910,
+      "shape": "member",
+      "name": "query",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "packages/features/apps/components/DisconnectIntegrationModal.tsx",
+      "line": 41,
+      "shape": "identifier",
+      "name": "handleRemoveApp",
+      "reason": "computed_call"
+    },
+    {
+      "path": "packages/features/calendar-subscription/adapters/__tests__/GoogleCalendarSubscriptionAdapter.test.ts",
+      "line": 448,
+      "shape": "member",
+      "name": "setDate",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "packages/features/selectedCalendar/repositories/SelectedCalendarRepository.test.ts",
+      "line": 80,
+      "shape": "member",
+      "name": "findById",
+      "reason": "untyped_any"
+    },
+    {
+      "path": "packages/trpc/server/routers/viewer/admin/sendPasswordReset.handler.ts",
+      "line": 19,
+      "shape": "member",
+      "name": "findUnique",
+      "reason": "untyped_any"
+    }
+  ],
+  "topUnresolvedRoots": [
+    {
+      "root": "t",
+      "count": 3398
+    },
+    {
+      "root": "page",
+      "count": 3181
+    },
+    {
+      "root": "prisma",
+      "count": 1402
+    },
+    {
+      "root": "test",
+      "count": 885
+    },
+    {
+      "root": "res",
+      "count": 684
+    },
+    {
+      "root": "dayjs",
+      "count": 460
+    },
+    {
+      "root": "service",
+      "count": 385
+    },
+    {
+      "root": "trpc",
+      "count": 303
+    },
+    {
+      "root": "this.prismaClient",
+      "count": 291
+    },
+    {
+      "root": "prismaMock",
+      "count": 275
+    },
+    {
+      "root": "users",
+      "count": 259
+    },
+    {
+      "root": "log",
+      "count": 196
+    },
+    {
+      "root": "user",
+      "count": 194
+    },
+    {
+      "root": "this.dbRead",
+      "count": 179
+    },
+    {
+      "root": "handleNewBooking",
+      "count": 153
+    }
+  ],
+  "prs": [
+    {
+      "number": 30478,
+      "sha": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "parent": "ef7954d16ab50882ca2f263c551537115b8a8bb1",
+      "stalenessCommits": 28,
+      "changedFiles": 2,
+      "changedSourceFiles": 1,
+      "linesChanged": 14,
+      "timings": {
+        "readMs": 21,
+        "parseMs": 6,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 29
+      },
+      "sites": 91,
+      "carried": 79,
+      "resolvedFresh": 0,
+      "external": 78,
+      "unresolved": 12,
+      "changedSymbols": 1,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 11,
+        "survived": 10
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 11,
+        "survived": 3
+      }
+    },
+    {
+      "number": 30546,
+      "sha": "ef7954d16ab50882ca2f263c551537115b8a8bb1",
+      "parent": "3030d88a1fd9a9b9acc986aac37879a6ba51cb8a",
+      "stalenessCommits": 27,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 80,
+      "timings": {
+        "readMs": 24,
+        "parseMs": 14,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 41
+      },
+      "sites": 307,
+      "carried": 265,
+      "resolvedFresh": 16,
+      "external": 224,
+      "unresolved": 14,
+      "changedSymbols": 3,
+      "reached": 53,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 15,
+        "survived": 15
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 15,
+        "survived": 2
+      }
+    },
+    {
+      "number": 30461,
+      "sha": "3030d88a1fd9a9b9acc986aac37879a6ba51cb8a",
+      "parent": "2eb48eccd8aca8a0c0ffabf28cf92e298b33ecee",
+      "stalenessCommits": 26,
+      "changedFiles": 8,
+      "changedSourceFiles": 7,
+      "linesChanged": 204,
+      "timings": {
+        "readMs": 66,
+        "parseMs": 86,
+        "resolveMs": 5,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 157
+      },
+      "sites": 881,
+      "carried": 726,
+      "resolvedFresh": 27,
+      "external": 430,
+      "unresolved": 89,
+      "changedSymbols": 9,
+      "reached": 34,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 190,
+        "survived": 189
+      },
+      "touchedIdSurvival": {
+        "before": 4,
+        "survived": 4
+      },
+      "lineIdSurvival": {
+        "before": 190,
+        "survived": 4
+      }
+    },
+    {
+      "number": 30442,
+      "sha": "6824b70a6381c715619f020f35343d35d498a675",
+      "parent": "e8afecd163cd3a0a3ff279bd4721aa7f073c4685",
+      "stalenessCommits": 24,
+      "changedFiles": 6,
+      "changedSourceFiles": 3,
+      "linesChanged": 85,
+      "timings": {
+        "readMs": 30,
+        "parseMs": 10,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 41
+      },
+      "sites": 76,
+      "carried": 74,
+      "resolvedFresh": 0,
+      "external": 71,
+      "unresolved": 2,
+      "changedSymbols": 5,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 125,
+        "survived": 122
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 125,
+        "survived": 21
+      }
+    },
+    {
+      "number": 30434,
+      "sha": "e8afecd163cd3a0a3ff279bd4721aa7f073c4685",
+      "parent": "81ce067c1d0e16b21c39c2de98b9a43a92562cd1",
+      "stalenessCommits": 23,
+      "changedFiles": 6,
+      "changedSourceFiles": 6,
+      "linesChanged": 390,
+      "timings": {
+        "readMs": 72,
+        "parseMs": 122,
+        "resolveMs": 9,
+        "changedSymbolsMs": 1,
+        "traverseMs": 0,
+        "totalMs": 203
+      },
+      "sites": 1409,
+      "carried": 1243,
+      "resolvedFresh": 21,
+      "external": 635,
+      "unresolved": 133,
+      "changedSymbols": 6,
+      "reached": 44,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 474,
+        "survived": 474
+      },
+      "touchedIdSurvival": {
+        "before": 2,
+        "survived": 2
+      },
+      "lineIdSurvival": {
+        "before": 474,
+        "survived": 173
+      }
+    },
+    {
+      "number": 30448,
+      "sha": "2e412471fc1f42c662005854a47c48128c479b0a",
+      "parent": "01bc69876810ffe72fbfb8b52a66d4dbee988f97",
+      "stalenessCommits": 18,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 33,
+      "timings": {
+        "readMs": 25,
+        "parseMs": 4,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 31
+      },
+      "sites": 16,
+      "carried": 0,
+      "resolvedFresh": 2,
+      "external": 13,
+      "unresolved": 1,
+      "changedSymbols": 2,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 1,
+        "survived": 1
+      }
+    },
+    {
+      "number": 30385,
+      "sha": "56da01b4b1664894b784aca636eccab0c56cc141",
+      "parent": "ba8e2a292411be9803fde693cda87e99dd3ba8f8",
+      "stalenessCommits": 15,
+      "changedFiles": 2,
+      "changedSourceFiles": 1,
+      "linesChanged": 5,
+      "timings": {
+        "readMs": 15,
+        "parseMs": 6,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 23
+      },
+      "sites": 46,
+      "carried": 44,
+      "resolvedFresh": 0,
+      "external": 41,
+      "unresolved": 2,
+      "changedSymbols": 1,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 123,
+        "survived": 122
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 123,
+        "survived": 51
+      }
+    },
+    {
+      "number": 30409,
+      "sha": "ba8e2a292411be9803fde693cda87e99dd3ba8f8",
+      "parent": "0f19cc46ef6b6426ee398c670575b3c96be7af9e",
+      "stalenessCommits": 14,
+      "changedFiles": 4,
+      "changedSourceFiles": 2,
+      "linesChanged": 8,
+      "timings": {
+        "readMs": 24,
+        "parseMs": 13,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 39
+      },
+      "sites": 159,
+      "carried": 121,
+      "resolvedFresh": 0,
+      "external": 74,
+      "unresolved": 38,
+      "changedSymbols": 2,
+      "reached": 2,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 60,
+        "survived": 60
+      },
+      "touchedIdSurvival": {
+        "before": 4,
+        "survived": 4
+      },
+      "lineIdSurvival": {
+        "before": 60,
+        "survived": 60
+      }
+    },
+    {
+      "number": 30328,
+      "sha": "6bfe2df9d13c456dc9374c9e6581b36fba188728",
+      "parent": "1dbaf8e7b42434cc1dfae9966dfd345dffd325ef",
+      "stalenessCommits": 12,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 54,
+      "timings": {
+        "readMs": 27,
+        "parseMs": 11,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 40
+      },
+      "sites": 279,
+      "carried": 250,
+      "resolvedFresh": 2,
+      "external": 231,
+      "unresolved": 13,
+      "changedSymbols": 2,
+      "reached": 1,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 12,
+        "survived": 12
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 10,
+        "survived": 10
+      }
+    },
+    {
+      "number": 30354,
+      "sha": "1dbaf8e7b42434cc1dfae9966dfd345dffd325ef",
+      "parent": "54343aa685ae8f33159d2f485ec4a57bad5c574a",
+      "stalenessCommits": 11,
+      "changedFiles": 32,
+      "changedSourceFiles": 32,
+      "linesChanged": 1150,
+      "timings": {
+        "readMs": 258,
+        "parseMs": 158,
+        "resolveMs": 8,
+        "changedSymbolsMs": 1,
+        "traverseMs": 0,
+        "totalMs": 425
+      },
+      "sites": 1978,
+      "carried": 1186,
+      "resolvedFresh": 90,
+      "external": 1067,
+      "unresolved": 421,
+      "changedSymbols": 73,
+      "reached": 49,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 639,
+        "survived": 638
+      },
+      "touchedIdSurvival": {
+        "before": 21,
+        "survived": 21
+      },
+      "lineIdSurvival": {
+        "before": 639,
+        "survived": 184
+      }
+    },
+    {
+      "number": 30171,
+      "sha": "54343aa685ae8f33159d2f485ec4a57bad5c574a",
+      "parent": "c339c9c47998d5213aab7701c99aa246db4619d3",
+      "stalenessCommits": 10,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 2,
+      "timings": {
+        "readMs": 27,
+        "parseMs": 4,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 32
+      },
+      "sites": 15,
+      "carried": 11,
+      "resolvedFresh": 0,
+      "external": 4,
+      "unresolved": 4,
+      "changedSymbols": 2,
+      "reached": 1,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 12,
+        "survived": 12
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 12,
+        "survived": 7
+      }
+    },
+    {
+      "number": 30190,
+      "sha": "c339c9c47998d5213aab7701c99aa246db4619d3",
+      "parent": "6bc45298226f96ff79e0c070c8b2ce39727e8477",
+      "stalenessCommits": 9,
+      "changedFiles": 3,
+      "changedSourceFiles": 2,
+      "linesChanged": 6,
+      "timings": {
+        "readMs": 34,
+        "parseMs": 39,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 74
+      },
+      "sites": 332,
+      "carried": 309,
+      "resolvedFresh": 0,
+      "external": 218,
+      "unresolved": 23,
+      "changedSymbols": 2,
+      "reached": 31,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 99,
+        "survived": 99
+      },
+      "touchedIdSurvival": {
+        "before": 4,
+        "survived": 4
+      },
+      "lineIdSurvival": {
+        "before": 99,
+        "survived": 99
+      }
+    },
+    {
+      "number": 30135,
+      "sha": "6bc45298226f96ff79e0c070c8b2ce39727e8477",
+      "parent": "b0a34f21c91ae7803f9b7e2c59c2fbd187cce26f",
+      "stalenessCommits": 8,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 48,
+      "timings": {
+        "readMs": 33,
+        "parseMs": 53,
+        "resolveMs": 3,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 88
+      },
+      "sites": 641,
+      "carried": 541,
+      "resolvedFresh": 2,
+      "external": 430,
+      "unresolved": 75,
+      "changedSymbols": 2,
+      "reached": 2,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 236,
+        "survived": 236
+      },
+      "touchedIdSurvival": {
+        "before": 2,
+        "survived": 2
+      },
+      "lineIdSurvival": {
+        "before": 236,
+        "survived": 107
+      }
+    },
+    {
+      "number": 30134,
+      "sha": "b0a34f21c91ae7803f9b7e2c59c2fbd187cce26f",
+      "parent": "39c96bc04d7513ffd3185fbbf60ba4cb7b32586d",
+      "stalenessCommits": 7,
+      "changedFiles": 3,
+      "changedSourceFiles": 1,
+      "linesChanged": 64,
+      "timings": {
+        "readMs": 16,
+        "parseMs": 2,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 19
+      },
+      "sites": 65,
+      "carried": 51,
+      "resolvedFresh": 2,
+      "external": 61,
+      "unresolved": 2,
+      "changedSymbols": 1,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 0,
+        "survived": 0
+      }
+    },
+    {
+      "number": 30140,
+      "sha": "39c96bc04d7513ffd3185fbbf60ba4cb7b32586d",
+      "parent": "569a389e84320a8036a2545f3f656f3123bd08f9",
+      "stalenessCommits": 6,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 2,
+      "timings": {
+        "readMs": 23,
+        "parseMs": 2,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 26
+      },
+      "sites": 15,
+      "carried": 11,
+      "resolvedFresh": 0,
+      "external": 4,
+      "unresolved": 4,
+      "changedSymbols": 2,
+      "reached": 1,
+      "maxDepthReached": 1,
+      "idSurvival": {
+        "before": 12,
+        "survived": 12
+      },
+      "touchedIdSurvival": {
+        "before": 2,
+        "survived": 2
+      },
+      "lineIdSurvival": {
+        "before": 12,
+        "survived": 7
+      }
+    },
+    {
+      "number": 30124,
+      "sha": "569a389e84320a8036a2545f3f656f3123bd08f9",
+      "parent": "b3321936c347744a759e0f36a9793bb78c9bca78",
+      "stalenessCommits": 5,
+      "changedFiles": 1,
+      "changedSourceFiles": 1,
+      "linesChanged": 10,
+      "timings": {
+        "readMs": 15,
+        "parseMs": 14,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 30
+      },
+      "sites": 115,
+      "carried": 96,
+      "resolvedFresh": 0,
+      "external": 46,
+      "unresolved": 19,
+      "changedSymbols": 1,
+      "reached": 10,
+      "maxDepthReached": 3,
+      "idSurvival": {
+        "before": 50,
+        "survived": 50
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 50,
+        "survived": 25
+      }
+    },
+    {
+      "number": 30111,
+      "sha": "b3321936c347744a759e0f36a9793bb78c9bca78",
+      "parent": "1251ba5be567d26a7f922452fe7797642376476e",
+      "stalenessCommits": 4,
+      "changedFiles": 1,
+      "changedSourceFiles": 1,
+      "linesChanged": 9,
+      "timings": {
+        "readMs": 20,
+        "parseMs": 2,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 1,
+        "totalMs": 24
+      },
+      "sites": 6,
+      "carried": 5,
+      "resolvedFresh": 0,
+      "external": 5,
+      "unresolved": 0,
+      "changedSymbols": 1,
+      "reached": 619,
+      "maxDepthReached": 6,
+      "idSurvival": {
+        "before": 8,
+        "survived": 8
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 8,
+        "survived": 0
+      }
+    },
+    {
+      "number": 30088,
+      "sha": "e91bb0c38251b0ee6f87eec70ce4940822fb0cf3",
+      "parent": "9d6c5756ddc1a5c2108c92c1324034ebc58cf39f",
+      "stalenessCommits": 2,
+      "changedFiles": 2,
+      "changedSourceFiles": 1,
+      "linesChanged": 24,
+      "timings": {
+        "readMs": 23,
+        "parseMs": 10,
+        "resolveMs": 2,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 34
+      },
+      "sites": 273,
+      "carried": 273,
+      "resolvedFresh": 0,
+      "external": 258,
+      "unresolved": 0,
+      "changedSymbols": 6,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 70,
+        "survived": 70
+      },
+      "touchedIdSurvival": {
+        "before": 0,
+        "survived": 0
+      },
+      "lineIdSurvival": {
+        "before": 70,
+        "survived": 5
+      }
+    },
+    {
+      "number": 30096,
+      "sha": "9d6c5756ddc1a5c2108c92c1324034ebc58cf39f",
+      "parent": "abffde336e744e15cf69626c10e436d6172bc406",
+      "stalenessCommits": 1,
+      "changedFiles": 1,
+      "changedSourceFiles": 1,
+      "linesChanged": 4,
+      "timings": {
+        "readMs": 18,
+        "parseMs": 3,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 23
+      },
+      "sites": 31,
+      "carried": 17,
+      "resolvedFresh": 0,
+      "external": 16,
+      "unresolved": 14,
+      "changedSymbols": 1,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 6,
+        "survived": 6
+      },
+      "touchedIdSurvival": {
+        "before": 1,
+        "survived": 1
+      },
+      "lineIdSurvival": {
+        "before": 6,
+        "survived": 6
+      }
+    },
+    {
+      "number": 29984,
+      "sha": "abffde336e744e15cf69626c10e436d6172bc406",
+      "parent": "b879a542509d908d40141a82bf0caa8cd2fc8f9a",
+      "stalenessCommits": 0,
+      "changedFiles": 2,
+      "changedSourceFiles": 2,
+      "linesChanged": 72,
+      "timings": {
+        "readMs": 24,
+        "parseMs": 8,
+        "resolveMs": 1,
+        "changedSymbolsMs": 0,
+        "traverseMs": 0,
+        "totalMs": 33
+      },
+      "sites": 89,
+      "carried": 44,
+      "resolvedFresh": 4,
+      "external": 54,
+      "unresolved": 23,
+      "changedSymbols": 7,
+      "reached": 0,
+      "maxDepthReached": 0,
+      "idSurvival": {
+        "before": 60,
+        "survived": 60
+      },
+      "touchedIdSurvival": {
+        "before": 2,
+        "survived": 2
+      },
+      "lineIdSurvival": {
+        "before": 60,
+        "survived": 0
+      }
+    }
+  ],
+  "accuracy": []
+}
