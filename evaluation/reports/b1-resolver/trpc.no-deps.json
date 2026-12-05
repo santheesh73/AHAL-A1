@@ -7,8 +7,8 @@
     "mode": "no-deps",
     "ok": true,
     "exitCode": 0,
-    "durationMs": 23469,
-    "peakRssMb": 1094,
+    "durationMs": 19380,
+    "peakRssMb": 1104,
     "indexBytes": 25177534,
     "documents": 1474,
     "projects": 52,
@@ -16,7 +16,7 @@
     "note": null
   },
   "parse": {
-    "durationMs": 3670,
+    "durationMs": 2274,
     "files": 1420,
     "bytes": 5548696
   },
@@ -24,9 +24,9 @@
     "files": 1420,
     "covered": 1399
   },
-  "classifyMs": 327,
-  "snapshotTotalMs": 28766,
-  "runnerPeakRssMb": 424,
+  "classifyMs": 210,
+  "snapshotTotalMs": 22858,
+  "runnerPeakRssMb": 423,
   "metrics": {
     "files": 1420,
     "filesTooLarge": 0,
@@ -205,7 +205,7 @@
   "baseGraph": {
     "nodesWithCallers": 3553,
     "edges": 8565,
-    "buildMs": 64
+    "buildMs": 68
   },
   "examples": [
     {
@@ -355,6 +355,80 @@
       "count": 93
     }
   ],
+  "unresolvedAreas": [
+    {
+      "area": "packages/tests",
+      "inRepo": 6578,
+      "unresolved": 2461,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "packages/react-query",
+      "inRepo": 2560,
+      "unresolved": 1219,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "packages/upgrade",
+      "inRepo": 1520,
+      "unresolved": 930,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "packages/tanstack-react-query",
+      "inRepo": 1687,
+      "unresolved": 728,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "packages/openapi",
+      "inRepo": 2663,
+      "unresolved": 629,
+      "topReason": "computed_call"
+    },
+    {
+      "area": "www/src",
+      "inRepo": 2588,
+      "unresolved": 461,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "packages/server",
+      "inRepo": 1957,
+      "unresolved": 328,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "tooling/release",
+      "inRepo": 783,
+      "unresolved": 187,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "packages/client",
+      "inRepo": 977,
+      "unresolved": 133,
+      "topReason": "computed_call"
+    },
+    {
+      "area": "examples/tanstack-start-sse-chat",
+      "inRepo": 290,
+      "unresolved": 120,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "tooling/subtree",
+      "inRepo": 229,
+      "unresolved": 115,
+      "topReason": "untyped_any"
+    },
+    {
+      "area": "examples/.experimental",
+      "inRepo": 335,
+      "unresolved": 94,
+      "topReason": "untyped_any"
+    }
+  ],
   "prs": [
     {
       "number": 8220,
@@ -365,12 +439,12 @@
       "changedSourceFiles": 6,
       "linesChanged": 100,
       "timings": {
-        "readMs": 56,
-        "parseMs": 66,
-        "resolveMs": 6,
-        "changedSymbolsMs": 2,
-        "traverseMs": 0,
-        "totalMs": 131
+        "readMs": 44,
+        "parseMs": 48,
+        "resolveMs": 3,
+        "changedSymbolsMs": 3,
+        "traverseMs": 1,
+        "totalMs": 98
       },
       "sites": 576,
       "carried": 330,
@@ -402,12 +476,12 @@
       "changedSourceFiles": 3,
       "linesChanged": 20,
       "timings": {
-        "readMs": 30,
-        "parseMs": 54,
-        "resolveMs": 6,
+        "readMs": 23,
+        "parseMs": 26,
+        "resolveMs": 2,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 90
+        "totalMs": 51
       },
       "sites": 524,
       "carried": 311,
@@ -439,12 +513,12 @@
       "changedSourceFiles": 3,
       "linesChanged": 113,
       "timings": {
-        "readMs": 35,
-        "parseMs": 9,
-        "resolveMs": 2,
+        "readMs": 22,
+        "parseMs": 4,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 47
+        "totalMs": 28
       },
       "sites": 94,
       "carried": 14,
@@ -476,12 +550,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 97,
       "timings": {
-        "readMs": 22,
-        "parseMs": 7,
-        "resolveMs": 2,
+        "readMs": 18,
+        "parseMs": 3,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 32
+        "totalMs": 22
       },
       "sites": 71,
       "carried": 10,
@@ -513,12 +587,12 @@
       "changedSourceFiles": 9,
       "linesChanged": 2689,
       "timings": {
-        "readMs": 73,
-        "parseMs": 111,
-        "resolveMs": 13,
-        "changedSymbolsMs": 2,
+        "readMs": 58,
+        "parseMs": 54,
+        "resolveMs": 10,
+        "changedSymbolsMs": 1,
         "traverseMs": 1,
-        "totalMs": 199
+        "totalMs": 123
       },
       "sites": 1478,
       "carried": 845,
@@ -550,12 +624,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 71,
       "timings": {
-        "readMs": 19,
-        "parseMs": 6,
+        "readMs": 17,
+        "parseMs": 5,
         "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 27
+        "totalMs": 23
       },
       "sites": 51,
       "carried": 31,
@@ -587,12 +661,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 125,
       "timings": {
-        "readMs": 23,
-        "parseMs": 18,
-        "resolveMs": 2,
+        "readMs": 17,
+        "parseMs": 7,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 43
+        "totalMs": 25
       },
       "sites": 244,
       "carried": 176,
@@ -624,12 +698,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 337,
       "timings": {
-        "readMs": 25,
-        "parseMs": 39,
-        "resolveMs": 4,
+        "readMs": 18,
+        "parseMs": 15,
+        "resolveMs": 2,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 69
+        "totalMs": 36
       },
       "sites": 372,
       "carried": 210,
@@ -661,12 +735,12 @@
       "changedSourceFiles": 3,
       "linesChanged": 121,
       "timings": {
-        "readMs": 29,
-        "parseMs": 9,
-        "resolveMs": 2,
+        "readMs": 25,
+        "parseMs": 4,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 40
+        "totalMs": 30
       },
       "sites": 71,
       "carried": 7,
@@ -698,12 +772,12 @@
       "changedSourceFiles": 6,
       "linesChanged": 155,
       "timings": {
-        "readMs": 58,
-        "parseMs": 144,
-        "resolveMs": 5,
+        "readMs": 47,
+        "parseMs": 59,
+        "resolveMs": 3,
         "changedSymbolsMs": 1,
         "traverseMs": 0,
-        "totalMs": 208
+        "totalMs": 110
       },
       "sites": 923,
       "carried": 603,
@@ -735,12 +809,12 @@
       "changedSourceFiles": 5,
       "linesChanged": 291,
       "timings": {
-        "readMs": 45,
-        "parseMs": 34,
+        "readMs": 35,
+        "parseMs": 19,
         "resolveMs": 3,
         "changedSymbolsMs": 0,
-        "traverseMs": 1,
-        "totalMs": 83
+        "traverseMs": 0,
+        "totalMs": 57
       },
       "sites": 410,
       "carried": 240,
@@ -772,12 +846,12 @@
       "changedSourceFiles": 3,
       "linesChanged": 92,
       "timings": {
-        "readMs": 24,
-        "parseMs": 32,
+        "readMs": 21,
+        "parseMs": 24,
         "resolveMs": 2,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 58
+        "totalMs": 47
       },
       "sites": 467,
       "carried": 311,
@@ -809,12 +883,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 82,
       "timings": {
-        "readMs": 22,
-        "parseMs": 27,
-        "resolveMs": 2,
+        "readMs": 15,
+        "parseMs": 17,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 51
+        "totalMs": 34
       },
       "sites": 492,
       "carried": 408,
@@ -846,12 +920,12 @@
       "changedSourceFiles": 0,
       "linesChanged": 8192,
       "timings": {
-        "readMs": 38,
+        "readMs": 31,
         "parseMs": 0,
         "resolveMs": 0,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 38
+        "totalMs": 31
       },
       "sites": 0,
       "carried": 0,
@@ -883,12 +957,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 58,
       "timings": {
-        "readMs": 22,
-        "parseMs": 16,
-        "resolveMs": 2,
+        "readMs": 17,
+        "parseMs": 11,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 39
+        "totalMs": 29
       },
       "sites": 251,
       "carried": 212,
@@ -920,12 +994,12 @@
       "changedSourceFiles": 4,
       "linesChanged": 223,
       "timings": {
-        "readMs": 32,
-        "parseMs": 63,
-        "resolveMs": 4,
+        "readMs": 25,
+        "parseMs": 36,
+        "resolveMs": 3,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 99
+        "totalMs": 65
       },
       "sites": 1065,
       "carried": 898,
@@ -957,12 +1031,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 77,
       "timings": {
-        "readMs": 25,
-        "parseMs": 25,
-        "resolveMs": 2,
+        "readMs": 18,
+        "parseMs": 9,
+        "resolveMs": 1,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 52
+        "totalMs": 29
       },
       "sites": 272,
       "carried": 217,
@@ -994,12 +1068,12 @@
       "changedSourceFiles": 2,
       "linesChanged": 112,
       "timings": {
-        "readMs": 24,
-        "parseMs": 28,
+        "readMs": 17,
+        "parseMs": 18,
         "resolveMs": 2,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 54
+        "totalMs": 37
       },
       "sites": 478,
       "carried": 379,
@@ -1031,12 +1105,12 @@
       "changedSourceFiles": 4,
       "linesChanged": 357,
       "timings": {
-        "readMs": 34,
-        "parseMs": 30,
+        "readMs": 31,
+        "parseMs": 20,
         "resolveMs": 6,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 70
+        "totalMs": 57
       },
       "sites": 503,
       "carried": 318,
@@ -1068,12 +1142,12 @@
       "changedSourceFiles": 8,
       "linesChanged": 945,
       "timings": {
-        "readMs": 85,
-        "parseMs": 29,
-        "resolveMs": 3,
+        "readMs": 66,
+        "parseMs": 15,
+        "resolveMs": 2,
         "changedSymbolsMs": 0,
         "traverseMs": 0,
-        "totalMs": 118
+        "totalMs": 83
       },
       "sites": 325,
       "carried": 184,
@@ -1100,7 +1174,7 @@
   "accuracy": [
     {
       "pr": 8220,
-      "headIndexMs": 24191,
+      "headIndexMs": 16471,
       "sites": 576,
       "truthResolved": 232,
       "sameTarget": 199,
@@ -1112,7 +1186,7 @@
     },
     {
       "pr": 8212,
-      "headIndexMs": 25405,
+      "headIndexMs": 18455,
       "sites": 1478,
       "truthResolved": 502,
       "sameTarget": 358,
@@ -1124,7 +1198,7 @@
     },
     {
       "pr": 8203,
-      "headIndexMs": 24388,
+      "headIndexMs": 17205,
       "sites": 71,
       "truthResolved": 19,
       "sameTarget": 15,
@@ -1136,7 +1210,7 @@
     },
     {
       "pr": 8206,
-      "headIndexMs": 23975,
+      "headIndexMs": 18982,
       "sites": 492,
       "truthResolved": 217,
       "sameTarget": 206,
@@ -1148,7 +1222,7 @@
     },
     {
       "pr": 8194,
-      "headIndexMs": 26142,
+      "headIndexMs": 16687,
       "sites": 272,
       "truthResolved": 69,
       "sameTarget": 69,

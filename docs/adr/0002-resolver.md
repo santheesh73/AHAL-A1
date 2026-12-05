@@ -76,19 +76,26 @@ beside it; no source text). Pinned commits and reasons: `evaluation/repos.yaml`.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | trpc | no-deps | 54,141 | 24,152 | **33.6%** | 31.4% | 35.1% | stop |
 | trpc | with-deps | 54,141 | 21,021 | **16.9%** | 15.9% | 17.6% | 15–30% |
-| tanstack-query | no-deps | 96,899 | 41,893 | **47.9%** | 60.3% | 43.0% | stop |
-| tanstack-query | with-deps | 96,899 | 36,336 | **29.3%** | 51.6% | 19.7% | 15–30% (see caveat) |
+| tanstack-query | no-deps | 96,899 | 41,893 | **42.8%** | 48.9% | 40.4% | stop |
+| tanstack-query | with-deps | 96,899 | 36,336 | **25.9%** | 40.3% | 19.7% | 15–30% |
 | cal-com | no-deps | 139,938 | 68,607 | **60.9%** | 65.4% | 44.1% | stop |
 | cal-com | with-deps | 139,938 | 55,966 | **44.3%** | 48.2% | 31.0% | stop |
 
-Pooled (each repo once): **51.9%** without dependencies, **34.4%** with dependencies; product code only 60.2% / 44.5%.
-Only one of six runs (trpc, with dependencies) is under 15%; none of the no-deps runs is under 30%.
+Pooled (each repo once): **50.4%** without dependencies, **33.3%** with dependencies; product code only 58.4% / 42.5%.
+Only one of six runs (trpc, with dependencies) is under 15%; none of the no-deps runs is under 30%; four of six are above 30%.
+
+*Update 2026-12-05.* The first measurement (the one the owner decided on) had tanstack-query at 47.9% / 29.3% and the
+pooled rates at 51.9% / 34.4%. A resolver fix afterwards — workspace entry points now honour the repository's own
+tsconfig `customConditions` and prefer targets that exist in the checkout instead of an unbuilt `dist/` — moved
+tanstack-query to 42.8% / 25.9% (`unsupported_syntax` 1,412 → 62) and left trpc and cal.com unchanged. The decision
+below stands: the gate is still not met.
 
 **Reading the numbers honestly**
 
 - *Test files do not explain the result.* Excluding them leaves the rate unchanged or worse in four of six runs;
-  tanstack-query's 29.3% headline is flattered by tests (19.7%) — its product code is 51.6% (the cause is not yet broken
-  down by directory; a B2 follow-up).
+  tanstack-query's 25.9% headline is flattered by tests (19.7%) — its product code is 40.3%. The report now lists where
+  UNRESOLVED sites cluster by directory (Solid/devtools signals → `computed_call`; Preact tests and codemods →
+  receivers whose types come from mapped library types, for which `scip-typescript` emits no symbol → `untyped_any`).
 - *Reasons* (pooled, all code): `untyped_any` (member call on a receiver with no type — dominant without
   dependencies, e.g. cal-com 30,851 of 41,780), `computed_call` (call through a parameter, callback, state setter or
   IIFE — a property of the language, not of tooling; dominant with dependencies: trpc 2,862 of 3,558), then
@@ -105,12 +112,12 @@ Only one of six runs (trpc, with dependencies) is under 15%; none of the no-deps
 
 | Repo | Mode | Full SCIP index | SCIP peak RSS | Whole base snapshot | Runner peak RSS | Index size |
 | --- | --- | --- | --- | --- | --- | --- |
-| trpc | no-deps | 23 s | 1.1 GB | 28 s | 424 MB | 25 MB |
-| trpc | with-deps | 86 s | 4.6 GB | 91 s | 464 MB | 33 MB |
-| tanstack-query | no-deps | 37 s | 1.0 GB | 44 s | 505 MB | 29 MB |
-| tanstack-query | with-deps | 123 s | 3.0 GB | 129 s | 537 MB | 40 MB |
-| cal-com | no-deps | 10 s | 0.65 GB | 24 s | 452 MB | 17 MB |
-| cal-com | with-deps | 144 s | 6.9 GB | 159 s | 859 MB | 77 MB |
+| trpc | no-deps | 19 s | 1.1 GB | 23 s | 423 MB | 25 MB |
+| trpc | with-deps | 71 s | 4.6 GB | 74 s | 466 MB | 33 MB |
+| tanstack-query | no-deps | 24 s | 0.9 GB | 29 s | 488 MB | 29 MB |
+| tanstack-query | with-deps | 95 s | 3.0 GB | 100 s | 554 MB | 40 MB |
+| cal-com | no-deps | 7 s | 0.7 GB | 17 s | 455 MB | 17 MB |
+| cal-com | with-deps | 116 s | 6.0 GB | 126 s | 866 MB | 77 MB |
 
 Dependency install (excluded above): trpc 2 s, tanstack-query 3 s (pnpm, warm store), cal-com 65 s (Yarn, vendored
 shim). A base index happens on pushes to the default branch, off the PR path; with dependencies it needs 3–7 GB of
@@ -123,11 +130,11 @@ Base staleness is 0–46 commits (one base for all 20 PRs).
 
 | Repo | p50 | p95 | max | Sites carried from base | Reference agreement (5 PRs, no-deps) | Declarations edited in place keeping their ID |
 | --- | --- | --- | --- | --- | --- | --- |
-| trpc | 58–69 ms | 152–199 ms | 208 ms | 65.8% | 81.5% same target (fresh sites 204/265) | 100% (97.0% of all declarations in changed files) |
-| tanstack-query | 133 ms | 302–381 ms | 673 ms | 77.6% | 93.0% (fresh 11/31) | 92.2% (98.6% of all) |
-| cal-com | 34 ms | 203–208 ms | 425 ms | 61.9% | 100% (fresh 25/25) | 100% (99.7% of all) |
+| trpc | 37–39 ms | 100–110 ms | 123 ms | 65.8% | 81.5% same target (fresh sites 204/265) | 100.0% (97.0% of all declarations in changed files) |
+| tanstack-query | 82–87 ms | 188 ms | 350 ms | 78.5% | 93.7% same target (fresh sites 14/34) | 92.2% (98.6% of all declarations in changed files) |
+| cal-com | 21–26 ms | 124–162 ms | 317 ms | 61.9% | 100.0% same target (fresh sites 25/25) | 100.0% (99.7% of all declarations in changed files) |
 
-The 90 s PR budget (NFR) is not at risk: the slowest PR took 0.7 s *excluding* the base index and any checkout.
+The 90 s PR budget (NFR) is not at risk: the slowest PR took 0.35 s *excluding* the base index and any checkout.
 Caveats: timings cover read + parse + resolve + traverse on a warm blobless clone with blobs prefetched; they do not
 include fetching the PR head, the `git diff`, or graph load from Postgres (B2). The reference is a fresh two-tier
 index of the PR head, not ground truth, and only 5 PRs per repo were compared. "Fresh" sites (new in the PR) resolve
@@ -165,8 +172,9 @@ Why a decision was needed: B1 does not clear its gate. By the kickoff rule (> 30
 measured configurations were above 30%.
 
 By the kickoff rule (≤ 15% proceed · 15–30% mitigations · **> 30% stop and ask**) five of the six measured
-configurations are above 30% and the pooled rates are 51.9% (no dependencies) and 34.4% (with dependencies). Only
-trpc with dependencies passes the 15–30% band. Changing the rate's definition or scope to get under the line would
+configurations were above 30% when this was decided (four of six after the entry-point fix, above); the pooled rates
+are 50.4% (no dependencies) and 33.3% (with dependencies). Only trpc and tanstack-query with dependencies fall in
+the 15–30% band. Changing the rate's definition or scope to get under the line would
 be moving the goalposts, so the options below are for the owner to choose:
 
 | Option | What it does | Cost / risk |
@@ -175,11 +183,11 @@ be moving the goalposts, so the options below are for the owner to choose:
 | **B. Run repo code generators** (`prisma generate`, GraphQL codegen) | Resolves generated clients (cal-com's largest remaining gap) | Same class of risk as A and strictly more powerful; **not measured** — blocked by this session's safety classifier and deliberately not worked around. |
 | **C. Redefine the gate** | e.g. report `computed_call` (calls through parameters/callbacks) separately from "resolvable" sites, or scope the gate to product code | Not a fix: it changes what 15% means and the PRD's "nothing guessed" promise is unaffected, but the gate was written against a different definition. Product code alone is *worse* (44.5% with dependencies). Owner/PRD call. |
 | **D. Typed receivers without a full install** | `ts-morph`/SCIP over a vendored `@types` snapshot, or stub `any`-typed receivers by project convention | Not measured. Only helps `untyped_any`; no effect on `computed_call`. |
-| **E. Accept and degrade gracefully** | Ship with UNRESOLVED edges surfaced as such (FR-05); impact reports flag a coverage level per repo | Matches the product's design (UNRESOLVED is first-class), but a 44–60% unresolved base makes "high recall blast radius" claims hard to defend. |
+| **E. Accept and degrade gracefully** | Ship with UNRESOLVED edges surfaced as such (FR-05); impact reports flag a coverage level per repo | Matches the product's design (UNRESOLVED is first-class), but a 44–61% unresolved base makes "high recall blast radius" claims hard to defend. |
 
-**What A does and does not achieve.** With dependencies, trpc is 16.9% and tanstack-query 29.3% (51.6% in product
+**What A does and does not achieve.** With dependencies, trpc is 16.9% and tanstack-query 25.9% (40.3% in product
 code), but **cal-com is still 44.3%**, above the 30% line. Choosing A therefore does not make the gate pass; it
-takes the one lever that moves every repo by ~17 points. The remaining gap needs B, D or E. E (surface UNRESOLVED
+takes the one lever that moves every repo by ~17 points (16.6–16.9). The remaining gap needs B, D or E. E (surface UNRESOLVED
 edges and a per-repo coverage level; never guess) is the default for repos where installation fails, is refused or
 times out, and for the residual on repos like cal-com until the owner decides on B or D.
 
