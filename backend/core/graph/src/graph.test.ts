@@ -1,0 +1,245 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import {
+  MAX_TRAVERSAL_DEPTH,
+  applyDelta,
+  buildReverseIndex,
+  canonicalJson,
+  compareEdges,
+  diffGraphs,
+  isEmptyDelta,
+  normalizeDelta,
+  normalizeSnapshot,
+  reverseTraverse,
+  type GraphEdge,
+  type GraphSnapshot,
+  type GraphSymbol,
+} from './index.js';
+
+const sym = (id: string, over: Partial<GraphSymbol> = {}): GraphSymbol => ({
+  id,
+  name: id.split('#').pop() ?? id,
+  kind: 'function',
+  file: id.split('#')[0] ?? id,
+  lineStart: 1,
+  lineEnd: 3,
+  isExported: false,
+  isTest: false,
+  ...over,
+});
+const edge = (src: string, dst: string | null, over: Partial<GraphEdge> = {}): GraphEdge => ({
+  src,
+  dst,
+  kind: 'call',
+  resolution: dst === null ? 'UNRESOLVED' : 'SEMANTIC',
+  reason: dst === null ? 'computed_call' : null,
+  line: 1,
+  ...over,
+});
+
+describe('canonicalJson', () => {
+  it('sorts keys, drops undefined and has no whitespace', () => {
+    expect(canonicalJson({ b: 1, a: [2, { d: 1, c: undefined }], z: null })).toBe(
+      '{"a":[2,{"d":1}],"b":1,"z":null}',
+    );
+    expect(canonicalJson([undefined])).toBe('[null]');
+  });
+  it('rejects values JSON cannot represent', () => {
+    expect(() => canonicalJson(Number.NaN)).toThrow(TypeError);
+    expect(() => canonicalJson(() => 1)).toThrow(TypeError);
+  });
+  it('is invariant under key order', () => {
+    fc.assert(
+      fc.property(fc.dictionary(fc.string(), fc.integer()), (o) => {
+        const reversed = Object.fromEntries(Object.entries(o).reverse());
+        expect(canonicalJson(reversed)).toBe(canonicalJson(o));
+      }),
+    );
+  });
+});
+
+describe('normalizeSnapshot', () => {
+  it('sorts and de-duplicates', () => {
+    const s = normalizeSnapshot(
+      'c1',
+      [sym('b.ts#b'), sym('a.ts#a'), sym('a.ts#a', { lineEnd: 9 })],
+      [edge('b.ts#b', 'a.ts#a'), edge('b.ts#b', 'a.ts#a'), edge('a.ts#a', 'b.ts#b')],
+    );
+    expect(s.symbols.map((x) => x.id)).toEqual(['a.ts#a', 'b.ts#b']);
+    expect(s.symbols[0]?.lineEnd).toBe(9);
+    expect(s.edges.map((e) => e.src)).toEqual(['a.ts#a', 'b.ts#b']);
+  });
+});
+
+describe('reverseTraverse', () => {
+  // main → mid → leaf, other → leaf, loop: a ↔ b ; unresolved from main
+  const graph = normalizeSnapshot(
+    'c',
+    ['leaf', 'mid', 'main', 'other', 'a', 'b'].map((n) => sym(`f.ts#${n}`)),
+    [
+      edge('f.ts#mid', 'f.ts#leaf', { line: 4 }),
+      edge('f.ts#main', 'f.ts#mid', { line: 8 }),
+      edge('f.ts#other', 'f.ts#leaf', { line: 12 }),
+      edge('f.ts#a', 'f.ts#b'),
+      edge('f.ts#b', 'f.ts#a'),
+      edge('f.ts#main', null, { reason: 'dynamic_import' }),
+    ],
+  );
+
+  it('walks dependents breadth first with the shortest evidence path', () => {
+    const r = reverseTraverse(graph, ['f.ts#leaf']);
+    expect(r.hits.map((h) => [h.symbolId, h.depth])).toEqual([
+      ['f.ts#leaf', 0],
+      ['f.ts#mid', 1],
+      ['f.ts#other', 1],
+      ['f.ts#main', 2],
+    ]);
+    const main = r.hits.find((h) => h.symbolId === 'f.ts#main')!;
+    expect(main.path.map((e) => [e.src, e.dst])).toEqual([
+      ['f.ts#mid', 'f.ts#leaf'],
+      ['f.ts#main', 'f.ts#mid'],
+    ]);
+  });
+
+  it('reports unresolved edges near the change but never follows them', () => {
+    const r = reverseTraverse(graph, ['f.ts#leaf']);
+    expect(r.unresolvedNearby).toEqual([edge('f.ts#main', null, { reason: 'dynamic_import' })]);
+    expect(r.hits.some((h) => h.symbolId.includes('null'))).toBe(false);
+  });
+
+  it('terminates on cycles, caps depth and accepts a prebuilt index', () => {
+    const r = reverseTraverse(buildReverseIndex(graph.edges), ['f.ts#a']);
+    expect(r.hits.map((h) => h.symbolId)).toEqual(['f.ts#a', 'f.ts#b']);
+    expect(reverseTraverse(graph, ['f.ts#leaf'], { maxDepth: 1 }).hits).toHaveLength(3);
+    expect(reverseTraverse(graph, []).hits).toEqual([]);
+    expect(reverseTraverse(graph, ['gone.ts#x']).hits).toEqual([
+      { symbolId: 'gone.ts#x', depth: 0, path: [] },
+    ]);
+  });
+
+  it('rejects an invalid depth cap', () => {
+    for (const maxDepth of [0, 7, 1.5, Number.NaN])
+      expect(() => reverseTraverse(graph, [], { maxDepth })).toThrow(RangeError);
+  });
+});
+
+const ids = Array.from({ length: 12 }, (_, i) => `f${i % 3}.ts#s${i}`);
+const arbSymbol = fc
+  .record({
+    id: fc.constantFrom(...ids),
+    isExported: fc.boolean(),
+    lineEnd: fc.integer({ min: 1, max: 40 }),
+  })
+  .map(({ id, isExported, lineEnd }) => sym(id, { isExported, lineEnd }));
+const arbEdge = fc
+  .record({
+    src: fc.constantFrom(...ids),
+    dst: fc.option(fc.constantFrom(...ids), { nil: null }),
+    kind: fc.constantFrom('call', 'import', 'render', 'route' as const),
+    line: fc.integer({ min: 1, max: 30 }),
+  })
+  .filter((e) => e.src !== e.dst)
+  .map((e) => edge(e.src, e.dst, { kind: e.kind, line: e.line }));
+const arbSnapshot = (commit: string) =>
+  fc
+    .record({
+      symbols: fc.array(arbSymbol, { maxLength: 14 }),
+      edges: fc.array(arbEdge, { maxLength: 40 }),
+    })
+    .map(({ symbols, edges }) => normalizeSnapshot(commit, symbols, edges));
+
+describe('traversal properties', () => {
+  const arbChanged = fc.array(fc.constantFrom(...ids), { maxLength: 4 });
+
+  it('is deterministic under any ordering of edges and seeds', () => {
+    fc.assert(
+      fc.property(
+        arbSnapshot('c'),
+        arbChanged,
+        fc.integer({ min: 1, max: 6 }),
+        (g, changed, maxDepth) => {
+          const shuffled: GraphSnapshot = { ...g, edges: [...g.edges].reverse() };
+          const a = reverseTraverse(g, changed, { maxDepth });
+          const b = reverseTraverse(shuffled, [...changed].reverse(), { maxDepth });
+          expect(canonicalJson(b)).toBe(canonicalJson(a));
+        },
+      ),
+    );
+  });
+
+  it('has no duplicate nodes, valid paths and depth ≤ cap', () => {
+    fc.assert(
+      fc.property(
+        arbSnapshot('c'),
+        arbChanged,
+        fc.integer({ min: 1, max: 6 }),
+        (g, changed, maxDepth) => {
+          const { hits } = reverseTraverse(g, changed, { maxDepth });
+          expect(new Set(hits.map((h) => h.symbolId)).size).toBe(hits.length);
+          const seeds = new Set(changed);
+          for (const h of hits) {
+            expect(h.depth).toBeLessThanOrEqual(maxDepth);
+            expect(h.depth).toBeLessThanOrEqual(MAX_TRAVERSAL_DEPTH);
+            expect(h.path).toHaveLength(h.depth);
+            if (h.depth === 0) expect(seeds.has(h.symbolId)).toBe(true);
+            h.path.forEach((e, i) => {
+              expect(e.dst).not.toBeNull();
+              if (i === 0) expect(seeds.has(e.dst!)).toBe(true);
+              else expect(e.dst).toBe(h.path[i - 1]!.src);
+            });
+            if (h.depth > 0) expect(h.path[h.depth - 1]!.src).toBe(h.symbolId);
+          }
+          for (let i = 1; i < hits.length; i++)
+            expect(hits[i]!.depth).toBeGreaterThanOrEqual(hits[i - 1]!.depth);
+        },
+      ),
+    );
+  });
+
+  it('never removes nodes when the depth cap grows, and keeps their depth', () => {
+    fc.assert(
+      fc.property(arbSnapshot('c'), arbChanged, (g, changed) => {
+        let previous = new Map<string, number>();
+        for (let cap = 1; cap <= MAX_TRAVERSAL_DEPTH; cap++) {
+          const now = new Map(
+            reverseTraverse(g, changed, { maxDepth: cap }).hits.map((h) => [h.symbolId, h.depth]),
+          );
+          for (const [id, depth] of previous) expect(now.get(id)).toBe(depth);
+          previous = now;
+        }
+      }),
+    );
+  });
+});
+
+describe('deltas', () => {
+  it('round-trips: applyDelta(base, diffGraphs(base, next)) equals next byte for byte', () => {
+    fc.assert(
+      fc.property(arbSnapshot('base'), arbSnapshot('next'), (base, next) => {
+        const delta = diffGraphs(base, next);
+        const rebuilt = applyDelta(base, delta, 'next');
+        expect(canonicalJson(rebuilt)).toBe(canonicalJson(next));
+        expect(canonicalJson(normalizeDelta(delta))).toBe(
+          canonicalJson(normalizeDelta(diffGraphs(base, next))),
+        );
+      }),
+    );
+  });
+
+  it('an identical graph has an empty delta; attribute changes are updates', () => {
+    const base = normalizeSnapshot('a', [sym('a.ts#x'), sym('a.ts#y')], [edge('a.ts#x', 'a.ts#y')]);
+    expect(isEmptyDelta(diffGraphs(base, { ...base, commitSha: 'b' }))).toBe(true);
+    const next = normalizeSnapshot(
+      'b',
+      [sym('a.ts#x', { lineEnd: 20 }), sym('a.ts#z')],
+      [edge('a.ts#x', 'a.ts#z')],
+    );
+    const d = diffGraphs(base, next);
+    expect(d.updatedSymbols.map((s) => s.id)).toEqual(['a.ts#x']);
+    expect(d.addedSymbols.map((s) => s.id)).toEqual(['a.ts#z']);
+    expect(d.removedSymbols).toEqual(['a.ts#y']);
+    expect(d.removedEdges).toHaveLength(1);
+    expect([...d.addedEdges].sort(compareEdges)).toHaveLength(1);
+  });
+});
