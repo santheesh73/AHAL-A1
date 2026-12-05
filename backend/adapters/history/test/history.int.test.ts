@@ -324,7 +324,7 @@ describe('history mining (git + Postgres)', () => {
       withTenant(db, inst, async (tx) => ({
         commits: (
           await tx.query(
-            'SELECT sha, seq, parent_shas, author_hash, is_bot, is_mass, excluded_reason, pr_number, is_revert, reverts_sha, fix_tier, committed_at FROM commits ORDER BY seq',
+            'SELECT sha, seq, parent_shas, authored_at, is_bot, is_mass, excluded_reason, pr_number, is_revert, reverts_sha, fix_tier, committed_at FROM commits ORDER BY seq',
           )
         ).rows,
         files: (await tx.query('SELECT * FROM commit_files ORDER BY sha, path')).rows,
@@ -335,11 +335,29 @@ describe('history mining (git + Postgres)', () => {
       }));
     expect(await dump('inst_01JD8Y3A1B2T')).toEqual(await dump('inst_01JD8Y3A1B2S'));
 
-    // No email stored: only its hash.
-    const authors = await withTenant(db, 'inst_01JD8Y3A1B2T', (tx) =>
-      tx.query<{ author_hash: string }>('SELECT DISTINCT author_hash FROM commits'),
+    // No author identity stored at all (bot detection runs in memory).
+    const cols = await withTenant(db, 'inst_01JD8Y3A1B2T', (tx) =>
+      tx.query<{ c: string }>(
+        "SELECT column_name AS c FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'commits'",
+      ),
     );
-    for (const { author_hash } of authors.rows) expect(author_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(cols.rows.map((r) => r.c).filter((c) => /author_(hash|email|name)/.test(c))).toEqual([]);
+
+    // An out-of-order job for an older head is a no-op: the watermark stays.
+    const before = await withTenant(db, 'inst_01JD8Y3A1B2T', (tx) => loadHistoryState(tx, REPO.id));
+    const old = await runMineJob({
+      db,
+      installationId: 'inst_01JD8Y3A1B2T',
+      repoId: REPO.id,
+      repoPath: ext.repo.dir,
+      head: base.sha.B!,
+      mode: 'incremental',
+      issues: fakeIssues(),
+    });
+    expect(old.stale).toBe(true);
+    expect(await withTenant(db, 'inst_01JD8Y3A1B2T', (tx) => loadHistoryState(tx, REPO.id))).toEqual(
+      before,
+    );
 
     // Rewrite main in R' (drop the last commit, add another): the stored head is no longer on the line.
     ext.repo.git(['reset', '--quiet', '--hard', 'HEAD~1']);
@@ -385,15 +403,48 @@ describe('history mining (git + Postgres)', () => {
       ...fakeIssues(),
       pullsOf: (s) => {
         asked.push(s);
-        return Promise.resolve(s === direct ? [77] : []);
+        return Promise.resolve(s === direct ? [{ number: 77, mergedAt: T0 + 60 }] : []);
       },
     };
     const mined = await mineRepo({ repo: dir, head: 'HEAD', issues: source });
     expect(mined.links.filter((l) => l.method === 'szz').map((l) => l.inducingSha)).toEqual([
       direct,
     ]);
-    expect(mined.commits.find((c) => c.sha === direct)?.flags.prNumber).toBe(77);
+    expect(mined.prLookups.get(direct)).toBe(77);
+    expect(mined.commits.find((c) => c.sha === direct)?.flags.prNumber).toBeNull(); // subject PR stays separate
     expect(asked).toEqual([direct]); // the fix already names its PR; only the inducing commit is looked up
+  });
+
+  it('ignores PRs merged long after a commit (backports) and dates linked fixes by the merge', async () => {
+    const dir = join(root, 'backport');
+    mkdirSync(dir, { recursive: true });
+    const r = new Repo(dir);
+    r.git(['init', '--quiet', '-b', 'main']);
+    r.commit('chore: init (#1)', T0 - DAY, { 'README.md': 'x\n' });
+    r.commit('feat: add rate (#2)', T0, {
+      'src/r.ts': lines('export const rate = 1;', 'export const x = 2;'),
+    });
+    const fix = r.commit('fix: wrong rate', T0 + DAY, {
+      'src/r.ts': lines('export const rate = 2;', 'export const x = 2;'),
+    });
+    const bug: IssueFact = { number: 12, createdAt: T0 + 60, isBug: true, bugLabeledAt: T0 + 120 };
+    const source = (mergedAt: number): IssueSource => ({
+      pullsOf: (s) => Promise.resolve(s === fix ? [{ number: 90, mergedAt }] : []),
+      linkedIssues: (pr) => Promise.resolve(pr === 90 ? [12] : []),
+      issue: (n) => Promise.resolve(n === 12 ? bug : null),
+    });
+
+    // Backport PR merged 30 days later: it says nothing about the fix at its own time.
+    const late = await mineRepo({ repo: dir, head: 'HEAD', issues: source(T0 + 31 * DAY) });
+    expect(late.fixes.get(fix)?.tier).toBe('keyword');
+
+    // PR merged two hours after the commit: linked tier, knowable only from the merge.
+    const merged = T0 + DAY + 7200;
+    const onTime = await mineRepo({ repo: dir, head: 'HEAD', issues: source(merged) });
+    expect(onTime.fixes.get(fix)?.tier).toBe('linked_issue');
+    const links = onTime.links.filter((l) => l.fixSha === fix);
+    expect(links.length).toBeGreaterThan(0);
+    for (const l of links) expect(l.knownAt).toBe(merged);
   });
 
   it('falls back to message tiers when GitHub fails', async () => {

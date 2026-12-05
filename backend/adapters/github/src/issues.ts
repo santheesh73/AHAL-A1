@@ -39,7 +39,9 @@ export class GitHubApiError extends Error {
   }
 }
 
-const DEFAULT_BUG_LABEL = /\b(bug|defect|regression|crash)\b/i;
+/** Same rule as @ahal/history's DEFAULT_BUG_LABEL (no dependency on it): the label is the word, not contains it. */
+export const DEFAULT_BUG_LABEL =
+  /^(?:[\w.-]+\s*[:/]\s*|[\w]-|\p{Extended_Pictographic}\s*)?(?:bug|defect|regression|crash)s?(?:\s*\p{Extended_Pictographic})?$/iu;
 const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+([\w.-]+\/[\w.-]+)?#(\d+)\b/gi;
 
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
@@ -106,12 +108,14 @@ export function createGitHubIssueSource(options: GitHubIssueSourceOptions) {
   }
 
   return {
-    async pullsOf(sha: string): Promise<number[]> {
+    /** Merged PRs containing `sha`, earliest merge first (backport / release PRs included: callers filter). */
+    async pullsOf(sha: string): Promise<{ number: number; mergedAt: number }[]> {
       const pulls = (await get<PullRef[]>(`/commits/${encodeURIComponent(sha)}/pulls`)) ?? [];
       return pulls
-        .filter((p) => p.merged_at !== null)
-        .map((p) => p.number)
-        .sort((a, b) => a - b);
+        .flatMap((p) =>
+          p.merged_at === null ? [] : [{ number: p.number, mergedAt: seconds(p.merged_at) }],
+        )
+        .sort((a, b) => a.mergedAt - b.mergedAt || a.number - b.number);
     },
 
     async linkedIssues(pr: number): Promise<number[]> {
@@ -123,10 +127,11 @@ export function createGitHubIssueSource(options: GitHubIssueSourceOptions) {
       const issue = await get<IssueBody>(`/issues/${number}`);
       if (!issue || issue.pull_request !== undefined) return null; // a PR number, not an issue
       const names = issue.labels.map((l) => (typeof l === 'string' ? l : (l.name ?? '')));
-      const bugNames = new Set(names.filter((n) => bugLabel.test(n)));
+      const bugNames = new Set(names.filter((n) => bugLabel.test(n.trim())));
       const createdAt = seconds(issue.created_at);
       if (bugNames.size === 0) return { number, createdAt, isBug: false, bugLabeledAt: null };
       let labeledAt: number | null = null;
+      let complete = false;
       for (let page = 1; page <= (options.maxEventPages ?? 5); page++) {
         const events =
           (await get<IssueEvent[]>(`/issues/${number}/events?per_page=100&page=${page}`)) ?? [];
@@ -135,8 +140,13 @@ export function createGitHubIssueSource(options: GitHubIssueSourceOptions) {
             const t = seconds(e.created_at);
             labeledAt = labeledAt === null ? t : Math.max(labeledAt, t);
           }
-        if (events.length < 100) break;
+        if (events.length < 100) {
+          complete = true;
+          break;
+        }
       }
+      // Events beyond the page cap could hold a later re-label: the time is unknown.
+      if (!complete) labeledAt = null;
       // A bug label whose application time cannot be found is not used: it could postdate any cutoff.
       if (labeledAt === null) return { number, createdAt, isBug: false, bugLabeledAt: null };
       return { number, createdAt, isBug: true, bugLabeledAt: labeledAt };

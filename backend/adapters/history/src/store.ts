@@ -1,8 +1,6 @@
 // Tenant-scoped storage of mined history (tenant migration 0001). Writes take a mining result; every read takes an
 // explicit `asOf` and returns only what was knowable strictly before it (hard rule 5). Nothing here stores a commit
 // message, an author email or source text.
-import { createHash } from 'node:crypto';
-
 import type { TenantTx } from '@ahal/db';
 
 import type { MineResult, MineTimings } from './miner.js';
@@ -19,8 +17,6 @@ import { historyView, type HistoryCommit, type HistoryView } from './pure/view.j
 
 const BATCH = 2_000;
 const DAY = 86_400;
-
-const authorHash = (key: string) => createHash('sha256').update(key).digest('hex');
 
 /** Batched insert: `$1` is a JSON array of rows (read with jsonb_to_recordset), `$2...` are `params`. */
 async function insertJson(
@@ -61,21 +57,21 @@ export async function setBackfillStatus(
 export async function saveMined(
   tx: TenantTx,
   repoId: string,
-  result: Pick<MineResult, 'commits' | 'fixes' | 'links' | 'stats' | 'timings'>,
+  result: Pick<MineResult, 'commits' | 'fixes' | 'links' | 'prLookups' | 'stats' | 'timings'>,
 ): Promise<void> {
   const head = result.commits.at(-1);
   if (!head) return;
   await insertJson(
     tx,
-    `INSERT INTO commits (repo_id, sha, committed_at, seq, parent_shas, authored_at, author_hash, is_bot, is_mass,
+    `INSERT INTO commits (repo_id, sha, committed_at, seq, parent_shas, authored_at, is_bot, is_mass,
        excluded_reason, pr_number, is_revert, reverts_sha, fix_tier)
      SELECT $2, x.sha, to_timestamp(x.committed_at), x.seq, x.parent_shas, to_timestamp(x.authored_at),
-       x.author_hash, x.is_bot, x.is_mass, x.excluded_reason, x.pr_number, x.is_revert, x.reverts_sha, x.fix_tier
+       x.is_bot, x.is_mass, x.excluded_reason, x.pr_number, x.is_revert, x.reverts_sha, x.fix_tier
      FROM jsonb_to_recordset($1::jsonb) AS x(sha text, committed_at double precision, seq integer,
-       parent_shas text[], authored_at double precision, author_hash text, is_bot boolean, is_mass boolean,
+       parent_shas text[], authored_at double precision, is_bot boolean, is_mass boolean,
        excluded_reason text, pr_number integer, is_revert boolean, reverts_sha text, fix_tier text)
      ON CONFLICT (repo_id, sha) DO UPDATE SET committed_at = EXCLUDED.committed_at, seq = EXCLUDED.seq,
-       parent_shas = EXCLUDED.parent_shas, authored_at = EXCLUDED.authored_at, author_hash = EXCLUDED.author_hash,
+       parent_shas = EXCLUDED.parent_shas, authored_at = EXCLUDED.authored_at,
        is_bot = EXCLUDED.is_bot, is_mass = EXCLUDED.is_mass, excluded_reason = EXCLUDED.excluded_reason,
        pr_number = EXCLUDED.pr_number, is_revert = EXCLUDED.is_revert, reverts_sha = EXCLUDED.reverts_sha,
        fix_tier = EXCLUDED.fix_tier`,
@@ -85,7 +81,6 @@ export async function saveMined(
       seq: c.seq,
       parent_shas: c.parents,
       authored_at: c.authoredAt,
-      author_hash: authorHash(c.authorKey),
       is_bot: c.isBot,
       is_mass: c.isMass,
       excluded_reason: c.excludedReason,
@@ -97,6 +92,15 @@ export async function saveMined(
 
     [repoId],
   );
+  if (result.prLookups.size > 0)
+    await insertJson(
+      tx,
+      `UPDATE commits c SET github_pr = x.pr
+       FROM jsonb_to_recordset($1::jsonb) AS x(sha text, pr integer)
+       WHERE c.repo_id = $2 AND c.sha = x.sha`,
+      [...result.prLookups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([sha, pr]) => ({ sha, pr })),
+      [repoId],
+    );
   const shas = result.commits.map((c) => c.sha);
   await tx.query('DELETE FROM commit_files WHERE repo_id = $1 AND sha = ANY($2)', [repoId, shas]);
   await insertJson(
@@ -350,12 +354,13 @@ export async function loadPrior(
   tx: TenantTx,
   repoId: string,
   lookbackDays: number,
-): Promise<{ recent: LinkCommit[]; shas: string[] } | null> {
+): Promise<{ recent: LinkCommit[]; shas: string[]; withPr: string[] } | null> {
   const state = await loadHistoryState(tx, repoId);
   if (!state) return null;
   const head = await commitTime(tx, repoId, state.headSha);
-  const { rows: all } = await tx.query<{ sha: string }>(
-    'SELECT sha FROM commits WHERE repo_id = $1 AND seq IS NOT NULL ORDER BY seq',
+  const { rows: all } = await tx.query<{ sha: string; has_pr: boolean }>(
+    `SELECT sha, (pr_number IS NOT NULL OR github_pr IS NOT NULL) AS has_pr
+     FROM commits WHERE repo_id = $1 AND seq IS NOT NULL ORDER BY seq`,
     [repoId],
   );
   const { rows } = await tx.query<{
@@ -376,6 +381,7 @@ export async function loadPrior(
   );
   return {
     shas: all.map((r) => r.sha),
+    withPr: all.filter((r) => r.has_pr).map((r) => r.sha),
     recent: rows.map((r) => ({
       sha: r.sha,
       seq: r.seq,

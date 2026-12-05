@@ -23,7 +23,12 @@ export interface IssueFact {
   bugLabeledAt: number | null;
 }
 
-export const DEFAULT_BUG_LABEL = /\b(bug|defect|regression|crash)\b/i;
+/**
+ * Bug labels: the whole label is the word, optionally behind a namespace (`bug`, `type: bug`, `kind/bug`, `T-bug`,
+ * `🐛 bug`, `Bugs`). Labels that merely contain it (`not a bug`, `bug-bounty`, `needs-bug-repro`) do not count.
+ */
+export const DEFAULT_BUG_LABEL =
+  /^(?:[\w.-]+\s*[:/]\s*|[\w]-|\p{Extended_Pictographic}\s*)?(?:bug|defect|regression|crash)s?(?:\s*\p{Extended_Pictographic})?$/iu;
 
 export interface FixClass {
   tier: FixTier;

@@ -77,10 +77,16 @@ export function historyView(input: {
   );
   const windowed = inWindow(visible, input.asOf.timestamp, config.windowDays);
   const pairs = cochangePairs(windowed, config);
-  const inducing = new Set(links.map((l) => l.inducingSha));
+  // A commit counts as bug-inducing for a file only when a link names that file.
+  const inducing = new Map<string, Set<string>>();
+  for (const l of links) {
+    const files = inducing.get(l.inducingSha) ?? new Set<string>();
+    for (const f of l.files) files.add(f);
+    inducing.set(l.inducingSha, files);
+  }
   const files = [...new Set(input.changedFiles)].sort().map((file) => {
     const touching = windowed.filter((c) => c.counted.includes(file));
-    const bugInducing = touching.filter((c) => inducing.has(c.sha)).length;
+    const bugInducing = touching.filter((c) => inducing.get(c.sha)?.has(file) === true).length;
     return {
       file,
       commits: touching.length,

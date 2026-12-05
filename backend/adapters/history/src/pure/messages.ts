@@ -5,9 +5,11 @@ const REVERT_SUBJECT = /^Revert "/;
 /** `fix(scope): …`, `fix: …` (Conventional Commits) and fix / bug / hotfix keywords. */
 const FIX_KEYWORDS =
   /^(?:fix|hotfix|bugfix)(?:\([^)]*\))?!?:|\b(?:fix(?:es|ed|ing)?|bug(?:fix)?s?|hotfix(?:es)?|regression|crash(?:es|ed)?|broken)\b/i;
-/** `fixes #12`, `closes org/repo#12`, `resolved #12` (GitHub closing keywords). */
-const CLOSING =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:[\w.-]+\/[\w.-]+)?#(\d+)\b/gi;
+/**
+ * `fixes #12`, `resolved #12` (GitHub closing keywords). Qualified references (`closes org/repo#12`) are skipped: the
+ * message does not say which repository it lives in, and another repository's #12 is not this one's.
+ */
+const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b/gi;
 /** `fix #12` / `fixes #12` / `fixed #12`: the reference the kickoff's tier (b) relies on. */
 const FIX_REF = /\bfix(?:es|ed)?\s+#(\d+)\b/gi;
 /** Squash-merge `(#123)` at the end of the subject, or `Merge pull request #123`. */

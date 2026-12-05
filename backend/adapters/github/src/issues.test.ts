@@ -51,7 +51,10 @@ describe('createGitHubIssueSource', () => {
       '/pulls/8': { body: { body: null } },
     });
     const src = createGitHubIssueSource({ owner: 'o', repo: 'r', token: 't0k', fetch });
-    expect(await src.pullsOf('abc')).toEqual([2, 7]);
+    expect(await src.pullsOf('abc')).toEqual([
+      { number: 2, mergedAt: 5 },
+      { number: 7, mergedAt: 10 },
+    ]);
     expect(await src.linkedIssues(7)).toEqual([40, 41]);
     expect(await src.linkedIssues(8)).toEqual([]);
     expect(await src.linkedIssues(99)).toEqual([]);
@@ -110,6 +113,9 @@ describe('createGitHubIssueSource', () => {
     });
     const src = createGitHubIssueSource({ owner: 'o', repo: 'r', fetch });
     expect((await src.issue(1))?.bugLabeledAt).toBe(300);
+    // With the page cap reached on a full page, a later re-label could be missing: not used.
+    const capped = createGitHubIssueSource({ owner: 'o', repo: 'r', fetch, maxEventPages: 1 });
+    expect(await capped.issue(1)).toMatchObject({ isBug: false, bugLabeledAt: null });
   });
 
   it('raises rate limits and server errors as GitHubApiError', async () => {

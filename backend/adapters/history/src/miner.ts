@@ -35,7 +35,12 @@ export interface MineOptions {
    * Incremental: already-stored commits from the last `hotfix.windowDays` (hotfix detection looks back) and the
    * stored mainline SHAs, oldest first (mainline ownership, revert targets).
    */
-  prior?: { recent: readonly LinkCommit[]; shas: readonly string[] };
+  prior?: {
+    recent: readonly LinkCommit[];
+    shas: readonly string[];
+    /** Stored commits whose PR is already known (subject or an earlier GitHub lookup). */
+    withPr: readonly string[];
+  };
   filters?: FilterConfig;
   hotfix?: HotfixConfig;
   /** GitHub facts; omitted → offline (keyword tier only). */
@@ -60,6 +65,10 @@ export interface MineStats {
   fixes: Record<FixClass['tier'], number>;
   links: Record<BugLink['method'], number>;
   blamedFiles: number;
+  /** Files git could not blame. */
+  szzSkippedFiles: number;
+  /** Fixes whose `git diff` failed (no SZZ links for them). */
+  szzFailedFixes: number;
   issueLookups: number;
   issueError: string | null;
 }
@@ -68,6 +77,8 @@ export interface MineResult {
   commits: MinedCommit[];
   fixes: Map<string, FixClass>;
   links: BugLink[];
+  /** Inducing commits mapped to a PR through GitHub in this run (SZZ step 4). */
+  prLookups: Map<string, number>;
   stats: MineStats;
   timings: MineTimings;
 }
@@ -89,76 +100,118 @@ async function pool<T>(
   await Promise.all(Array.from({ length: Math.max(1, Math.min(size, items.length)) }, run));
 }
 
+/** A PR merged more than this long after a commit is a backport / release PR, not the one that landed it. */
+const PR_MERGE_SLACK_S = 86_400;
+
+interface LookedUp {
+  linked: number[];
+  facts: Map<number, IssueFact>;
+  /** When the PR → issue linkage became knowable: the latest merge time of the PRs used. */
+  prKnownAt: number;
+}
+
+async function lookUp(c: MinedCommit, source: IssueSource): Promise<LookedUp> {
+  const prs =
+    c.flags.prNumber !== null
+      ? [{ number: c.flags.prNumber, mergedAt: c.committedAt }]
+      : (await source.pullsOf(c.sha)).filter((p) => p.mergedAt <= c.committedAt + PR_MERGE_SLACK_S);
+  const linked = new Set<number>();
+  for (const pr of prs) for (const n of await source.linkedIssues(pr.number)) linked.add(n);
+  const facts = new Map<number, IssueFact>();
+  for (const n of new Set([...linked, ...c.flags.fixRefs, ...c.flags.closingIssues])) {
+    const fact = await source.issue(n);
+    if (fact) facts.set(n, fact);
+  }
+  return {
+    linked: [...linked].sort((a, b) => a - b),
+    facts,
+    prKnownAt: Math.max(c.committedAt, ...prs.map((p) => p.mergedAt)),
+  };
+}
+
 interface Classified {
   fixes: Map<string, FixClass>;
-  /** Set when GitHub failed (rate limit, outage): later commits were classified offline. */
+  /** Set when GitHub failed (rate limit, outage): the remaining commits were classified offline. */
   issueError: string | null;
 }
 
+/**
+ * Fix classification. With GitHub, lookups are spent newest first — fix candidates (fix wording or `#n`
+ * references) before other commits with a PR (whose PR may close a bug issue) — until the cap; the rest is
+ * classified from messages only.
+ */
 async function classifyAll(
   commits: readonly MinedCommit[],
   source: (IssueSource & { calls: () => number }) | undefined,
   maxLookups: number,
 ): Promise<Classified> {
-  const fixes = new Map<string, FixClass>();
+  const eligible = commits.filter((c) => c.excludedReason === null && !c.flags.isRevert);
+  const looked = new Map<string, LookedUp>();
   let issueError: string | null = null;
-  for (const c of commits) {
-    if (c.excludedReason !== null || c.flags.isRevert) continue;
-    // Only fix candidates are looked up (rate limits): a commit with no fix wording is never a fix.
-    const candidate =
+  if (source) {
+    const candidate = (c: MinedCommit) =>
       c.flags.fixKeyword || c.flags.fixRefs.length > 0 || c.flags.closingIssues.length > 0;
-    let linked: number[] = [];
-    const facts = new Map<number, IssueFact>();
-    if (source && candidate && issueError === null && source.calls() < maxLookups) {
+    const order = [
+      ...eligible.filter(candidate).reverse(),
+      ...eligible.filter((c) => !candidate(c) && c.flags.prNumber !== null).reverse(),
+    ];
+    for (const c of order) {
+      if (source.calls() >= maxLookups) break;
       try {
-        const prs = c.flags.prNumber !== null ? [c.flags.prNumber] : await source.pullsOf(c.sha);
-        for (const pr of prs) linked.push(...(await source.linkedIssues(pr)));
-        linked = [...new Set(linked)].sort((a, b) => a - b);
-        for (const n of new Set([...linked, ...c.flags.fixRefs, ...c.flags.closingIssues])) {
-          const fact = await source.issue(n);
-          if (fact) facts.set(n, fact);
-        }
+        looked.set(c.sha, await lookUp(c, source));
       } catch (error) {
-        // Never fail mining on GitHub: this and later commits fall back to message tiers.
+        // Never fail mining on GitHub: the remaining commits fall back to message tiers.
         issueError = error instanceof Error ? error.message : String(error);
-        linked = [];
-        facts.clear();
+        break;
       }
     }
-    const cls = classifyFix(c.flags, linked, facts);
-    if (cls) fixes.set(c.sha, cls);
+  }
+  const fixes = new Map<string, FixClass>();
+  for (const c of eligible) {
+    const l = looked.get(c.sha);
+    const cls = classifyFix(c.flags, l?.linked ?? [], l?.facts ?? new Map<number, IssueFact>());
+    if (!cls) continue;
+    // A linked issue is known only once the PR that links it was merged.
+    if (l && cls.tier === 'linked_issue')
+      cls.labelKnownAt = Math.max(cls.labelKnownAt ?? c.committedAt, l.prKnownAt);
+    fixes.set(c.sha, cls);
   }
   return { fixes, issueError };
 }
 
 /**
- * SZZ step 4: inducing commits whose subject records no PR number (rebase merges, direct pushes) are mapped to their
- * PR through GitHub (`commits/{sha}/pulls`), within the run's lookup cap. The number is stored on the commit
- * (`commits.pr_number`), which is the cache across runs. Returns the GitHub error that stopped lookups, if any.
+ * SZZ step 4: inducing commits with no known PR (no `(#n)` subject, not looked up before) are mapped to the PR that
+ * merged them through GitHub (`commits/{sha}/pulls`, earliest merge), within the run's lookup cap. The result is
+ * stored separately from the subject's PR number (`commits.github_pr`: the cache across runs) and is not used for
+ * hotfix detection, so incremental and full mining agree.
  */
 async function inducingPrs(
-  commits: readonly MinedCommit[],
   links: readonly BugLink[],
+  known: ReadonlySet<string>,
   source: (IssueSource & { calls: () => number }) | undefined,
   maxLookups: number,
-  earlierError: string | null,
-): Promise<string | null> {
-  if (!source || earlierError !== null) return null;
-  const bySha = new Map(commits.map((c) => [c.sha, c]));
-  const missing = [...new Set(links.map((l) => l.inducingSha))]
-    .sort()
-    .map((sha) => bySha.get(sha))
-    .filter((c): c is MinedCommit => c !== undefined && c.flags.prNumber === null);
-  for (const c of missing) {
+): Promise<{ prs: Map<string, number>; error: string | null }> {
+  const prs = new Map<string, number>();
+  if (!source) return { prs, error: null };
+  const missing = [...new Set(links.map((l) => l.inducingSha))].filter((s) => !known.has(s)).sort();
+  for (const sha of missing) {
     if (source.calls() >= maxLookups) break;
     try {
-      const prs = await source.pullsOf(c.sha);
-      if (prs.length > 0) c.flags.prNumber = prs[0]!;
+      const found = await source.pullsOf(sha);
+      if (found.length > 0) prs.set(sha, found[0]!.number);
     } catch (error) {
-      return error instanceof Error ? error.message : String(error);
+      return { prs, error: error instanceof Error ? error.message : String(error) };
     }
   }
-  return null;
+  return { prs, error: null };
+}
+
+interface SzzOutcome {
+  links: BugLink[];
+  files: number;
+  /** Files git could not blame, and fixes whose diff failed (never guessed: they contribute nothing). */
+  skippedFiles: number;
+  failed: boolean;
 }
 
 async function szzFor(
@@ -166,16 +219,24 @@ async function szzFor(
   fix: MinedCommit,
   cls: FixClass,
   owners: ReadonlyMap<string, string>,
-): Promise<{ links: BugLink[]; files: number }> {
+): Promise<SzzOutcome> {
+  const none: SzzOutcome = { links: [], files: 0, skippedFiles: 0, failed: false };
   const parent = fix.parents[0];
-  if (!parent || fix.counted.length === 0) return { links: [], files: 0 };
+  if (!parent || fix.counted.length === 0) return none;
   // Blame the parent-side paths of counted files (renamed files are blamed under their old name).
   const paths = fix.files.filter((f) => !f.excluded && !f.whitespaceOnly && f.status !== 'A');
-  if (paths.length === 0) return { links: [], files: 0 };
-  const diff = await fixDiff(repo, parent, fix.sha, [
-    ...new Set(paths.flatMap((f) => (f.oldPath ? [f.oldPath, f.path] : [f.path]))),
-  ]);
+  if (paths.length === 0) return none;
+  let diff: string;
+  try {
+    diff = await fixDiff(repo, parent, fix.sha, [
+      ...new Set(paths.flatMap((f) => (f.oldPath ? [f.oldPath, f.path] : [f.path]))),
+    ]);
+  } catch {
+    // Timeout, oversized output or a missing object: this fix contributes no SZZ links; the run goes on.
+    return { ...none, failed: true };
+  }
   const blamed = new Map<string, BlamedLine[]>();
+  let skippedFiles = 0;
   for (const [path, lines] of [...removedLines(diff)].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const keep = lines.filter((l) => !isIgnorableLine(path, l.text)).map((l) => l.line);
     if (keep.length === 0) continue;
@@ -183,11 +244,14 @@ async function szzFor(
       blamed.set(path, parseBlamePorcelain(await blame(repo, parent, path, blameRanges(keep))));
     } catch {
       // A path git cannot blame at the parent (submodule, odd rename) contributes nothing; never guessed.
+      skippedFiles += 1;
     }
   }
   return {
     links: szzLinks({ fixSha: fix.sha, fixCommittedAt: fix.committedAt, fix: cls, blamed, owners }),
     files: blamed.size,
+    skippedFiles,
+    failed: false,
   };
 }
 
@@ -226,8 +290,10 @@ export async function mineRepo(options: MineOptions): Promise<MineResult> {
   t = now();
   const szz: BugLink[] = [];
   let blamedFiles = 0;
+  let szzSkippedFiles = 0;
+  let szzFailedFixes = 0;
   const fixCommits = commits.filter((c) => fixes.has(c.sha));
-  const results = new Map<string, { links: BugLink[]; files: number }>();
+  const results = new Map<string, SzzOutcome>();
   await pool(fixCommits, options.concurrency ?? 8, async (c) => {
     results.set(c.sha, await szzFor(options.repo, c, fixes.get(c.sha)!, owners));
   });
@@ -235,11 +301,20 @@ export async function mineRepo(options: MineOptions): Promise<MineResult> {
     const r = results.get(c.sha)!;
     szz.push(...r.links);
     blamedFiles += r.files;
+    szzSkippedFiles += r.skippedFiles;
+    if (r.failed) szzFailedFixes += 1;
   }
   const szzMs = now() - t;
 
   const links = [...reverts, ...hotfixes, ...szz].sort(compareLinks);
-  const lookupError = await inducingPrs(commits, links, source, maxLookups, issueError);
+  const known = new Set([
+    ...(options.prior?.withPr ?? []),
+    ...commits.filter((c) => c.flags.prNumber !== null).map((c) => c.sha),
+  ]);
+  const lookups =
+    issueError === null
+      ? await inducingPrs(links, known, source, maxLookups)
+      : { prs: new Map<string, number>(), error: null };
   const excluded: Record<string, number> = {};
   for (const c of commits)
     if (c.excludedReason) excluded[c.excludedReason] = (excluded[c.excludedReason] ?? 0) + 1;
@@ -251,14 +326,17 @@ export async function mineRepo(options: MineOptions): Promise<MineResult> {
     commits,
     fixes,
     links,
+    prLookups: lookups.prs,
     stats: {
       commits: commits.length,
       excluded,
       fixes: fixCounts,
       links: linkCounts,
       blamedFiles,
+      szzSkippedFiles,
+      szzFailedFixes,
       issueLookups: source?.calls() ?? 0,
-      issueError: issueError ?? lookupError,
+      issueError: issueError ?? lookups.error,
     },
     timings: { logMs, parentsMs, classifyMs, szzMs, totalMs: now() - started },
   };

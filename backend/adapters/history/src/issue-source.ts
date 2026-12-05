@@ -3,8 +3,11 @@
 import type { IssueFact } from './pure/fixes.js';
 
 export interface IssueSource {
-  /** PR numbers whose merge produced `sha` (`GET /repos/{o}/{r}/commits/{sha}/pulls`). */
-  pullsOf(sha: string): Promise<number[]>;
+  /**
+   * Merged PRs containing `sha` (`GET /repos/{o}/{r}/commits/{sha}/pulls`), earliest merge first; `mergedAt` in unix
+   * seconds. Includes backport / release PRs merged later: callers filter by merge time.
+   */
+  pullsOf(sha: string): Promise<{ number: number; mergedAt: number }[]>;
   /** Issues a PR closes (closing keywords in its body; the body itself is not kept). */
   linkedIssues(pr: number): Promise<number[]>;
   /** Creation time, bug label and when it was applied; null when the number is not an issue. */
@@ -13,7 +16,7 @@ export interface IssueSource {
 
 /** Memoises a source for one run (every lookup at most once). */
 export function memoIssueSource(source: IssueSource): IssueSource & { calls: () => number } {
-  const pulls = new Map<string, Promise<number[]>>();
+  const pulls = new Map<string, Promise<{ number: number; mergedAt: number }[]>>();
   const linked = new Map<number, Promise<number[]>>();
   const issues = new Map<number, Promise<IssueFact | null>>();
   let calls = 0;

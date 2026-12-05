@@ -16,7 +16,7 @@ export interface MinedCommit {
   seq: number;
   committedAt: number;
   authoredAt: number;
-  /** Lower-cased author email: hashed before it is stored, never stored in clear. */
+  /** Lower-cased author email: in memory only (bot detection), never stored. */
   authorKey: string;
   isBot: boolean;
   isMass: boolean;

@@ -23,9 +23,13 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 export const compareLinks = (a: BugLink, b: BugLink) =>
   cmp(a.fixSha, b.fixSha) || cmp(a.inducingSha, b.inducingSha) || cmp(a.method, b.method);
 
+/** A subject without a squash-merge `(#123)` suffix: `Revert "x (#12)" (#15)` names `x`. */
+const bareSubject = (subject: string) => subject.replace(/\s*\(#\d+\)\s*$/, '');
+
 /**
  * Reverts: `This reverts commit <sha>` (resolved against known commits by unique prefix) or, failing that, a
- * `Revert "<subject>"` title matched to the most recent earlier commit with that subject (only within one run).
+ * `Revert "<subject>"` title (squash suffixes ignored) matched to the most recent earlier commit with that subject
+ * (only within one run). Reverting a revert re-lands a change: the first revert is not bug-inducing, so no link.
  */
 export function revertLinks(
   commits: readonly MinedCommit[],
@@ -39,6 +43,7 @@ export function revertLinks(
     return unique.length === 1 ? unique[0]! : null;
   };
   const bySubject = new Map<string, MinedCommit>();
+  const bySha = new Map(commits.map((c) => [c.sha, c]));
   const links: BugLink[] = [];
   for (const c of commits) {
     if (c.flags.isRevert) {
@@ -46,15 +51,16 @@ export function revertLinks(
       let confidence: LinkConfidence = 'high';
       if (c.flags.revertsSha) target = resolve(c.flags.revertsSha);
       if (!target) {
-        const m = /^Revert "(.*)"$/.exec(subjects.get(c.sha) ?? '');
-        const hit = m ? bySubject.get(m[1]!) : undefined;
+        const m = /^Revert "(.*)"$/.exec(bareSubject(subjects.get(c.sha) ?? ''));
+        const hit = m ? bySubject.get(bareSubject(m[1]!)) : undefined;
         if (hit) {
           target = hit.sha;
           confidence = 'medium';
         }
       }
       const inducing = target ? (owners.get(target) ?? target) : null;
-      if (inducing && inducing !== c.sha)
+      const reLand = inducing !== null && bySha.get(inducing)?.flags.isRevert === true;
+      if (inducing && inducing !== c.sha && !reLand)
         links.push({
           fixSha: c.sha,
           inducingSha: inducing,
@@ -66,7 +72,7 @@ export function revertLinks(
         });
     }
     const subject = subjects.get(c.sha);
-    if (subject !== undefined) bySubject.set(subject, c);
+    if (subject !== undefined) bySubject.set(bareSubject(subject), c);
   }
   return links.sort(compareLinks);
 }

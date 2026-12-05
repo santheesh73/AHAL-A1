@@ -19,6 +19,8 @@ export const DEFAULT_COCHANGE_CONFIG: CochangeConfig = {
 
 export interface CochangeCommit {
   sha: string;
+  /** Position on the mined line; orders commits when present (immune to clock skew). */
+  seq?: number;
   committedAt: number;
   /** Counted files at this commit (paths at the time of the commit). */
   counted: readonly string[];
@@ -56,7 +58,10 @@ export function cochangePairs(
   config: CochangeConfig = DEFAULT_COCHANGE_CONFIG,
 ): CochangePair[] {
   const newestFirst = [...commits].sort(
-    (a, b) => b.committedAt - a.committedAt || cmp(a.sha, b.sha),
+    (a, b) =>
+      (a.seq !== undefined && b.seq !== undefined
+        ? b.seq - a.seq
+        : b.committedAt - a.committedAt) || cmp(a.sha, b.sha),
   );
   const alias = new Map<string, string>();
   const canonical = (p: string) => alias.get(p) ?? p;

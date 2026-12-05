@@ -3,10 +3,11 @@
 // longer on its first-parent line) the repository's history is cleared and mined again in full.
 import { withTenant, type DbClient, type TenantTx } from '@ahal/db';
 
-import { isAncestor } from './git-history.js';
+import { isAncestor, resolveCommit } from './git-history.js';
 import { mineRepo, type MineOptions, type MineResult } from './miner.js';
 import { DEFAULT_COCHANGE_CONFIG, type CochangeConfig } from './pure/cochange.js';
-import { DEFAULT_HOTFIX_CONFIG } from './pure/links.js';
+import type { FilterConfig } from './pure/filters.js';
+import { DEFAULT_HOTFIX_CONFIG, type HotfixConfig } from './pure/links.js';
 import {
   loadHistoryState,
   loadPrior,
@@ -28,6 +29,8 @@ export interface MineJobInput {
   issues?: MineOptions['issues'];
   maxIssueLookups?: number;
   concurrency?: number;
+  filters?: FilterConfig;
+  hotfix?: HotfixConfig;
   cochange?: CochangeConfig;
 }
 
@@ -35,6 +38,8 @@ export interface MineJobResult {
   mode: 'full' | 'incremental';
   /** True when an incremental run found a rewritten branch and re-mined everything. */
   rewritten: boolean;
+  /** True when `head` is older than the stored head (an out-of-order job): nothing was mined or changed. */
+  stale: boolean;
   result: MineResult;
   pairs: number;
 }
@@ -46,15 +51,52 @@ export async function clearHistory(tx: TenantTx, repoId: string): Promise<void> 
   await tx.query('DELETE FROM cochange_pairs WHERE repo_id = $1', [repoId]);
   await tx.query('DELETE FROM history_state WHERE repo_id = $1', [repoId]);
   await tx.query(
-    `UPDATE commits SET seq = NULL, parent_shas = NULL, authored_at = NULL, author_hash = NULL, is_bot = NULL,
-       is_mass = NULL, excluded_reason = NULL, pr_number = NULL, is_revert = NULL, reverts_sha = NULL,
-       fix_tier = NULL
+    `UPDATE commits SET seq = NULL, parent_shas = NULL, authored_at = NULL, is_bot = NULL,
+       is_mass = NULL, excluded_reason = NULL, pr_number = NULL, github_pr = NULL, is_revert = NULL,
+       reverts_sha = NULL, fix_tier = NULL
      WHERE repo_id = $1`,
     [repoId],
   );
 }
 
+const emptyResult = (): MineResult => ({
+  commits: [],
+  fixes: new Map(),
+  links: [],
+  prLookups: new Map(),
+  stats: {
+    commits: 0,
+    excluded: {},
+    fixes: { linked_issue: 0, referenced_issue: 0, keyword: 0 },
+    links: { szz: 0, revert: 0, hotfix: 0 },
+    blamedFiles: 0,
+    szzSkippedFiles: 0,
+    szzFailedFixes: 0,
+    issueLookups: 0,
+    issueError: null,
+  },
+  timings: { logMs: 0, parentsMs: 0, classifyMs: 0, szzMs: 0, totalMs: 0 },
+});
+
+/**
+ * One mining job. Jobs of the same repository are serialised with a Postgres advisory lock held for the whole job
+ * (mining included), so concurrent or out-of-order `mine-history` / `backfill-repo` jobs cannot interleave; a job
+ * whose head is older than the stored head changes nothing. Needs a pool of at least two connections.
+ */
 export async function runMineJob(input: MineJobInput): Promise<MineJobResult> {
+  const lock = await input.db.pool.connect();
+  const key = `ahal-history:${input.installationId}:${input.repoId}`;
+  try {
+    await lock.query('SELECT pg_advisory_lock(hashtext($1))', [key]);
+    return await mineLocked(input);
+  } finally {
+    await lock.query('SELECT pg_advisory_unlock(hashtext($1))', [key]).catch(() => undefined);
+    lock.release();
+  }
+}
+
+async function mineLocked(job: MineJobInput): Promise<MineJobResult> {
+  const input = { ...job, head: await resolveCommit(job.repoPath, job.head) };
   const tenant = <T>(fn: (tx: TenantTx) => Promise<T>) =>
     withTenant(input.db, input.installationId, fn);
   const base = {
@@ -63,6 +105,8 @@ export async function runMineJob(input: MineJobInput): Promise<MineJobResult> {
     issues: input.issues,
     maxIssueLookups: input.maxIssueLookups,
     concurrency: input.concurrency,
+    filters: input.filters,
+    hotfix: input.hotfix,
   };
 
   const full = async (rewritten: boolean): Promise<MineJobResult> => {
@@ -75,20 +119,25 @@ export async function runMineJob(input: MineJobInput): Promise<MineJobResult> {
         await setBackfillStatus(tx, input.repoId, 'done');
         return refreshHeadCochange(tx, input.repoId, input.cochange ?? DEFAULT_COCHANGE_CONFIG);
       });
-      return { mode: 'full', rewritten, result, pairs };
+      return { mode: 'full', rewritten, stale: false, result, pairs };
     } catch (error) {
       await tenant((tx) => setBackfillStatus(tx, input.repoId, 'failed')).catch(() => undefined);
       throw error;
     }
   };
 
-  if (input.mode === 'full') return full(false);
-
   const prior = await tenant(async (tx) => ({
     state: await loadHistoryState(tx, input.repoId),
-    data: await loadPrior(tx, input.repoId, DEFAULT_HOTFIX_CONFIG.windowDays),
+    data: await loadPrior(tx, input.repoId, (input.hotfix ?? DEFAULT_HOTFIX_CONFIG).windowDays),
   }));
-  if (!prior.state || !prior.data) return full(false);
+  // An out-of-order job (its head is behind the stored head) must not move the watermark back.
+  if (
+    prior.state &&
+    prior.state.headSha !== input.head &&
+    (await isAncestor(input.repoPath, input.head, prior.state.headSha))
+  )
+    return { mode: input.mode, rewritten: false, stale: true, result: emptyResult(), pairs: 0 };
+  if (input.mode === 'full' || !prior.state || !prior.data) return full(false);
   if (!(await isAncestor(input.repoPath, prior.state.headSha, input.head))) return full(true);
 
   const result = await mineRepo({
@@ -105,5 +154,5 @@ export async function runMineJob(input: MineJobInput): Promise<MineJobResult> {
       ? refreshHeadCochange(tx, input.repoId, input.cochange ?? DEFAULT_COCHANGE_CONFIG)
       : 0;
   });
-  return { mode: 'incremental', rewritten: false, result, pairs };
+  return { mode: 'incremental', rewritten: false, stale: false, result, pairs };
 }

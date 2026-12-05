@@ -83,3 +83,8 @@ export async function isAncestor(repo: string, ancestor: string, rev: string): P
     return false;
   }
 }
+
+/** The commit SHA a revision names. */
+export async function resolveCommit(repo: string, rev: string): Promise<string> {
+  return (await git(repo, ['rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`])).trim();
+}

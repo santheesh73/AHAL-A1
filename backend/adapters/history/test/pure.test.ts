@@ -6,7 +6,7 @@ import { auditCsv, fnv1a, parseCsv, sampleLinks, scoreAudit, toCsv } from '../sr
 import { cochangePairs, inWindow, missingPartners } from '../src/pure/cochange.js';
 import { mineCommits } from '../src/pure/commits.js';
 import { compileFilters, DEFAULT_FILTER_CONFIG, filterCommit } from '../src/pure/filters.js';
-import { classifyFix, type IssueFact } from '../src/pure/fixes.js';
+import { classifyFix, DEFAULT_BUG_LABEL, type IssueFact } from '../src/pure/fixes.js';
 import { hotfixLinks, linkCommit, revertLinks, type BugLink } from '../src/pure/links.js';
 import { LogParseError, LogStreamParser, parseLog, type RawCommit } from '../src/pure/log.js';
 import { mainlineOwners } from '../src/pure/mainline.js';
@@ -98,6 +98,25 @@ describe('log parser', () => {
     );
   });
 
+  it('survives a record separator inside a commit message, in whole and streamed input', () => {
+    const log =
+      logRecord({
+        sha: sha(2),
+        message: 'odd \x1e bytes\n\nbody \x1e',
+        raw: [rawM('a.ts')],
+        numstat: ['1\t1\ta.ts'],
+      }) + logRecord({ sha: sha(1), raw: [rawM('b.ts')], numstat: ['1\t0\tb.ts'] });
+    const whole = parseLog(log);
+    expect(whole.map((c) => [c.sha, c.message, c.files.map((f) => f.path)])).toEqual([
+      [sha(2), 'odd \x1e bytes\n\nbody \x1e\n', ['a.ts']],
+      [sha(1), 'change\n', ['b.ts']],
+    ]);
+    const stream = new LogStreamParser();
+    const out = [...log].flatMap((ch) => stream.push(ch));
+    out.push(...stream.end());
+    expect(out).toEqual(whole);
+  });
+
   it('rejects malformed records', () => {
     expect(() => parseLog('\x1enot-a-sha\x1f\x1f1\x1f1\x1fe\x1fn\x1fm\x1f\0')).toThrow(
       LogParseError,
@@ -123,13 +142,40 @@ describe('message flags', () => {
     expect(messageFlags('Revert "feat: x"').revertsSha).toBeNull();
     expect(
       messageFlags('fix(api): null check\n\nFixes #12, closes acme/x#13. Fixed #12').closingIssues,
-    ).toEqual([12, 13]);
+    ).toEqual([12]); // another repository's #13 is not this one's
     expect(messageFlags('fix #7 and fixes #8').fixRefs).toEqual([7, 8]);
     expect(messageFlags('fix: crash').fixKeyword).toBe(true);
     expect(messageFlags('hotfix!: x').fixKeyword).toBe(true);
     expect(messageFlags('Handle crashes in parser').fixKeyword).toBe(true);
     expect(messageFlags('feat: prefix utility').fixKeyword).toBe(false);
     expect(messageFlags('feat: add debugger').fixKeyword).toBe(false);
+  });
+
+  it('bug labels are the word itself, not labels that contain it', () => {
+    for (const yes of [
+      'bug',
+      'Bug',
+      'Bugs',
+      'type: bug',
+      'Type: Bug',
+      'kind/bug',
+      'T-bug',
+      '🐛 bug',
+      'bug 🐛',
+      'regression',
+      'area.x/crash',
+    ])
+      expect(DEFAULT_BUG_LABEL.test(yes), yes).toBe(true);
+    for (const no of [
+      'not a bug',
+      'not-bug',
+      'bug-bounty',
+      'needs-bug-repro',
+      'debug',
+      'feature',
+      'invalid: not a bug',
+    ])
+      expect(DEFAULT_BUG_LABEL.test(no), no).toBe(false);
   });
 });
 
@@ -227,6 +273,35 @@ describe('co-change', () => {
       confidence: 0.5,
     });
     expect(loose.find((p) => p.from === 'a.ts' && p.to === 'c.ts')).toBeUndefined(); // 1/4 < 0.5
+  });
+
+  it('applies renames in line order, not clock order (clock skew)', () => {
+    const rename = {
+      path: 'b.ts',
+      oldPath: 'a.ts',
+      status: 'R' as const,
+      added: 0,
+      deleted: 0,
+      whitespaceOnly: false,
+      excluded: false,
+    };
+    const before = hc(mined(1, ['a.ts', 'x.ts'], { committedAt: T0 + 100, seq: 0 }));
+    const skewed = hc(
+      mined(2, ['b.ts', 'x.ts'], {
+        committedAt: T0,
+        seq: 1,
+        files: [rename, { ...rename, path: 'x.ts', oldPath: null, status: 'M' }],
+      }),
+    );
+    const pairs = cochangePairs([before, skewed], {
+      windowDays: 730,
+      minSupport: 2,
+      minConfidence: 0.3,
+    });
+    expect(pairs.map((p) => `${p.from}>${p.to}:${p.support}`)).toEqual([
+      'b.ts>x.ts:2',
+      'x.ts>b.ts:2',
+    ]);
   });
 
   it('follows renames so a moved file keeps its history', () => {
@@ -353,6 +428,25 @@ describe('reverts and hotfixes', () => {
     expect(
       revertLinks(commits, owners, subjects).map((l) => [l.inducingSha, l.confidence]),
     ).toEqual([[sha(1), 'medium']]);
+  });
+
+  it('matches squash-merged reverts by title and does not blame a revert that is re-landed', () => {
+    const subjects = new Map([
+      [sha(1), 'feat: x (#12)'],
+      [sha(2), 'Revert "feat: x (#12)" (#15)'],
+      [sha(3), 'Revert "Revert "feat: x (#12)" (#15)" (#16)'],
+    ]);
+    const commits = [
+      mined(1, ['a.ts'], { message: 'feat: x (#12)' }),
+      mined(2, ['a.ts'], { message: 'Revert "feat: x (#12)" (#15)' }),
+      mined(3, ['a.ts'], {
+        message: `Revert "Revert "feat: x (#12)" (#15)" (#16)\n\nThis reverts commit ${sha(2)}.`,
+      }),
+    ];
+    const own = new Map([1, 2, 3].map((n) => [sha(n), sha(n)] as const));
+    expect(revertLinks(commits, own, subjects).map((l) => [l.fixSha, l.inducingSha])).toEqual([
+      [sha(2), sha(1)],
+    ]);
   });
 
   it('links a fix to the PRs merged in the previous 14 days that last touched its files', () => {
@@ -637,6 +731,16 @@ describe('audit', () => {
     expect(sampleLinks([...links].reverse(), 100)).toEqual(a);
     expect(fnv1a('abc')).toBe(fnv1a('abc'));
     expect(fnv1a('abc')).not.toBe(fnv1a('abd'));
+  });
+
+  it('neutralises cells a spreadsheet would run as formulas', () => {
+    expect(parseCsv(toCsv([['=HYPERLINK("x")', '+1', '-2', '@a', 'ok']]))[0]).toEqual([
+      `'=HYPERLINK("x")`,
+      "'+1",
+      "'-2",
+      "'@a",
+      'ok',
+    ]);
   });
 
   it('exports a sheet with URLs and scores it once labelled', () => {

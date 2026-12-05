@@ -1,5 +1,5 @@
 -- History mining (B3, ADR 0012/0013). Applied inside `tenant_<installation>` like 0000.
--- No commit messages, no author emails, no source text: only SHAs, times, paths, counts, flags and hashes.
+-- No commit messages, no author identities, no source text: only SHAs, times, paths, counts and flags.
 -- Every read of these tables takes an explicit `asOf` (hard rule 5); see @ahal/history store.
 
 ALTER TABLE repos ADD COLUMN backfill_status text NOT NULL DEFAULT 'none'
@@ -11,19 +11,20 @@ ALTER TABLE commits
   ADD COLUMN seq integer CHECK (seq >= 0),
   ADD COLUMN parent_shas text[],
   ADD COLUMN authored_at timestamptz,
-  -- sha256 (hex) of the lower-cased author email; the email itself is never stored.
-  ADD COLUMN author_hash text CHECK (author_hash ~ '^[0-9a-f]{64}$'),
   ADD COLUMN is_bot boolean,
   ADD COLUMN is_mass boolean,
   ADD COLUMN excluded_reason text
     CHECK (excluded_reason IN ('bot', 'mass', 'whitespace_only', 'no_counted_files')),
+  -- PR number from the subject (`(#n)` squash, `Merge pull request #n`).
   ADD COLUMN pr_number integer,
+  -- PR found through GitHub for a bug-inducing commit without one in its subject (SZZ step 4; cache across runs).
+  ADD COLUMN github_pr integer,
   ADD COLUMN is_revert boolean,
   ADD COLUMN reverts_sha text,
   ADD COLUMN fix_tier text CHECK (fix_tier IN ('linked_issue', 'referenced_issue', 'keyword')),
   ADD CONSTRAINT commits_mined_complete CHECK (seq IS NULL OR (committed_at IS NOT NULL
-    AND parent_shas IS NOT NULL AND authored_at IS NOT NULL AND author_hash IS NOT NULL
-    AND is_bot IS NOT NULL AND is_mass IS NOT NULL AND is_revert IS NOT NULL));
+    AND parent_shas IS NOT NULL AND authored_at IS NOT NULL AND is_bot IS NOT NULL
+    AND is_mass IS NOT NULL AND is_revert IS NOT NULL));
 CREATE UNIQUE INDEX commits_repo_seq_idx ON commits (repo_id, seq) WHERE seq IS NOT NULL;
 CREATE INDEX commits_repo_time_idx ON commits (repo_id, committed_at) WHERE seq IS NOT NULL;
 

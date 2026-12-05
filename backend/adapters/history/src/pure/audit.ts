@@ -44,7 +44,12 @@ export const AUDIT_COLUMNS = [
   'note',
 ] as const;
 
-const quote = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+/** Cells a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab, CR first) get a leading `'`. */
+const neutral = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+const quote = (raw: string) => {
+  const v = neutral(raw);
+  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+};
 
 export function toCsv(rows: readonly (readonly string[])[]): string {
   return `${rows.map((r) => r.map(quote).join(',')).join('\n')}\n`;

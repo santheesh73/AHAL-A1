@@ -16,21 +16,23 @@
     },
     "links": {
       "szz": 18141,
-      "revert": 184,
+      "revert": 171,
       "hotfix": 5871
     },
     "blamedFiles": 13096,
+    "szzSkippedFiles": 23,
+    "szzFailedFixes": 0,
     "issueLookups": 0,
     "issueError": null
   },
   "timings": {
-    "logMs": 30322,
-    "parentsMs": 265,
-    "classifyMs": 606,
-    "szzMs": 205926,
-    "totalMs": 237150,
-    "storeMs": 4752,
-    "jobMs": 241902
+    "logMs": 32091,
+    "parentsMs": 276,
+    "classifyMs": 619,
+    "szzMs": 199655,
+    "totalMs": 232671,
+    "storeMs": 4497,
+    "jobMs": 237169
   },
-  "per50kMinutes": 13.9
+  "per50kMinutes": 13.6
 }

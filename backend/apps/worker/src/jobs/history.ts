@@ -4,7 +4,7 @@
 import type { Job } from 'bullmq';
 
 import { installationIdFor, type DbClient } from '@ahal/db';
-import { runMineJob, type IssueSource } from '@ahal/history';
+import { runMineJob, type IssueSource, type MineJobInput } from '@ahal/history';
 import type { Logger } from '@ahal/observability';
 import { JOB_PAYLOADS, type JobPayload } from '@ahal/queues';
 
@@ -25,12 +25,16 @@ export interface HistoryDeps {
   /** Tenant of a GitHub installation (default: the public installations table). */
   tenantOf?: (githubInstallationId: number) => Promise<string | null>;
   mine?: typeof runMineJob;
+  /** Filter, hotfix and co-change settings (defaults: ADR 0012). */
+  config?: Pick<MineJobInput, 'filters' | 'hotfix' | 'cochange'>;
 }
 
 export interface HistoryJobResult {
   status: 'mined';
   mode: 'full' | 'incremental';
   rewritten: boolean;
+  /** An out-of-order job older than the stored head: nothing changed. */
+  stale: boolean;
   commits: number;
   links: number;
   pairs: number;
@@ -59,11 +63,13 @@ const processor =
         head: data.untilSha ?? checkout.head,
         mode: queue === 'backfill-repo' ? 'full' : 'incremental',
         issues: deps.issues?.(data),
+        ...deps.config,
       });
       const result: HistoryJobResult = {
         status: 'mined',
         mode: out.mode,
         rewritten: out.rewritten,
+        stale: out.stale,
         commits: out.result.commits.length,
         links: out.result.links.length,
         pairs: out.pairs,

@@ -140,10 +140,16 @@ function parseEntries(tokens: readonly string[]): RawFileChange[] {
   });
 }
 
+/**
+ * A record starts at RS followed by a full SHA and FS. Splitting only there keeps a stray RS inside a commit message
+ * (customer-controlled bytes) from breaking the stream for good.
+ */
+const RECORD_START = new RegExp(`${RS}(?=[0-9a-f]{40}${FS})`, 'g');
+
 /** Parses the complete output of `git log ${LOG_ARGS}` (newest first, as git prints it). */
 export function parseLog(output: string): RawCommit[] {
   const commits: RawCommit[] = [];
-  for (const record of output.split(RS)) {
+  for (const record of output.split(RECORD_START)) {
     if (record === '') continue;
     const end = record.indexOf(`${FS}\0`);
     if (end < 0) throw new LogParseError('commit record without header terminator');
@@ -156,23 +162,32 @@ export function parseLog(output: string): RawCommit[] {
 
 /**
  * Incremental parser for a streamed log: feed chunks, receive complete commits. A record is complete once the
- * next record starts (or at `end()`).
+ * next record starts (or at `end()`). Only new data is scanned for record starts (no rescans of a long record).
  */
 export class LogStreamParser {
   private buffer = '';
+  /** Buffer offset from which a record start has not been looked for yet. */
+  private scanned = 0;
 
   push(chunk: string): RawCommit[] {
     this.buffer += chunk;
-    const last = this.buffer.lastIndexOf(RS);
+    // A record start spans 42 characters; back up so one split across chunks is still found.
+    const re = new RegExp(RECORD_START.source, 'g');
+    re.lastIndex = Math.max(1, this.scanned - 41);
+    let last = -1;
+    for (let m = re.exec(this.buffer); m; m = re.exec(this.buffer)) last = m.index;
+    this.scanned = this.buffer.length;
     if (last <= 0) return [];
     const complete = this.buffer.slice(0, last);
     this.buffer = this.buffer.slice(last);
+    this.scanned = this.buffer.length;
     return parseLog(complete);
   }
 
   end(): RawCommit[] {
     const rest = this.buffer;
     this.buffer = '';
+    this.scanned = 0;
     return parseLog(rest);
   }
 }

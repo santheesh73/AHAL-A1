@@ -24,6 +24,7 @@ function deps(overrides: Partial<HistoryDeps> = {}) {
       return Promise.resolve({
         mode: input.mode,
         rewritten: false,
+        stale: false,
         pairs: 3,
         result: {
           commits: [{}, {}],
@@ -50,6 +51,7 @@ describe('history processors', () => {
       status: 'mined',
       mode: 'incremental',
       rewritten: false,
+      stale: false,
       commits: 2,
       links: 1,
       pairs: 3,
