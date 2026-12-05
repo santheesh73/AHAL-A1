@@ -22,8 +22,10 @@ commits are not mined but are mapped to the merge that brought them in (`mainlin
 revert detection report.
 
 **What is stored** (tenant migration `0001_history.sql`): per commit `seq`, parents, committer/author time,
-`author_hash` (sha256 of the lower-cased email — the email is never stored), bot / mass flags, exclusion reason,
-PR number, revert target, fix tier; per file path, old path, status, numstat, whitespace-only, excluded, counted.
+bot / mass flags, exclusion reason, PR number from the subject, PR number found through GitHub (`github_pr`, kept
+separate so hotfix detection never depends on lookups), revert target, fix tier. **No author identity** — the author
+name and email are read in memory for bot detection only (an unsalted email hash was dropped in review: reversible by
+dictionary and unused); per file path, old path, status, numstat, whitespace-only, excluded, counted.
 **Commit messages are read in memory only** (to derive flags) and never stored. Bug links (ADR 0013) and a
 watermark (`history_state`) complete it. GitHub issue titles and bodies are never read into storage.
 
@@ -48,6 +50,10 @@ SQL (`historyAt`), the pure `historyView` applies it again; there is no read wit
 **Mining runs.** `backfill-repo` mines everything; `mine-history` continues from the watermark (`since..head`) and
 must continue the stored first-parent line — if the stored head is no longer an ancestor, or the first new commit's
 first parent is not the stored head (force-push / rewrite), the repository's history is cleared and mined in full.
+Jobs on one repository are serialised by a Postgres advisory lock (`ahal-history:<installation>:<repo>`), and a job
+whose head is an ancestor of the stored head (an out-of-order push event) is a **stale no-op**: it neither re-mines
+nor moves the watermark back. Co-change and rename following order commits by `seq`, not by commit time (clock
+skew).
 Logs are streamed (`gitStream` in `@ahal/indexer`, same hardening as `git`): a 50k-commit `--numstat` log does not
 fit a buffer.
 
@@ -59,8 +65,11 @@ fit a buffer.
 - Squash and merge workflows give the same counts. Commits pushed directly to the default branch count like PRs.
 - Moves outside the window, copies, and cross-file renames that git's `-M` misses are not followed; a moved file's
   bug rate is per path.
-- A commit message containing the record separator (`0x1e`) would break log parsing; git messages practically never
-  contain it, and the parser fails loudly (`LogParseError`) instead of mis-attributing.
+- Records are split only where the record separator (`0x1e`) is followed by a 40-hex SHA and the field separator, so a
+  stray `0x1e` in a message no longer breaks parsing; a `0x1f` inside an author name or email would still shift fields
+  and fail loudly (`LogParseError`) rather than mis-attribute.
+- The mass-commit rule counts **counted** files (after path exclusion), not all touched files: a dependency bump that
+  rewrites 200 lockfiles plus 3 sources is not a mass commit. Deliberate deviation from the spec's "> 50 files".
 - Mode-only changes are treated like whitespace-only changes (no content changed).
 - Revert-by-title matching (`Revert "<subject>"` without a SHA) only works within one mining run, because subjects are
   not stored.
