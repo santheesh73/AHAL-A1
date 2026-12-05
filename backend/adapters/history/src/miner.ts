@@ -131,6 +131,36 @@ async function classifyAll(
   return { fixes, issueError };
 }
 
+/**
+ * SZZ step 4: inducing commits whose subject records no PR number (rebase merges, direct pushes) are mapped to their
+ * PR through GitHub (`commits/{sha}/pulls`), within the run's lookup cap. The number is stored on the commit
+ * (`commits.pr_number`), which is the cache across runs. Returns the GitHub error that stopped lookups, if any.
+ */
+async function inducingPrs(
+  commits: readonly MinedCommit[],
+  links: readonly BugLink[],
+  source: (IssueSource & { calls: () => number }) | undefined,
+  maxLookups: number,
+  earlierError: string | null,
+): Promise<string | null> {
+  if (!source || earlierError !== null) return null;
+  const bySha = new Map(commits.map((c) => [c.sha, c]));
+  const missing = [...new Set(links.map((l) => l.inducingSha))]
+    .sort()
+    .map((sha) => bySha.get(sha))
+    .filter((c): c is MinedCommit => c !== undefined && c.flags.prNumber === null);
+  for (const c of missing) {
+    if (source.calls() >= maxLookups) break;
+    try {
+      const prs = await source.pullsOf(c.sha);
+      if (prs.length > 0) c.flags.prNumber = prs[0]!;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+  return null;
+}
+
 async function szzFor(
   repo: string,
   fix: MinedCommit,
@@ -186,11 +216,8 @@ export async function mineRepo(options: MineOptions): Promise<MineResult> {
 
   t = now();
   const source = options.issues ? memoIssueSource(options.issues) : undefined;
-  const { fixes, issueError } = await classifyAll(
-    commits,
-    source,
-    options.maxIssueLookups ?? 2_000,
-  );
+  const maxLookups = options.maxIssueLookups ?? 2_000;
+  const { fixes, issueError } = await classifyAll(commits, source, maxLookups);
   const reverts = revertLinks(commits, owners, subjects);
   const hotfixCommits = [...(options.prior?.recent ?? []), ...commits.map(linkCommit)];
   const hotfixes = hotfixLinks(hotfixCommits, fixes, options.hotfix ?? DEFAULT_HOTFIX_CONFIG);
@@ -212,6 +239,7 @@ export async function mineRepo(options: MineOptions): Promise<MineResult> {
   const szzMs = now() - t;
 
   const links = [...reverts, ...hotfixes, ...szz].sort(compareLinks);
+  const lookupError = await inducingPrs(commits, links, source, maxLookups, issueError);
   const excluded: Record<string, number> = {};
   for (const c of commits)
     if (c.excludedReason) excluded[c.excludedReason] = (excluded[c.excludedReason] ?? 0) + 1;
@@ -230,7 +258,7 @@ export async function mineRepo(options: MineOptions): Promise<MineResult> {
       links: linkCounts,
       blamedFiles,
       issueLookups: source?.calls() ?? 0,
-      issueError,
+      issueError: issueError ?? lookupError,
     },
     timings: { logMs, parentsMs, classifyMs, szzMs, totalMs: now() - started },
   };

@@ -368,6 +368,33 @@ describe('history mining (git + Postgres)', () => {
     expect(status.rows[0]!.s).toBe('done');
   });
 
+  it('maps inducing commits without a PR number to their PR through GitHub (SZZ step 4)', async () => {
+    const dir = join(root, 'pr-lookup');
+    mkdirSync(dir, { recursive: true });
+    const r = new Repo(dir);
+    r.git(['init', '--quiet', '-b', 'main']);
+    const direct = r.commit('feat: add rate', T0, {
+      'src/r.ts': lines('export const rate = 1;', 'export const x = 2;'),
+    });
+    r.commit('fix: wrong rate (#3)', T0 + DAY, {
+      'src/r.ts': lines('export const rate = 2;', 'export const x = 2;'),
+    });
+    const asked: string[] = [];
+    const source: IssueSource = {
+      ...fakeIssues(),
+      pullsOf: (s) => {
+        asked.push(s);
+        return Promise.resolve(s === direct ? [77] : []);
+      },
+    };
+    const mined = await mineRepo({ repo: dir, head: 'HEAD', issues: source });
+    expect(mined.links.filter((l) => l.method === 'szz').map((l) => l.inducingSha)).toEqual([
+      direct,
+    ]);
+    expect(mined.commits[0]!.flags.prNumber).toBe(77);
+    expect(asked).toEqual([direct]); // the fix already names its PR; only the inducing commit is looked up
+  });
+
   it('falls back to message tiers when GitHub fails', async () => {
     const failing: IssueSource = {
       ...fakeIssues(),
