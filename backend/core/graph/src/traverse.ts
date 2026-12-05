@@ -4,6 +4,7 @@
 import {
   compareEdges,
   compareStrings,
+  MAX_SEARCH_DEPTH,
   MAX_TRAVERSAL_DEPTH,
   type GraphEdge,
   type GraphSnapshot,
@@ -49,6 +50,7 @@ export interface TraversalResult {
 }
 
 export interface TraversalOptions {
+  /** Default {@link MAX_TRAVERSAL_DEPTH} (impact); at most {@link MAX_SEARCH_DEPTH} (test selection). */
   maxDepth?: number;
 }
 
@@ -58,8 +60,8 @@ export function reverseTraverse(
   options: TraversalOptions = {},
 ): TraversalResult {
   const maxDepth = options.maxDepth ?? MAX_TRAVERSAL_DEPTH;
-  if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > MAX_TRAVERSAL_DEPTH)
-    throw new RangeError(`maxDepth must be an integer from 1 to ${MAX_TRAVERSAL_DEPTH}`);
+  if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > MAX_SEARCH_DEPTH)
+    throw new RangeError(`maxDepth must be an integer from 1 to ${MAX_SEARCH_DEPTH}`);
   const index = 'incoming' in graph ? graph : buildReverseIndex(graph.edges);
   const seeds = [...new Set(changed)].sort(compareStrings);
   const hits: TraversalHit[] = seeds.map((symbolId) => ({ symbolId, depth: 0, path: [] }));

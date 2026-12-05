@@ -3,6 +3,8 @@
 import type { EdgeKind, ItemKind, Resolution, UnresolvedReason } from '@ahal/contracts';
 
 export const MAX_TRAVERSAL_DEPTH = 6;
+/** Deepest search allowed at all: test selection follows dependents up to 10 levels (kickoff §B4). */
+export const MAX_SEARCH_DEPTH = 10;
 
 export type SymbolKind = ItemKind;
 export type GraphEdgeKind = Exclude<EdgeKind, 'cochange'>;

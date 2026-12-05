@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_SEARCH_DEPTH,
   MAX_TRAVERSAL_DEPTH,
   applyDelta,
   buildReverseIndex,
@@ -121,8 +122,25 @@ describe('reverseTraverse', () => {
   });
 
   it('rejects an invalid depth cap', () => {
-    for (const maxDepth of [0, 7, 1.5, Number.NaN])
+    for (const maxDepth of [0, 11, 1.5, Number.NaN])
       expect(() => reverseTraverse(graph, [], { maxDepth })).toThrow(RangeError);
+  });
+
+  it('follows chains up to the search cap of 10 (test selection), 6 by default', () => {
+    const chain = Array.from({ length: 12 }, (_, i) => `c.ts#n${String(i).padStart(2, '0')}`);
+    const edges = chain.slice(1).map((src, i) => ({
+      src,
+      dst: chain[i]!,
+      kind: 'call' as const,
+      resolution: 'SYNTACTIC' as const,
+      reason: null,
+      line: 1,
+    }));
+    const g = { commitSha: 'x', symbols: [], edges };
+    const deepest = (o?: { maxDepth: number }) =>
+      Math.max(...reverseTraverse(g, [chain[0]!], o).hits.map((h) => h.depth));
+    expect(deepest()).toBe(MAX_TRAVERSAL_DEPTH);
+    expect(deepest({ maxDepth: MAX_SEARCH_DEPTH })).toBe(10);
   });
 });
 
