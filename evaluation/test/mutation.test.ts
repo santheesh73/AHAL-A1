@@ -245,6 +245,8 @@ describe('runT1', () => {
       mutate: ['src/b.ts:3-8'],
       coverageAnalysis: 'perTest',
       testRunner: 'vitest',
+      vitest: { pool: 'forks' },
+      inPlace: true,
     });
   });
 

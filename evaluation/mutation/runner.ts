@@ -115,6 +115,10 @@ export function strykerConfig(mutate: readonly string[]) {
     disableTypeChecks: true,
     concurrency: 4,
     timeoutMS: 60_000,
+    // Forks, not threads: suites that pass Node flags (trpc's --expose-gc) cannot start worker threads.
+    vitest: { pool: 'forks' },
+    // Mutate the throwaway worktree itself: no sandbox copy of a monorepo (and its workspace symlinks).
+    inPlace: true,
     tempDirName: '.stryker-tmp',
     cleanTempDir: true,
   };
