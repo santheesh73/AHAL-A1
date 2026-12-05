@@ -14,11 +14,14 @@ import {
 
 import {
   addWorktree,
+  analyzeRepo,
   countCommits,
   createJobDir,
   diffU0,
   firstParentLog,
   git,
+  indexChanged,
+  indexRepo,
   listFiles,
   loadGrammarBytes,
   readSourceFiles,
@@ -127,4 +130,59 @@ describe('scip-typescript + two-tier resolver', () => {
       ['Box', 'SEMANTIC', 'src/util.ts#Box'],
     ]);
   }, 180_000);
+});
+
+describe('indexRepo, indexChanged and analyzeRepo', () => {
+  it('indexes a commit, refreshes the head and reports the blast radius of a library edit', async () => {
+    // A third commit edits `helper`, which `main` and `Box.open` depend on.
+    await writeFile(
+      join(repo, 'src/util.ts'),
+      'export function helper(n: number) { return n + 2; }\nexport class Box { open() { return helper(1); } }\n',
+    );
+    await git(repo, ['commit', '--quiet', '-am', 'fix: helper (#3)']);
+    const third = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+
+    const full = await analyzeRepo({ repo, base: second, head: third, scipTimeoutMs: 120_000 });
+    expect(full.baseSha).toBe(second);
+    expect(full.headSha).toBe(third);
+    expect(full.impact.changed.map((i) => i.symbolId)).toEqual(['src/util.ts#helper']);
+    expect(full.impact.affected.map((i) => [i.symbolId, i.depth])).toEqual([
+      ['src/main.ts#main', 1],
+      ['src/util.ts#Box.open', 1],
+    ]);
+    // The base was indexed type-aware, the head only refreshed syntactically.
+    expect(full.stats.base.scipOk).toBe(true);
+    expect(full.stats.head.scipRan).toBe(false);
+    expect(full.timings.totalMs).toBeGreaterThan(0);
+
+    // Deterministic: the same inputs give the same result bytes.
+    const again = await analyzeRepo({ repo, base: second, head: third, scipTimeoutMs: 120_000 });
+    expect(JSON.stringify(again.impact)).toBe(JSON.stringify(full.impact));
+
+    // Worktrees are gone afterwards.
+    expect(await git(repo, ['worktree', 'list'])).not.toMatch(/ahal-analyze-/);
+  }, 300_000);
+
+  it('rejects an unknown revision before doing any work', async () => {
+    await expect(analyzeRepo({ repo, base: 'nope', head: 'HEAD' })).rejects.toThrow();
+  });
+
+  it('keeps unchanged files from the base and replaces the changed ones', async () => {
+    const wt = join(job.path, 'wt-index');
+    await addWorktree(repo, wt, second);
+    try {
+      const base = await indexRepo(wt, { commitSha: second, scip: false });
+      expect(base.stats.scipRan).toBe(false);
+      expect(base.snapshot.symbols.map((s) => s.id)).toContain('src/util.ts#Box.open');
+      const head = await indexChanged(wt, { changed: ['src/main.ts'], removed: [] }, base, {
+        commitSha: second,
+        scip: false,
+      });
+      expect(head.snapshot.commitSha).toBe(second);
+      expect(head.snapshot.symbols).toEqual(base.snapshot.symbols);
+      expect(head.snapshot.edges).toEqual(base.snapshot.edges);
+    } finally {
+      await removeWorktree(repo, wt);
+    }
+  }, 120_000);
 });

@@ -329,6 +329,9 @@ importers:
 
   backend/adapters/indexer:
     dependencies:
+      '@ahal/core-graph':
+        specifier: workspace:*
+        version: link:../../core/graph
       '@ahal/core-impact':
         specifier: workspace:*
         version: link:../../core/impact

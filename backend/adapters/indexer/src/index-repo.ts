@@ -1,0 +1,265 @@
+// indexRepo / indexChanged: the I/O around the pure engine (ADR 0009, ADR 0011).
+//   indexRepo     — full snapshot of one checkout: layout → (install) → scip-typescript → read → parse → graph.
+//   indexChanged  — PR-time snapshot: re-parse the head tree syntactically and splice the changed files into the
+//                   base snapshot (hybrid strategy, ADR 0002-resolver). No semantic index is built at PR time.
+// Nothing here executes repository code unless `install` is requested.
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { replaceFiles, type GraphSnapshot } from '@ahal/core-graph';
+import {
+  createModuleResolver,
+  createParser,
+  decodeScipIndex,
+  parseFiles,
+  type ParseConfig,
+  type PathAlias,
+  type TsParser,
+  type WorkspacePackage,
+} from '@ahal/core-parser';
+
+import { loadGrammarBytes, isSourcePath, readSourceFiles } from './files.js';
+import { listFiles } from './git.js';
+import { installDependencies } from './install.js';
+import { runScipTypescript } from './scip.js';
+import { packageManagerEnv } from './shims.js';
+import {
+  detectPackageManager,
+  discoverCustomConditions,
+  discoverPathAliases,
+  discoverTsProjects,
+  discoverWorkspacePackages,
+} from './workspace.js';
+
+/** Source files larger than this are skipped by the semantic indexer (their failures are `parse_timeout`). */
+const SEMANTIC_MAX_FILE_BYTES = 1_000_000;
+
+export interface RepoLayout {
+  /** Every tracked file at the commit, sorted. */
+  files: string[];
+  workspacePackages: WorkspacePackage[];
+  aliases: PathAlias[];
+}
+
+export interface IndexOptions {
+  commitSha: string;
+  /**
+   * Install dependencies first (typed receivers resolve through them). This EXECUTES the repository's package
+   * manager and its plugins; production does it only inside the hardened sandbox of ADR 0002-resolver (B6/B9).
+   * Default false.
+   */
+  install?: boolean;
+  /** Run scip-typescript (type-aware references). Default true; false gives the syntactic tier only. */
+  scip?: boolean;
+  parser?: TsParser;
+  parseConfig?: Partial<ParseConfig>;
+  scipTimeoutMs?: number;
+  maxOldSpaceMb?: number;
+}
+
+export interface IndexTimings {
+  layoutMs: number;
+  installMs: number;
+  scipMs: number;
+  readMs: number;
+  parseMs: number;
+  totalMs: number;
+}
+
+export interface IndexStats {
+  sourceFiles: number;
+  /** Files over the size budget: kept out of the graph. */
+  tooLarge: number;
+  scipRan: boolean;
+  scipOk: boolean;
+  scipDocuments: number;
+  symbols: number;
+  edges: number;
+  unresolvedEdges: number;
+}
+
+export interface IndexedRepo {
+  snapshot: GraphSnapshot;
+  layout: RepoLayout;
+  timings: IndexTimings;
+  stats: IndexStats;
+}
+
+const now = () => performance.now();
+
+export async function readLayout(dir: string, commit: string): Promise<RepoLayout> {
+  const files = await listFiles(dir, commit);
+  const customConditions = await discoverCustomConditions(dir, files);
+  const [workspacePackages, aliases] = await Promise.all([
+    discoverWorkspacePackages(dir, files, customConditions),
+    discoverPathAliases(dir, files),
+  ]);
+  return { files, workspacePackages, aliases };
+}
+
+const modulesFor = (layout: RepoLayout) =>
+  createModuleResolver({
+    files: layout.files,
+    workspacePackages: layout.workspacePackages,
+    aliases: layout.aliases,
+  });
+
+const countStats = (
+  snapshot: GraphSnapshot,
+  rest: Omit<IndexStats, 'symbols' | 'edges' | 'unresolvedEdges'>,
+): IndexStats => ({
+  ...rest,
+  symbols: snapshot.symbols.length,
+  edges: snapshot.edges.length,
+  unresolvedEdges: snapshot.edges.filter((e) => e.resolution === 'UNRESOLVED').length,
+});
+
+/** Builds the full graph snapshot of `checkout` (a working tree of `options.commitSha`). */
+export async function indexRepo(checkout: string, options: IndexOptions): Promise<IndexedRepo> {
+  const started = now();
+  const timings: IndexTimings = {
+    layoutMs: 0,
+    installMs: 0,
+    scipMs: 0,
+    readMs: 0,
+    parseMs: 0,
+    totalMs: 0,
+  };
+  let t = now();
+  const layout = await readLayout(checkout, options.commitSha);
+  timings.layoutMs = now() - t;
+  const work = await mkdtemp(join(tmpdir(), 'ahal-index-'));
+  try {
+    if (options.install) {
+      t = now();
+      const pm = await detectPackageManager(checkout, layout.files);
+      await installDependencies(checkout, pm, {
+        env: await packageManagerEnv(checkout, join(work, 'bin')),
+      });
+      timings.installMs = now() - t;
+    }
+
+    let scipBytes: Uint8Array | null = null;
+    let scipOk = false;
+    const scipRan = options.scip !== false;
+    if (scipRan) {
+      t = now();
+      const output = join(work, 'index.scip');
+      const run = await runScipTypescript({
+        cwd: checkout,
+        output,
+        projects: discoverTsProjects(layout.files),
+        ...(options.maxOldSpaceMb ? { maxOldSpaceMb: options.maxOldSpaceMb } : {}),
+        ...(options.scipTimeoutMs ? { timeoutMs: options.scipTimeoutMs } : {}),
+      });
+      scipOk = run.ok;
+      // A failed or partial index is never used.
+      if (run.ok) scipBytes = new Uint8Array(await readFile(output));
+      timings.scipMs = now() - t;
+    }
+
+    t = now();
+    const read = await readSourceFiles(checkout, layout.files.filter(isSourcePath));
+    timings.readMs = now() - t;
+
+    t = now();
+    const parser = options.parser ?? (await createParser(await loadGrammarBytes()));
+    const scip = scipBytes ? decodeScipIndex(scipBytes) : null;
+    const semanticSkipped = new Set(
+      read.files
+        .filter((f) => Buffer.byteLength(f.text) > SEMANTIC_MAX_FILE_BYTES)
+        .map((f) => f.path),
+    );
+    const fragment = parseFiles(read.files, parser, {
+      modules: modulesFor(layout),
+      scip,
+      workspacePackages: layout.workspacePackages,
+      semanticSkipped,
+      ...(options.parseConfig ? { config: options.parseConfig } : {}),
+    });
+    timings.parseMs = now() - t;
+    const snapshot: GraphSnapshot = {
+      commitSha: options.commitSha,
+      symbols: fragment.symbols,
+      edges: fragment.edges,
+    };
+    timings.totalMs = now() - started;
+    return {
+      snapshot,
+      layout,
+      timings,
+      stats: countStats(snapshot, {
+        sourceFiles: read.files.length,
+        tooLarge: read.tooLarge.length,
+        scipRan,
+        scipOk,
+        scipDocuments: scip?.documentCount ?? 0,
+      }),
+    };
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+export interface ChangedFiles {
+  /** Paths (at the head commit) of files that were added or modified. */
+  changed: readonly string[];
+  /** Paths (at the base commit) that no longer exist at the head: deleted files and rename sources. */
+  removed: readonly string[];
+}
+
+/**
+ * Snapshot of `checkout` (the head commit): the base snapshot with the changed files re-parsed. The whole head
+ * tree is parsed syntactically for resolution context, but only the changed files contribute symbols and edges;
+ * everything else — including its semantic resolutions — is carried over from the base.
+ */
+export async function indexChanged(
+  checkout: string,
+  files: ChangedFiles,
+  base: IndexedRepo,
+  options: IndexOptions,
+): Promise<IndexedRepo> {
+  const started = now();
+  const timings: IndexTimings = {
+    layoutMs: 0,
+    installMs: 0,
+    scipMs: 0,
+    readMs: 0,
+    parseMs: 0,
+    totalMs: 0,
+  };
+  let t = now();
+  const layout = await readLayout(checkout, options.commitSha);
+  timings.layoutMs = now() - t;
+
+  t = now();
+  const read = await readSourceFiles(checkout, layout.files.filter(isSourcePath));
+  timings.readMs = now() - t;
+
+  t = now();
+  const parser = options.parser ?? (await createParser(await loadGrammarBytes()));
+  const emit = new Set(files.changed.filter(isSourcePath));
+  const fragment = parseFiles(read.files, parser, {
+    modules: modulesFor(layout),
+    workspacePackages: layout.workspacePackages,
+    emit,
+    ...(options.parseConfig ? { config: options.parseConfig } : {}),
+  });
+  const replaced = new Set([...emit, ...files.removed.filter(isSourcePath)]);
+  const snapshot = replaceFiles(base.snapshot, replaced, fragment, options.commitSha);
+  timings.parseMs = now() - t;
+  timings.totalMs = now() - started;
+  return {
+    snapshot,
+    layout,
+    timings,
+    stats: countStats(snapshot, {
+      sourceFiles: read.files.length,
+      tooLarge: read.tooLarge.length,
+      scipRan: false,
+      scipOk: false,
+      scipDocuments: 0,
+    }),
+  };
+}
