@@ -1,0 +1,143 @@
+{
+  "contributionsSum": 58,
+  "graph": {
+    "edges": [
+      "app/api/cost/route.ts#GET -> src/service.ts#price [call]",
+      "app/api/cost/route.ts#route(GET /api/cost) -> app/api/cost/route.ts#GET [route]",
+      "src/server.ts#route(POST /items) -> src/service.ts#price [call]",
+      "src/server.ts#route(GET /items/{id}) -> src/server.ts#show [route]",
+      "src/server.ts#show -> src/service.ts#price [call]"
+    ],
+    "nodes": [
+      "src/service.ts#price (1)",
+      "app/api/cost/route.ts#GET (0.2333)",
+      "src/server.ts#route(POST /items) (0.2333)",
+      "src/server.ts#show (0.2333)",
+      "app/api/cost/route.ts#route(GET /api/cost) (0.1633)",
+      "src/server.ts#route(GET /items/{id}) (0.1633)"
+    ]
+  },
+  "inputHash": "sha256:63b13f223e3f9021f49256c019e293d7d066b9363d3c6595757ce0c465e00acb",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/service.ts#price"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "app/api/cost/route.ts#GET"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": true,
+      "kind": "route",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/server.ts#route(POST /items)"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 4,
+      "source": "STATIC",
+      "symbol": "src/server.ts#show"
+    },
+    {
+      "depth": 2,
+      "isPublicSurface": true,
+      "kind": "route",
+      "rank": 5,
+      "source": "STATIC",
+      "symbol": "app/api/cost/route.ts#route(GET /api/cost)"
+    },
+    {
+      "depth": 2,
+      "isPublicSurface": true,
+      "kind": "route",
+      "rank": 6,
+      "source": "STATIC",
+      "symbol": "src/server.ts#route(GET /items/{id})"
+    }
+  ],
+  "itemsTotal": 6,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 58,
+    "terms": [
+      {
+        "contribution": 19,
+        "explanation": "3 symbols depend directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.8889,
+        "rawValue": 3
+      },
+      {
+        "contribution": 17,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 15,
+        "explanation": "Reaches 3 routes, jobs or exported APIs",
+        "name": "public_surface",
+        "normalized": 0.5781,
+        "rawValue": 3
+      },
+      {
+        "contribution": 5,
+        "explanation": "Impact propagates 2 levels",
+        "name": "depth",
+        "normalized": 0.3333,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every reference in the affected code was resolved",
+        "name": "uncertainty",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/service.ts#price"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 0,
+  "warnings": []
+}

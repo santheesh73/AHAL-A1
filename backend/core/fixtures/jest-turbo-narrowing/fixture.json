@@ -1,0 +1,23 @@
+{
+  "workspacePackages": [
+    {
+      "name": "@acme/core",
+      "dir": "packages/core",
+      "entries": ["packages/core/src/index.ts"]
+    },
+    {
+      "name": "@acme/web",
+      "dir": "packages/web",
+      "entries": ["packages/web/src/page.ts"]
+    },
+    {
+      "name": "@acme/legacy",
+      "dir": "packages/legacy",
+      "entries": []
+    }
+  ],
+  "workspace": {
+    "tool": "turborepo",
+    "affectedDirs": ["packages/core", "packages/web"]
+  }
+}

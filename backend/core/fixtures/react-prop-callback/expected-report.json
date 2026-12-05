@@ -1,0 +1,113 @@
+{
+  "contributionsSum": 35,
+  "graph": {
+    "edges": [
+      "src/App.tsx#App -> src/Parent.tsx#Parent [render]",
+      "src/Parent.tsx#Parent -> src/Child.tsx#Child [render]"
+    ],
+    "nodes": [
+      "src/Child.tsx#Child (1)",
+      "src/Parent.tsx#Parent (0.7)",
+      "src/App.tsx#App (0.1633)"
+    ]
+  },
+  "inputHash": "sha256:60c282531d05f34ad3fe96d1cda7842831b8ba07b2daf19efc541795d2c031ac",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "component",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/Child.tsx#Child"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "component",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/Parent.tsx#Parent"
+    },
+    {
+      "depth": 2,
+      "isPublicSurface": false,
+      "kind": "component",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/App.tsx#App"
+    }
+  ],
+  "itemsTotal": 3,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 35,
+    "terms": [
+      {
+        "contribution": 15,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 13,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.7143,
+        "rawValue": 1
+      },
+      {
+        "contribution": 4,
+        "explanation": "Impact propagates 2 levels",
+        "name": "depth",
+        "normalized": 0.3333,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "1 reference could not be resolved",
+        "name": "uncertainty",
+        "normalized": 0.2277,
+        "rawValue": 1
+      },
+      {
+        "contribution": 1,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/Child.tsx#Child"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 1,
+  "warnings": []
+}

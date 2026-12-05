@@ -1,0 +1,7 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index b8fb5bb..4ea1400 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -2 +2 @@ export function addItem(cart: string[], item: string) {
+-  return [...cart, item];
++  return cart.includes(item) ? cart : [...cart, item];

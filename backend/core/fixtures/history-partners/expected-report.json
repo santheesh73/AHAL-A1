@@ -1,0 +1,114 @@
+{
+  "contributionsSum": 50,
+  "graph": {
+    "edges": [
+      "src/cart-view.ts -> src/cart.ts#addItem [cochange]",
+      "src/checkout.ts#checkout -> src/cart.ts#addItem [call]",
+      "src/checkout.ts#checkout -> src/cart.ts#addItem [cochange]"
+    ],
+    "nodes": [
+      "src/cart.ts#addItem (1)",
+      "src/checkout.ts#checkout (0.2333)",
+      "src/cart-view.ts (0.175)"
+    ]
+  },
+  "inputHash": "sha256:e87482672dfa63aa956685197fb1b05c87e666f3861554b66628e5d5c50b4d08",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/cart.ts#addItem"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "BOTH",
+      "symbol": "src/checkout.ts#checkout"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "file",
+      "rank": 3,
+      "source": "HISTORY",
+      "symbol": "src/cart-view.ts"
+    }
+  ],
+  "itemsTotal": 3,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 50,
+    "terms": [
+      {
+        "contribution": 17,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.8333,
+        "rawValue": 1
+      },
+      {
+        "contribution": 17,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 10,
+        "explanation": "2 usual co-change partners are not in this diff; the changed files induced bugs in 3 of 12 commits",
+        "name": "history",
+        "normalized": 0.5,
+        "rawValue": 0.5
+      },
+      {
+        "contribution": 2,
+        "explanation": "Impact propagates 1 level",
+        "name": "depth",
+        "normalized": 0.1667,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "1 reference could not be resolved",
+        "name": "uncertainty",
+        "normalized": 0.2277,
+        "rawValue": 1
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/cart.ts#addItem"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 1,
+  "warnings": []
+}

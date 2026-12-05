@@ -1,0 +1,17 @@
+diff --git a/src/money.ts b/src/money.ts
+index 02119fc..fcea7cd 100644
+--- a/src/money.ts
++++ b/src/money.ts
+@@ -2 +2 @@ export function round(x: number) {
+-  return Math.round(x);
++  return Math.round(x * 100) / 100;
+@@ -6 +6 @@ export function fee(x: number) {
+-  return x * 2;
++  return x * 3;
+diff --git a/test/money.test.ts b/test/money.test.ts
+index 2db9b34..a6f0ba8 100644
+--- a/test/money.test.ts
++++ b/test/money.test.ts
+@@ -4 +4 @@ export function checkRound() {
+-  return round(1.4) === 1;
++  return round(1.444) === 1.44;

@@ -8,6 +8,7 @@ frontend
 docs
 backend/calibration
 backend/core/fixtures/*/repo
+backend/core/fixtures/*/expected-report.json
 shared/contracts/openapi.yaml
 shared/contracts/generated
 shared/contracts/mocks

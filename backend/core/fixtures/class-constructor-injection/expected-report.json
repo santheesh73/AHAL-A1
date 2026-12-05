@@ -1,0 +1,103 @@
+{
+  "contributionsSum": 29,
+  "graph": {
+    "edges": [
+      "src/signup.ts#Signup.register -> src/mailer.ts#Mailer.send [call]"
+    ],
+    "nodes": [
+      "src/mailer.ts#Mailer.send (1)",
+      "src/signup.ts#Signup.register (0.35)"
+    ]
+  },
+  "inputHash": "sha256:bc796458e408f0ed77706ef61b9c5febfab55664897cabe9f7cea362dcbe7627",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "method",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/mailer.ts#Mailer.send"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "method",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/signup.ts#Signup.register"
+    }
+  ],
+  "itemsTotal": 2,
+  "risk": {
+    "band": "low",
+    "calibrated": false,
+    "score": 29,
+    "terms": [
+      {
+        "contribution": 14,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 12,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.7222,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "Impact propagates 1 level",
+        "name": "depth",
+        "normalized": 0.1667,
+        "rawValue": 1
+      },
+      {
+        "contribution": 1,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every reference in the affected code was resolved",
+        "name": "uncertainty",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/mailer.ts#Mailer.send"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 0,
+  "warnings": []
+}

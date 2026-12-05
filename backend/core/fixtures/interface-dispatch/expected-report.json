@@ -1,0 +1,113 @@
+{
+  "contributionsSum": 34,
+  "graph": {
+    "edges": [
+      "src/repo.ts#Repo.find -> src/sql.ts#SqlRepo.find [call]",
+      "src/service.ts#Service.get -> src/repo.ts#Repo.find [call]"
+    ],
+    "nodes": [
+      "src/sql.ts#SqlRepo.find (1)",
+      "src/repo.ts#Repo.find (0.7)",
+      "src/service.ts#Service.get (0.245)"
+    ]
+  },
+  "inputHash": "sha256:5ff11441d544c900127727336bce9fbab99dac1d1f37a9ac38a1a2cf3138dd96",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "method",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/sql.ts#SqlRepo.find"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "method",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/repo.ts#Repo.find"
+    },
+    {
+      "depth": 2,
+      "isPublicSurface": false,
+      "kind": "method",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/service.ts#Service.get"
+    }
+  ],
+  "itemsTotal": 3,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 34,
+    "terms": [
+      {
+        "contribution": 14,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.8077,
+        "rawValue": 1
+      },
+      {
+        "contribution": 14,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 4,
+        "explanation": "Impact propagates 2 levels",
+        "name": "depth",
+        "normalized": 0.3333,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every reference in the affected code was resolved",
+        "name": "uncertainty",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/sql.ts#SqlRepo.find"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 0,
+  "warnings": []
+}

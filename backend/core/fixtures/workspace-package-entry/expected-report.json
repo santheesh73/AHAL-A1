@@ -1,0 +1,103 @@
+{
+  "contributionsSum": 41,
+  "graph": {
+    "edges": [
+      "apps/web/src/page.ts#page -> packages/core/src/greet.ts#greet [call]"
+    ],
+    "nodes": [
+      "packages/core/src/greet.ts#greet (1)",
+      "apps/web/src/page.ts#page (0.1167)"
+    ]
+  },
+  "inputHash": "sha256:15569892d752123b12a311745e575da5a8bac206addd41af14655a2853bed359",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": true,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "packages/core/src/greet.ts#greet"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "apps/web/src/page.ts#page"
+    }
+  ],
+  "itemsTotal": 2,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 41,
+    "terms": [
+      {
+        "contribution": 15,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.8,
+        "rawValue": 1
+      },
+      {
+        "contribution": 15,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 7,
+        "explanation": "Reaches 1 route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0.2891,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "Impact propagates 1 level",
+        "name": "depth",
+        "normalized": 0.1667,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every reference in the affected code was resolved",
+        "name": "uncertainty",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "packages/core/src/greet.ts#greet"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 0,
+  "warnings": []
+}

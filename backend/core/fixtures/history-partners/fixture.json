@@ -1,0 +1,26 @@
+{
+  "tier": "standard",
+  "history": {
+    "missingPartners": [
+      {
+        "file": "src/cart.ts",
+        "partner": "src/cart-view.ts",
+        "support": 6,
+        "confidence": 0.75
+      },
+      {
+        "file": "src/cart.ts",
+        "partner": "src/checkout.ts",
+        "support": 4,
+        "confidence": 0.5
+      }
+    ],
+    "files": [
+      {
+        "file": "src/cart.ts",
+        "commits": 12,
+        "bugInducing": 3
+      }
+    ]
+  }
+}

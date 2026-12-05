@@ -1,0 +1,111 @@
+{
+  "contributionsSum": 37,
+  "graph": {
+    "edges": [],
+    "nodes": [
+      "src/plugins/a.ts#init (1)",
+      "src/loader.ts#load (0.5)",
+      "src/loader.ts#loadA (0.35)"
+    ]
+  },
+  "inputHash": "sha256:34f84f8743ec22063ed87e657fff63044ceb431bb65a1e3a15cc43e9fb61b688",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/plugins/a.ts#init"
+    },
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/loader.ts#load"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/loader.ts#loadA"
+    }
+  ],
+  "itemsTotal": 3,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 37,
+    "terms": [
+      {
+        "contribution": 15,
+        "explanation": "2 of 2 changed symbols have no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 14,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.8,
+        "rawValue": 1
+      },
+      {
+        "contribution": 3,
+        "explanation": "4 lines changed in 2 files",
+        "name": "size",
+        "normalized": 0.233,
+        "rawValue": 4
+      },
+      {
+        "contribution": 3,
+        "explanation": "2 references could not be resolved",
+        "name": "uncertainty",
+        "normalized": 0.3608,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "Impact propagates 1 level",
+        "name": "depth",
+        "normalized": 0.1667,
+        "rawValue": 1
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/loader.ts#load",
+    "src/plugins/a.ts#init"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 2,
+  "warnings": []
+}

@@ -1,0 +1,172 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "packages/core/test/total.test.ts",
+            "line": 4,
+            "symbol": "packages/core/test/total.test.ts#checkTotal"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "packages/core/src/index.ts",
+            "line": 1,
+            "symbol": "packages/core/src/index.ts#total"
+          }
+        }
+      ],
+      "file": "packages/core/test/total.test.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": true,
+      "kind": "function",
+      "line": 3,
+      "name": "checkTotal",
+      "symbolId": "packages/core/test/total.test.ts#checkTotal"
+    },
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "packages/legacy/test/legacy.test.ts",
+            "line": 4,
+            "symbol": "packages/legacy/test/legacy.test.ts#checkLegacy"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "packages/core/src/index.ts",
+            "line": 1,
+            "symbol": "packages/core/src/index.ts#total"
+          }
+        }
+      ],
+      "file": "packages/legacy/test/legacy.test.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": true,
+      "kind": "function",
+      "line": 3,
+      "name": "checkLegacy",
+      "symbolId": "packages/legacy/test/legacy.test.ts#checkLegacy"
+    },
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "packages/web/src/page.ts",
+            "line": 4,
+            "symbol": "packages/web/src/page.ts#page"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "packages/core/src/index.ts",
+            "line": 1,
+            "symbol": "packages/core/src/index.ts#total"
+          }
+        }
+      ],
+      "file": "packages/web/src/page.ts",
+      "isChanged": false,
+      "isPublicSurface": true,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "page",
+      "symbolId": "packages/web/src/page.ts#page"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "packages/web/src/page.ts",
+            "line": 4,
+            "symbol": "packages/web/src/page.ts#page"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "packages/core/src/index.ts",
+            "line": 1,
+            "symbol": "packages/core/src/index.ts#total"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "packages/web/test/page.test.ts",
+            "line": 4,
+            "symbol": "packages/web/test/page.test.ts#checkPage"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "packages/web/src/page.ts",
+            "line": 3,
+            "symbol": "packages/web/src/page.ts#page"
+          }
+        }
+      ],
+      "file": "packages/web/test/page.test.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": true,
+      "kind": "function",
+      "line": 3,
+      "name": "checkPage",
+      "symbolId": "packages/web/test/page.test.ts#checkPage"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "packages/core/src/index.ts",
+      "isChanged": true,
+      "isPublicSurface": true,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "total",
+      "symbolId": "packages/core/src/index.ts#total"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 4,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 2
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 1
+    },
+    "count": 1,
+    "samples": [
+      {
+        "file": "packages/core/src/index.ts",
+        "line": 2,
+        "reason": "untyped_any",
+        "symbol": "packages/core/src/index.ts#total"
+      }
+    ]
+  }
+}

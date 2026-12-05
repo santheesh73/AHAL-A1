@@ -1,0 +1,136 @@
+{
+  "contributionsSum": 29,
+  "graph": {
+    "edges": [
+      "packages/web/src/page.ts#page -> packages/core/src/index.ts#total [call]",
+      "packages/web/test/page.test.ts#checkPage -> packages/web/src/page.ts#page [call]",
+      "packages/core/test/total.test.ts#checkTotal -> packages/core/src/index.ts#total [call]",
+      "packages/legacy/test/legacy.test.ts#checkLegacy -> packages/core/src/index.ts#total [call]"
+    ],
+    "nodes": [
+      "packages/core/src/index.ts#total (1)",
+      "packages/web/src/page.ts#page (0.3)",
+      "packages/core/test/total.test.ts#checkTotal (0.05)",
+      "packages/legacy/test/legacy.test.ts#checkLegacy (0.05)",
+      "packages/web/test/page.test.ts#checkPage (0.035)"
+    ]
+  },
+  "inputHash": "sha256:f6f4c7098f8ade5a6b967017b789aec843cbf8bdb466628e3c8762ab3734ed4c",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": true,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "packages/core/src/index.ts#total"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": true,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "packages/web/src/page.ts#page"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "packages/core/test/total.test.ts#checkTotal"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 4,
+      "source": "STATIC",
+      "symbol": "packages/legacy/test/legacy.test.ts#checkLegacy"
+    }
+  ],
+  "itemsTotal": 5,
+  "risk": {
+    "band": "low",
+    "calibrated": false,
+    "score": 29,
+    "terms": [
+      {
+        "contribution": 12,
+        "explanation": "3 symbols depend directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.75,
+        "rawValue": 3
+      },
+      {
+        "contribution": 9,
+        "explanation": "Reaches 2 routes, jobs or exported APIs",
+        "name": "public_surface",
+        "normalized": 0.4582,
+        "rawValue": 2
+      },
+      {
+        "contribution": 4,
+        "explanation": "Impact propagates 2 levels",
+        "name": "depth",
+        "normalized": 0.3333,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "1 reference could not be resolved",
+        "name": "uncertainty",
+        "normalized": 0.2277,
+        "rawValue": 1
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every changed symbol is reached by a test (1)",
+        "name": "test_gap",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [],
+  "tests": {
+    "command": "yarn jest --runTestsByPath packages/core/test/total.test.ts packages/web/test/page.test.ts",
+    "estMinutesSaved": null,
+    "narrowedFrom": "turborepo",
+    "runner": "jest",
+    "selected": [
+      {
+        "file": "packages/core/test/total.test.ts",
+        "name": null,
+        "testId": "packages/core/test/total.test.ts",
+        "via": "static"
+      },
+      {
+        "file": "packages/web/test/page.test.ts",
+        "name": null,
+        "testId": "packages/web/test/page.test.ts",
+        "via": "static"
+      }
+    ],
+    "selectedCount": 2,
+    "totalTestFiles": 3
+  },
+  "unresolved": 1,
+  "warnings": []
+}

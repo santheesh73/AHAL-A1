@@ -1,0 +1,443 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l1.ts",
+            "line": 4,
+            "symbol": "src/l1.ts#l1"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/money.ts",
+            "line": 1,
+            "symbol": "src/money.ts#round"
+          }
+        }
+      ],
+      "file": "src/l1.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "l1",
+      "symbolId": "src/l1.ts#l1"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l1.ts",
+            "line": 4,
+            "symbol": "src/l1.ts#l1"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/money.ts",
+            "line": 1,
+            "symbol": "src/money.ts#round"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l2.ts",
+            "line": 4,
+            "symbol": "src/l2.ts#l2"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l1.ts",
+            "line": 3,
+            "symbol": "src/l1.ts#l1"
+          }
+        }
+      ],
+      "file": "src/l2.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "l2",
+      "symbolId": "src/l2.ts#l2"
+    },
+    {
+      "change": null,
+      "depth": 3,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l1.ts",
+            "line": 4,
+            "symbol": "src/l1.ts#l1"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/money.ts",
+            "line": 1,
+            "symbol": "src/money.ts#round"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l2.ts",
+            "line": 4,
+            "symbol": "src/l2.ts#l2"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l1.ts",
+            "line": 3,
+            "symbol": "src/l1.ts#l1"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l3.ts",
+            "line": 4,
+            "symbol": "src/l3.ts#l3"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l2.ts",
+            "line": 3,
+            "symbol": "src/l2.ts#l2"
+          }
+        }
+      ],
+      "file": "src/l3.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "l3",
+      "symbolId": "src/l3.ts#l3"
+    },
+    {
+      "change": null,
+      "depth": 4,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l1.ts",
+            "line": 4,
+            "symbol": "src/l1.ts#l1"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/money.ts",
+            "line": 1,
+            "symbol": "src/money.ts#round"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l2.ts",
+            "line": 4,
+            "symbol": "src/l2.ts#l2"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l1.ts",
+            "line": 3,
+            "symbol": "src/l1.ts#l1"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l3.ts",
+            "line": 4,
+            "symbol": "src/l3.ts#l3"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l2.ts",
+            "line": 3,
+            "symbol": "src/l2.ts#l2"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l4.ts",
+            "line": 4,
+            "symbol": "src/l4.ts#l4"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l3.ts",
+            "line": 3,
+            "symbol": "src/l3.ts#l3"
+          }
+        }
+      ],
+      "file": "src/l4.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "l4",
+      "symbolId": "src/l4.ts#l4"
+    },
+    {
+      "change": null,
+      "depth": 5,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l1.ts",
+            "line": 4,
+            "symbol": "src/l1.ts#l1"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/money.ts",
+            "line": 1,
+            "symbol": "src/money.ts#round"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l2.ts",
+            "line": 4,
+            "symbol": "src/l2.ts#l2"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l1.ts",
+            "line": 3,
+            "symbol": "src/l1.ts#l1"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l3.ts",
+            "line": 4,
+            "symbol": "src/l3.ts#l3"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l2.ts",
+            "line": 3,
+            "symbol": "src/l2.ts#l2"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l4.ts",
+            "line": 4,
+            "symbol": "src/l4.ts#l4"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l3.ts",
+            "line": 3,
+            "symbol": "src/l3.ts#l3"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l5.ts",
+            "line": 4,
+            "symbol": "src/l5.ts#l5"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l4.ts",
+            "line": 3,
+            "symbol": "src/l4.ts#l4"
+          }
+        }
+      ],
+      "file": "src/l5.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "l5",
+      "symbolId": "src/l5.ts#l5"
+    },
+    {
+      "change": null,
+      "depth": 6,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l1.ts",
+            "line": 4,
+            "symbol": "src/l1.ts#l1"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/money.ts",
+            "line": 1,
+            "symbol": "src/money.ts#round"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l2.ts",
+            "line": 4,
+            "symbol": "src/l2.ts#l2"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l1.ts",
+            "line": 3,
+            "symbol": "src/l1.ts#l1"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l3.ts",
+            "line": 4,
+            "symbol": "src/l3.ts#l3"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l2.ts",
+            "line": 3,
+            "symbol": "src/l2.ts#l2"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l4.ts",
+            "line": 4,
+            "symbol": "src/l4.ts#l4"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l3.ts",
+            "line": 3,
+            "symbol": "src/l3.ts#l3"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l5.ts",
+            "line": 4,
+            "symbol": "src/l5.ts#l5"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l4.ts",
+            "line": 3,
+            "symbol": "src/l4.ts#l4"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/l6.ts",
+            "line": 4,
+            "symbol": "src/l6.ts#l6"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/l5.ts",
+            "line": 3,
+            "symbol": "src/l5.ts#l5"
+          }
+        }
+      ],
+      "file": "src/l6.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "l6",
+      "symbolId": "src/l6.ts#l6"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/money.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 5,
+      "name": "fee",
+      "symbolId": "src/money.ts#fee"
+    },
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/money.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "round",
+      "symbolId": "src/money.ts#round"
+    },
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "test/money.test.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": true,
+      "kind": "function",
+      "line": 3,
+      "name": "checkRound",
+      "symbolId": "test/money.test.ts#checkRound"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 6,
+    "binaryFiles": 0,
+    "changedFiles": 2,
+    "changedSymbols": 3,
+    "maxDepth": 6,
+    "maxDepthReached": 6
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

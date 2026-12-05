@@ -1,0 +1,111 @@
+{
+  "contributionsSum": 23,
+  "graph": {
+    "edges": [
+      "src/a.ts#useA -> src/legacy.ts#oldApi [call]",
+      "src/b.ts#useB -> src/legacy.ts#oldApi [call]"
+    ],
+    "nodes": [
+      "src/legacy.ts#oldApi (1)",
+      "src/a.ts#useA (0.14)",
+      "src/b.ts#useB (0.14)"
+    ]
+  },
+  "inputHash": "sha256:548808d272029fef6a9c78e44f1d3a61c530a55659d9bca3295293281c8ce885",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/legacy.ts#oldApi"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/a.ts#useA"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/b.ts#useB"
+    }
+  ],
+  "itemsTotal": 3,
+  "risk": {
+    "band": "low",
+    "calibrated": false,
+    "score": 23,
+    "terms": [
+      {
+        "contribution": 15,
+        "explanation": "2 symbols depend directly on the changed code",
+        "name": "fan_in",
+        "normalized": 1,
+        "rawValue": 2
+      },
+      {
+        "contribution": 4,
+        "explanation": "4 references could not be resolved",
+        "name": "uncertainty",
+        "normalized": 0.5286,
+        "rawValue": 4
+      },
+      {
+        "contribution": 2,
+        "explanation": "Impact propagates 1 level",
+        "name": "depth",
+        "normalized": 0.1667,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "4 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.233,
+        "rawValue": 4
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "No changed code that a test could cover",
+        "name": "test_gap",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 4,
+  "warnings": []
+}

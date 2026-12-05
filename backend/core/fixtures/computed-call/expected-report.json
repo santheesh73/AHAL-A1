@@ -1,0 +1,103 @@
+{
+  "contributionsSum": 34,
+  "graph": {
+    "edges": [
+      "src/main.ts#go -> src/dispatch.ts#run [call]"
+    ],
+    "nodes": [
+      "src/dispatch.ts#run (1)",
+      "src/main.ts#go (0.2333)"
+    ]
+  },
+  "inputHash": "sha256:33ef6482c22c4db75afd14386bde70957a7fc32602f22c1bd057f21c73f08f69",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/dispatch.ts#run"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/main.ts#go"
+    }
+  ],
+  "itemsTotal": 2,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 34,
+    "terms": [
+      {
+        "contribution": 14,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.8,
+        "rawValue": 1
+      },
+      {
+        "contribution": 14,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "Impact propagates 1 level",
+        "name": "depth",
+        "normalized": 0.1667,
+        "rawValue": 1
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "1 reference could not be resolved",
+        "name": "uncertainty",
+        "normalized": 0.2277,
+        "rawValue": 1
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/dispatch.ts#run"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 1,
+  "warnings": []
+}

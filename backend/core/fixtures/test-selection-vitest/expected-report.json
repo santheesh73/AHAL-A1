@@ -1,0 +1,184 @@
+{
+  "contributionsSum": 30,
+  "graph": {
+    "edges": [
+      "src/l2.ts#l2 -> src/l1.ts#l1 [call]",
+      "src/l3.ts#l3 -> src/l2.ts#l2 [call]",
+      "src/l6.ts#l6 -> src/l5.ts#l5 [call]",
+      "src/l5.ts#l5 -> src/l4.ts#l4 [call]",
+      "src/l1.ts#l1 -> src/money.ts#round [call]",
+      "src/l4.ts#l4 -> src/l3.ts#l3 [call]"
+    ],
+    "nodes": [
+      "src/money.ts#round (1)",
+      "src/l1.ts#l1 (0.42)",
+      "src/l2.ts#l2 (0.294)",
+      "src/l3.ts#l3 (0.2058)",
+      "src/money.ts#fee (0.2)",
+      "test/money.test.ts#checkRound (0.2)",
+      "src/l4.ts#l4 (0.1441)",
+      "src/l5.ts#l5 (0.1008)",
+      "src/l6.ts#l6 (0.0706)"
+    ]
+  },
+  "inputHash": "sha256:f93390c8586e9d11b8dcd07a84e0f1ebc0168ba427d4cbed10646fd681a31197",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/money.ts#round"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/l1.ts#l1"
+    },
+    {
+      "depth": 2,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/l2.ts#l2"
+    },
+    {
+      "depth": 3,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 4,
+      "source": "STATIC",
+      "symbol": "src/l3.ts#l3"
+    },
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 5,
+      "source": "STATIC",
+      "symbol": "src/money.ts#fee"
+    },
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 6,
+      "source": "STATIC",
+      "symbol": "test/money.test.ts#checkRound"
+    },
+    {
+      "depth": 4,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 7,
+      "source": "STATIC",
+      "symbol": "src/l4.ts#l4"
+    },
+    {
+      "depth": 5,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 8,
+      "source": "STATIC",
+      "symbol": "src/l5.ts#l5"
+    },
+    {
+      "depth": 6,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 9,
+      "source": "STATIC",
+      "symbol": "src/l6.ts#l6"
+    }
+  ],
+  "itemsTotal": 9,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 30,
+    "terms": [
+      {
+        "contribution": 11,
+        "explanation": "Impact propagates 6 levels",
+        "name": "depth",
+        "normalized": 1,
+        "rawValue": 6
+      },
+      {
+        "contribution": 9,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.5294,
+        "rawValue": 1
+      },
+      {
+        "contribution": 7,
+        "explanation": "1 of 2 changed symbols has no test",
+        "name": "test_gap",
+        "normalized": 0.5,
+        "rawValue": 0.5
+      },
+      {
+        "contribution": 3,
+        "explanation": "6 lines changed in 2 files",
+        "name": "size",
+        "normalized": 0.2817,
+        "rawValue": 6
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every reference in the affected code was resolved",
+        "name": "uncertainty",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/money.ts#fee"
+  ],
+  "tests": {
+    "command": "pnpm vitest run test/far.test.ts test/money.test.ts",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "vitest",
+    "selected": [
+      {
+        "file": "test/far.test.ts",
+        "name": null,
+        "testId": "test/far.test.ts",
+        "via": "static"
+      },
+      {
+        "file": "test/money.test.ts",
+        "name": null,
+        "testId": "test/money.test.ts",
+        "via": "static"
+      }
+    ],
+    "selectedCount": 2,
+    "totalTestFiles": 2
+  },
+  "unresolved": 0,
+  "warnings": []
+}

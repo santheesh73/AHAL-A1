@@ -1,0 +1,113 @@
+{
+  "contributionsSum": 33,
+  "graph": {
+    "edges": [
+      "src/cli.ts#run -> src/app.ts#main [call]",
+      "src/app.ts#main -> src/lib/impl.ts#compute [call]"
+    ],
+    "nodes": [
+      "src/lib/impl.ts#compute (1)",
+      "src/app.ts#main (0.7)",
+      "src/cli.ts#run (0.1633)"
+    ]
+  },
+  "inputHash": "sha256:57399bc48281222509257e2697c6862f3943bb288e188709e60842cadcf20173",
+  "items": [
+    {
+      "depth": 0,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 1,
+      "source": "STATIC",
+      "symbol": "src/lib/impl.ts#compute"
+    },
+    {
+      "depth": 1,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 2,
+      "source": "STATIC",
+      "symbol": "src/app.ts#main"
+    },
+    {
+      "depth": 2,
+      "isPublicSurface": false,
+      "kind": "function",
+      "rank": 3,
+      "source": "STATIC",
+      "symbol": "src/cli.ts#run"
+    }
+  ],
+  "itemsTotal": 3,
+  "risk": {
+    "band": "medium",
+    "calibrated": false,
+    "score": 33,
+    "terms": [
+      {
+        "contribution": 14,
+        "explanation": "1 of 1 changed symbol has no test",
+        "name": "test_gap",
+        "normalized": 1,
+        "rawValue": 1
+      },
+      {
+        "contribution": 13,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.75,
+        "rawValue": 1
+      },
+      {
+        "contribution": 4,
+        "explanation": "Impact propagates 2 levels",
+        "name": "depth",
+        "normalized": 0.3333,
+        "rawValue": 2
+      },
+      {
+        "contribution": 2,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
+      },
+      {
+        "contribution": 0,
+        "explanation": "No history available for this repository yet",
+        "name": "history",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Reaches no route, job or exported API",
+        "name": "public_surface",
+        "normalized": 0,
+        "rawValue": 0
+      },
+      {
+        "contribution": 0,
+        "explanation": "Every reference in the affected code was resolved",
+        "name": "uncertainty",
+        "normalized": 0,
+        "rawValue": 0
+      }
+    ],
+    "weightsVersion": "v0-handset"
+  },
+  "testGaps": [
+    "src/lib/impl.ts#compute"
+  ],
+  "tests": {
+    "command": "",
+    "estMinutesSaved": null,
+    "narrowedFrom": null,
+    "runner": "unknown",
+    "selected": [],
+    "selectedCount": 0,
+    "totalTestFiles": 0
+  },
+  "unresolved": 0,
+  "warnings": []
+}

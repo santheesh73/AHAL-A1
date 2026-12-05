@@ -1,4 +1,5 @@
-// `pnpm fixtures:update` — regenerates backend/core/fixtures/<case>/expected.json from the engine.
+// `pnpm fixtures:update` — regenerates backend/core/fixtures/<case>/expected.json (impact, B2) and
+// expected-report.json (risk, tests, ranking, B4) from the engine.
 // `pnpm --filter @ahal/indexer fixtures` (no flag) only checks and exits 1 on any difference.
 // Every update needs a reason in the commit message (golden fixtures are the engine's contract).
 import { readdir, readFile, writeFile } from 'node:fs/promises';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { fixtureCases, renderFixture } from '@ahal/core-impact';
 import { createParser } from '@ahal/core-parser';
+import { renderReportFixture } from '@ahal/core-risk';
 
 import { loadGrammarBytes } from '../src/files.js';
 
@@ -23,16 +25,26 @@ async function readTree(dir: string, prefix = '', out: Record<string, string> = 
 
 const update = process.argv.includes('--update');
 const parser = await createParser(await loadGrammarBytes());
-const cases = fixtureCases(await readTree(root));
+const tree = await readTree(root);
+const cases = fixtureCases(tree);
 let stale = 0;
 for (const c of cases) {
-  const rendered = renderFixture(c, parser);
-  if (rendered === c.expected) continue;
-  stale += 1;
-  if (update) {
-    await writeFile(join(root, c.name, 'expected.json'), rendered);
-    console.log(`updated ${c.name}`);
-  } else console.error(`differs: ${c.name}`);
+  const outputs = [
+    ['expected.json', renderFixture(c, parser), c.expected],
+    [
+      'expected-report.json',
+      renderReportFixture(c, parser),
+      tree[`${c.name}/expected-report.json`] ?? null,
+    ],
+  ] as const;
+  for (const [file, rendered, current] of outputs) {
+    if (rendered === current) continue;
+    stale += 1;
+    if (update) {
+      await writeFile(join(root, c.name, file), rendered);
+      console.log(`updated ${c.name}/${file}`);
+    } else console.error(`differs: ${c.name}/${file}`);
+  }
 }
 if (!update && stale > 0) {
   console.error(
@@ -41,5 +53,7 @@ if (!update && stale > 0) {
   process.exit(1);
 }
 console.log(
-  update ? `${stale} updated, ${cases.length - stale} unchanged` : `${cases.length} fixtures match`,
+  update
+    ? `${stale} file(s) updated across ${cases.length} cases`
+    : `${cases.length} fixtures match`,
 );
