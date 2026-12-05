@@ -136,7 +136,7 @@ export function reportOfFixture(
       diff,
       impact: result,
       history: config.history ?? null,
-      repoStats: repoStats(head),
+      repoStats: repoStats(base),
       weights: V0_HANDSET,
       tests: {
         ...workspaceOfTree(headTree),

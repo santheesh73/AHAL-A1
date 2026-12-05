@@ -248,6 +248,30 @@ describe('terms', () => {
     );
     expect(t.fan_in!.explanation).toBe('Nothing depends directly on the changed code');
     expect(t.fan_in!.normalized).toBe(0);
+    // With statistics too: most symbols have no dependents, but no dependents is still 0, not a mid-rank share.
+    const withStats = computeTerms({
+      impact: lonely,
+      diff: [],
+      history: null,
+      repoStats: repoStats(head),
+      testedChanged: new Set(),
+    });
+    expect(withStats.find((x) => x.name === 'fan_in')!.normalized).toBe(0);
+    // Tests calling the change are not fan-in.
+    const testedOnly = snap(
+      [sym('src/u.ts#u'), sym('src/u.test.ts#t')],
+      [call('src/u.test.ts#t', 'src/u.ts#u')],
+    );
+    const tu = computeImpact({ base: testedOnly, head: testedOnly, diff: [modified('src/u.ts')] });
+    expect(
+      computeTerms({
+        impact: tu,
+        diff: [],
+        history: null,
+        repoStats: repoStats(testedOnly),
+        testedChanged: new Set(),
+      }).find((x) => x.name === 'fan_in'),
+    ).toMatchObject({ rawValue: 0, normalized: 0 });
     expect(t.depth!.explanation).toBe('Impact does not propagate beyond the changed code');
     expect(t.history!.explanation).toBe('No history available for this repository yet');
     expect(t.public_surface!.explanation).toBe('Reaches no route, job or exported API');
@@ -327,9 +351,15 @@ describe('test selection', () => {
     ];
     const s = selectTests({ ...input().tests, coverage, base, head, impact, diff });
     expect(s.tests.selected.map((t) => t.via)).toEqual(['both']);
+    // A test outside every package is never narrowed away…
+    const workspace = { tool: 'turborepo' as const, affectedDirs: ['packages/x'] };
+    const rootTest = selectTests({ ...input().tests, workspace, base, head, impact, diff });
+    expect(rootTest.tests).toMatchObject({ selectedCount: 1, narrowedFrom: 'turborepo' });
+    // …one inside an unaffected package is (runner still found at the root).
     const narrowed = selectTests({
       ...input().tests,
-      workspace: { tool: 'turborepo', affectedDirs: ['packages/x'] },
+      manifests: [...input().tests.manifests, manifestFromPackageJson('test', '{}')],
+      workspace,
       base,
       head,
       impact,
@@ -364,6 +394,70 @@ describe('test selection', () => {
     });
     expect(onlyCoverage.tests).toMatchObject({ runner: 'unknown', command: '' });
     expect(onlyCoverage.tests.selected[0]!.via).toBe('coverage');
+  });
+
+  it('stops the static search at 10 levels', () => {
+    const at = (depth: number) => {
+      const ids = Array.from({ length: depth - 1 }, (_, i) => `src/l${i}.ts#l${i}`);
+      const world = snap(
+        [sym('src/t.ts#target'), ...ids.map((id) => sym(id)), sym('t/x.test.ts#t')],
+        [
+          ...ids.map((id, i) => call(id, i === 0 ? 'src/t.ts#target' : ids[i - 1]!)),
+          call('t/x.test.ts#t', ids.at(-1) ?? 'src/t.ts#target'),
+        ],
+      );
+      const d = [modified('src/t.ts')];
+      return selectTests({
+        manifests: [],
+        packageManager: null,
+        base: world,
+        head: world,
+        impact: computeImpact({ base: world, head: world, diff: d }),
+        diff: d,
+      });
+    };
+    expect(at(10).tests.selectedCount).toBe(1);
+    expect(at(10).gaps).toEqual([]);
+    expect(at(11).tests.selectedCount).toBe(0);
+    expect(at(11).gaps.map((g) => g.symbolId)).toEqual(['src/t.ts#target']);
+  });
+
+  it('matches coverage on old-side lines and old paths (coverage is collected at the base)', () => {
+    const cov = (removed: [number, number][], added: [number, number][], oldPath = 'src/core.ts') =>
+      selectTests({
+        ...input().tests,
+        coverage: [{ testFile: 'test/deep.test.ts', file: 'src/core.ts', ranges: [[1, 3]] }],
+        base,
+        head,
+        impact: computeImpact({ base, head, diff: [] }),
+        diff: [{ ...modified('src/moved.ts', added), oldPath, status: 'renamed', removed }],
+      }).tests.selected.map((t) => t.via);
+    expect(cov([[2, 3]], [])).toEqual(['coverage']); // deletion only
+    expect(cov([], [[2, 2]])).toEqual([]); // pure insertion: no old-side line
+    expect(cov([[2, 2]], [[9, 9]], 'src/other.ts')).toEqual([]);
+  });
+
+  it('finds the runner in an ancestor manifest when the nearest names none', () => {
+    const world = snap(
+      [sym('packages/a/src/x.ts#x'), sym('packages/a/x.test.ts#t')],
+      [call('packages/a/x.test.ts#t', 'packages/a/src/x.ts#x')],
+    );
+    const d = [modified('packages/a/src/x.ts')];
+    const s = selectTests({
+      manifests: [
+        manifestFromPackageJson('', '{"devDependencies":{"jest":"29"}}'),
+        manifestFromPackageJson('packages/a', '{"name":"a"}'),
+      ],
+      packageManager: 'yarn',
+      base: world,
+      head: world,
+      impact: computeImpact({ base: world, head: world, diff: d }),
+      diff: d,
+    });
+    expect(s.tests).toMatchObject({
+      runner: 'jest',
+      command: 'yarn jest --runTestsByPath packages/a/x.test.ts',
+    });
   });
 
   it('follows deleted symbols in the base graph', () => {
@@ -465,7 +559,10 @@ describe('buildPredictionReport', () => {
       from: { symbol: 'src/core.css', line: 1 },
       to: { symbol: 'src/core.ts', line: 1 },
     });
-    expect(report.items.find((i) => i.ref.symbol === 'src/b.ts#b')!.source).toBe('BOTH');
+    const both = report.items.find((i) => i.ref.symbol === 'src/b.ts#b')!;
+    expect(both.source).toBe('BOTH');
+    // Both reasons: the static path, then the co-change link.
+    expect(both.evidence.map((e) => e.edgeKind)).toEqual(['call', 'call', 'cochange']);
     expect(report.itemsTotal).toBe(graph.totalNodes);
     expect(report.testGaps.map((g) => g.ref.symbol)).toEqual(['src/core.ts#tax']);
     expect(report.unresolved).toMatchObject({ count: 1 });
@@ -497,6 +594,67 @@ describe('buildPredictionReport', () => {
       fixtureContext(),
     );
     expect(meta.inputHash).toBe(a.inputHash);
+  });
+
+  it('hashes reordered but equal inputs the same, and hashes tier and warnings', () => {
+    const h = input().history!;
+    const shuffled = input({
+      diff: [...diff].reverse(),
+      history: { missingPartners: [...h.missingPartners].reverse(), files: [...h.files].reverse() },
+      tests: {
+        ...input().tests,
+        manifests: [manifestFromPackageJson('b', '{}'), ...input().tests.manifests].reverse(),
+      },
+    });
+    const withB = input({
+      tests: {
+        ...input().tests,
+        manifests: [...input().tests.manifests, manifestFromPackageJson('b', '{}')],
+      },
+    });
+    const x = buildPredictionReport(withB, fixtureContext());
+    const y = buildPredictionReport(shuffled, fixtureContext());
+    expect(JSON.stringify(y)).toBe(JSON.stringify(x));
+
+    const low = buildPredictionReport(
+      input({ meta: { ...FIXTURE_META, tier: 'low_history' } }),
+      fixtureContext(),
+    );
+    const base0 = buildPredictionReport(input(), fixtureContext());
+    expect(low.report.warnings.map((w) => w.code)).toEqual(['low_history']);
+    expect(low.inputHash).not.toBe(base0.inputHash);
+    const warned = buildPredictionReport(
+      input({
+        meta: {
+          ...FIXTURE_META,
+          tier: 'full',
+          warnings: [{ code: 'parse_timeout', message: 'slow' }],
+        },
+      }),
+      fixtureContext(),
+    );
+    expect(warned.inputHash).not.toBe(base0.inputHash);
+  });
+
+  it('never lists a changed file as a missing partner or duplicates an item', () => {
+    const { report, graph } = buildPredictionReport(
+      input({
+        history: {
+          missingPartners: [
+            { file: 'src/core.ts', partner: 'src/core.ts', support: 9, confidence: 0.9 },
+            { file: 'src/core.ts', partner: 'src/lonely.ts', support: 2, confidence: 0.3 },
+          ],
+          files: [],
+        },
+      }),
+      fixtureContext(),
+    );
+    const ids = report.items.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(graph.nodes.map((n) => n.id)).size).toBe(graph.nodes.length);
+    expect(report.items.filter((i) => i.source === 'HISTORY').map((i) => i.ref.symbol)).toEqual([
+      'src/lonely.ts',
+    ]);
   });
 
   it('collapses irrelevant items, caps the graph and adds warnings', () => {

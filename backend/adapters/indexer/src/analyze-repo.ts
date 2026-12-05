@@ -56,8 +56,10 @@ export interface ReportOptions {
   /** `owner/name`, for blob URLs and local prediction IDs. */
   repoFullName: string;
   /**
-   * History at the base commit (B3 `historyView` over the changed files, read with `asOf` = base). Absent or
-   * returning null → the history term is 0 and the report carries a warning.
+   * History at the base commit (B3 `historyView` over the changed files). Hard rule 5: the implementation must read
+   * with `asOf` = the base commit (strictly earlier history only); `analyzeRepo` cannot check this because the
+   * returned view carries no timestamps. Absent or returning null → the history term is 0 and the report carries a
+   * warning.
    */
   history?: (input: {
     baseSha: string;
@@ -184,7 +186,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
             diff,
             impact,
             history,
-            repoStats: repoStats(head.snapshot),
+            repoStats: repoStats(base.snapshot),
             weights: r.weights ?? V0_HANDSET,
             tests: await readTestConfig(
               headTree,

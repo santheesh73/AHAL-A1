@@ -1,5 +1,5 @@
 {
-  "contributionsSum": 23,
+  "contributionsSum": 20,
   "graph": {
     "edges": [
       "src/a.ts#useA -> src/legacy.ts#oldApi [call]",
@@ -11,7 +11,7 @@
       "src/b.ts#useB (0.14)"
     ]
   },
-  "inputHash": "sha256:548808d272029fef6a9c78e44f1d3a61c530a55659d9bca3295293281c8ce885",
+  "inputHash": "sha256:5b206eee5d512c15c4b8dc50695d15e7b0778ebaa7d5a031d8a6c54cc11dae83",
   "items": [
     {
       "depth": 0,
@@ -42,13 +42,13 @@
   "risk": {
     "band": "low",
     "calibrated": false,
-    "score": 23,
+    "score": 20,
     "terms": [
       {
-        "contribution": 15,
+        "contribution": 12,
         "explanation": "2 symbols depend directly on the changed code",
         "name": "fan_in",
-        "normalized": 1,
+        "normalized": 0.8571,
         "rawValue": 2
       },
       {

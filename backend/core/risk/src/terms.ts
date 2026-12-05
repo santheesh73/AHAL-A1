@@ -5,7 +5,10 @@ import type { DiffFile, ImpactItem, ImpactResult } from '@ahal/core-impact';
 
 import { TERM_NAMES } from './weights.js';
 
-/** Repository-wide distribution the `fan_in` term is ranked against (computed per indexed commit). */
+/**
+ * Repository-wide distribution the `fan_in` term is ranked against: computed on the base snapshot (the indexed
+ * commit, cacheable per commit and unaffected by the PR's own edges).
+ */
 export interface RepoStats {
   /** `log1p(direct dependents)` of every non-test symbol, ascending. */
   fanInLog1p: readonly number[];
@@ -85,11 +88,13 @@ export function computeTerms(input: TermInput): TermValue[] {
   const { impact, diff, history, repoStats: stats, testedChanged } = input;
   const all = [...impact.changed, ...impact.affected];
 
-  const direct = impact.affected.filter((i) => i.depth === 1).length;
+  // Production dependents only: tests calling the change are what test selection is for, not blast radius.
+  const direct = impact.affected.filter((i) => i.depth === 1 && !i.isTest).length;
   const fanIn: TermValue = {
     name: 'fan_in',
     rawValue: direct,
-    normalized: stats ? percentile(stats.fanInLog1p, Math.log1p(direct)) : 0,
+    // No dependents → 0, whatever share of the repository also has none (a mid-rank percentile would give > 0).
+    normalized: stats && direct > 0 ? percentile(stats.fanInLog1p, Math.log1p(direct)) : 0,
     explanation:
       direct === 0
         ? 'Nothing depends directly on the changed code'

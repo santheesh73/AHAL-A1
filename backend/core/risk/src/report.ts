@@ -148,9 +148,11 @@ export function rankEntries(
       compareStrings(a.partner, b.partner) ||
       compareStrings(a.file, b.file),
   );
+  // A changed file is not a missing partner; a partner already present as an item is confirmed, never duplicated.
+  const changedFiles = new Set(impact.changed.map((e) => e.file));
   const seen = new Set<string>();
   for (const p of partners) {
-    if (seen.has(p.partner)) continue;
+    if (seen.has(p.partner) || changedFiles.has(p.partner)) continue;
     seen.add(p.partner);
     const link = { changedFile: p.file, support: p.support, confidence: p.confidence };
     // Already statically affected: the first such item (by depth, ID) is confirmed by history too.
@@ -162,6 +164,7 @@ export function rankEntries(
       statics[0]!.cochange = link;
       continue;
     }
+    if (entries.some((e) => e.symbolId === p.partner)) continue;
     entries.push({
       symbolId: p.partner,
       name: basename(p.partner),
@@ -183,19 +186,18 @@ export function rankEntries(
 const fileRef = (file: string, ctx: ContractContext): SymbolRef =>
   toSymbolRef({ symbol: file, file, line: 1 }, ctx);
 
+/** Static path first, then the co-change link (a BOTH item shows both reasons). */
 function evidenceOf(e: RankedEntry, ctx: ContractContext): Evidence[] {
-  if (e.path.length > 0) return e.path.map((p) => toEvidence(p, ctx));
+  const out = e.path.map((p) => toEvidence(p, ctx));
   if (e.cochange)
-    return [
-      {
-        edgeKind: 'cochange',
-        resolution: null,
-        from: fileRef(e.file, ctx),
-        to: fileRef(e.cochange.changedFile, ctx),
-        cochange: { support: e.cochange.support, confidence: e.cochange.confidence },
-      },
-    ];
-  return [];
+    out.push({
+      edgeKind: 'cochange',
+      resolution: null,
+      from: fileRef(e.file, ctx),
+      to: fileRef(e.cochange.changedFile, ctx),
+      cochange: { support: e.cochange.support, confidence: e.cochange.confidence },
+    });
+  return out;
 }
 
 const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
@@ -216,18 +218,44 @@ function warningsFor(meta: PredictionMeta, impact: ImpactResult): PredictionWarn
   return [...out.values()].sort((a, b) => compareStrings(a.code, b.code));
 }
 
-/** The canonical bytes `inputHash` covers: everything the report's content depends on except `meta`. */
+/** Sorted by `key`, ties by the canonical row, so equal multisets give equal lists. */
+const byKey = <T>(items: readonly T[] | undefined, key: (t: T) => string): T[] | undefined =>
+  items &&
+  items
+    .map((t) => ({ t, k: key(t), c: canonicalJson(t) }))
+    .sort((a, b) => compareStrings(a.k, b.k) || compareStrings(a.c, b.c))
+    .map((x) => x.t);
+
+/**
+ * The canonical bytes `inputHash` covers: everything the report's content depends on — the analysis inputs plus the
+ * meta fields that change content (tier, warnings) — and nothing that varies per run (IDs, times, URLs). Input
+ * lists whose order does not matter are sorted, so a reordered but equal input hashes the same.
+ */
 export function predictionInputText(input: BuildReportInput): string {
+  const { history, tests } = input;
   return canonicalJson({
-    v: 1,
+    v: 2,
     base: input.base,
     head: input.head,
-    diff: input.diff,
+    diff: byKey(input.diff, (f) => `${f.path}\0${f.oldPath}`),
     impact: input.impact,
-    history: input.history,
+    history: history && {
+      missingPartners: byKey(history.missingPartners, (p) => `${p.file}\0${p.partner}`),
+      files: byKey(history.files, (f) => f.file),
+    },
     repoStats: input.repoStats,
     weights: input.weights,
-    tests: input.tests,
+    tests: {
+      ...tests,
+      manifests: byKey(tests.manifests, (m) => m.dir),
+      coverage: byKey(tests.coverage, (c) => `${c.testFile}\0${c.file}`),
+      workspace: tests.workspace && {
+        ...tests.workspace,
+        affectedDirs: byKey(tests.workspace.affectedDirs, (d) => d),
+      },
+    },
+    tier: input.meta.tier,
+    warnings: byKey(input.meta.warnings, (w) => `${w.code}\0${w.message}`) ?? [],
     graphLimit: input.graphLimit ?? DEFAULT_GRAPH_LIMIT,
   });
 }

@@ -17,7 +17,7 @@
       "src/server.ts#route(GET /items/{id}) (0.1633)"
     ]
   },
-  "inputHash": "sha256:63b13f223e3f9021f49256c019e293d7d066b9363d3c6595757ce0c465e00acb",
+  "inputHash": "sha256:ef6546b518a05edaf63b461384170df87acef3f12f9747a6486fb42f85e43784",
   "items": [
     {
       "depth": 0,

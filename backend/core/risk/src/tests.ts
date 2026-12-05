@@ -27,13 +27,22 @@ export interface PackageManifest {
   scripts: Readonly<Record<string, string>>;
 }
 
-/** Per-test coverage (B11): lines of `file` that `testFile` executes. */
+/**
+ * Per-test coverage (B11): lines of `file` that `testFile` executed, collected **at the base commit** (or before it:
+ * the adapter only passes maps that predate the base). Paths and line numbers are therefore old-side.
+ */
 export interface CoverageEntry {
   testFile: string;
+  /** Old-side path (before any rename in the diff). */
   file: string;
+  /** Old-side line ranges, inclusive. */
   ranges: readonly (readonly [number, number])[];
 }
 
+/**
+ * Nx / Turborepo affected projects. A test inside a package (a non-root manifest) is kept only when that package is
+ * affected; tests outside every package (root `e2e/`, …) are never narrowed away.
+ */
 export interface WorkspaceNarrowing {
   tool: 'nx' | 'turborepo';
   /** Repo-relative directories of the projects the tool considers affected. */
@@ -99,14 +108,28 @@ export function runnerOf(m: PackageManifest | undefined): Runner {
   return 'unknown';
 }
 
+/** Manifests at or above `file`, nearest first (longest directory prefix). */
+const manifestsAbove = (manifests: readonly PackageManifest[], file: string) =>
+  [...manifests]
+    .filter((m) => inDir(file, m.dir))
+    .sort((a, b) => b.dir.length - a.dir.length || compareStrings(a.dir, b.dir));
+
 /** The nearest manifest at or above `file` (longest directory prefix). */
-export function manifestFor(
+export const manifestFor = (
   manifests: readonly PackageManifest[],
   file: string,
-): PackageManifest | undefined {
-  return [...manifests]
-    .filter((m) => inDir(file, m.dir))
-    .sort((a, b) => b.dir.length - a.dir.length || compareStrings(a.dir, b.dir))[0];
+): PackageManifest | undefined => manifestsAbove(manifests, file)[0];
+
+/**
+ * Runner of `file`: the nearest manifest that names one (script or dependency), walking up to the root — monorepos
+ * often install jest / vitest only at the root.
+ */
+export function runnerFor(manifests: readonly PackageManifest[], file: string): Runner {
+  for (const m of manifestsAbove(manifests, file)) {
+    const r = runnerOf(m);
+    if (r !== 'unknown') return r;
+  }
+  return 'unknown';
 }
 
 const SAFE = /^[\w./@+=:,-]+$/;
@@ -155,24 +178,31 @@ export function selectTests(input: TestSelectionInput): TestSelectionOutput {
   for (const f of diff)
     if (f.status !== 'deleted' && testFilesAtHead.has(f.path)) viaStatic.add(f.path);
 
-  // Coverage: tests that executed a changed line (new-side ranges).
+  // Coverage (collected at the base, so old-side): tests that executed a modified or removed line. Pure insertions
+  // have no old-side line and are matched by static reach only.
   const viaCoverage = new Set<string>();
-  const addedByFile = new Map(diff.map((f) => [f.path, f.added]));
+  const removedByOldPath = new Map(
+    diff.filter((f) => f.status !== 'added').map((f) => [f.oldPath, f.removed]),
+  );
   for (const c of input.coverage ?? []) {
-    const added = addedByFile.get(c.file);
+    const removed = removedByOldPath.get(c.file);
     // A coverage entry for a test that no longer exists at the head is stale: ignored.
-    if (added && testFilesAtHead.has(c.testFile) && overlaps(added, c.ranges))
+    if (removed && testFilesAtHead.has(c.testFile) && overlaps(removed, c.ranges))
       viaCoverage.add(c.testFile);
   }
 
   let files = [...new Set([...viaStatic, ...viaCoverage])].sort(compareStrings);
   const workspace = input.workspace ?? null;
-  if (workspace) files = files.filter((f) => workspace.affectedDirs.some((d) => inDir(f, d)));
+  if (workspace)
+    files = files.filter((f) => {
+      const owner = manifestsAbove(input.manifests, f).find((m) => m.dir !== '');
+      return !owner || workspace.affectedDirs.some((d) => owner.dir === d || inDir(owner.dir, d));
+    });
 
-  const runners = new Set(files.map((f) => runnerOf(manifestFor(input.manifests, f))));
+  const runners = new Set(files.map((f) => runnerFor(input.manifests, f)));
   const runner: Runner =
     files.length === 0
-      ? runnerOf(manifestFor(input.manifests, ''))
+      ? runnerFor(input.manifests, '')
       : runners.size === 1
         ? [...runners][0]!
         : 'unknown';

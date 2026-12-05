@@ -1,5 +1,5 @@
 {
-  "contributionsSum": 29,
+  "contributionsSum": 23,
   "graph": {
     "edges": [
       "packages/web/src/page.ts#page -> packages/core/src/index.ts#total [call]",
@@ -15,7 +15,7 @@
       "packages/web/test/page.test.ts#checkPage (0.035)"
     ]
   },
-  "inputHash": "sha256:f6f4c7098f8ade5a6b967017b789aec843cbf8bdb466628e3c8762ab3734ed4c",
+  "inputHash": "sha256:431846621f0d54ed822a6338617eb6fb2730a7cea8b52f899ee31fe4f62bb8b7",
   "items": [
     {
       "depth": 0,
@@ -54,15 +54,8 @@
   "risk": {
     "band": "low",
     "calibrated": false,
-    "score": 29,
+    "score": 23,
     "terms": [
-      {
-        "contribution": 12,
-        "explanation": "3 symbols depend directly on the changed code",
-        "name": "fan_in",
-        "normalized": 0.75,
-        "rawValue": 3
-      },
       {
         "contribution": 9,
         "explanation": "Reaches 2 routes, jobs or exported APIs",
@@ -71,17 +64,17 @@
         "rawValue": 2
       },
       {
-        "contribution": 4,
+        "contribution": 8,
+        "explanation": "1 symbol depends directly on the changed code",
+        "name": "fan_in",
+        "normalized": 0.5,
+        "rawValue": 1
+      },
+      {
+        "contribution": 3,
         "explanation": "Impact propagates 2 levels",
         "name": "depth",
         "normalized": 0.3333,
-        "rawValue": 2
-      },
-      {
-        "contribution": 2,
-        "explanation": "2 lines changed in 1 file",
-        "name": "size",
-        "normalized": 0.159,
         "rawValue": 2
       },
       {
@@ -90,6 +83,13 @@
         "name": "uncertainty",
         "normalized": 0.2277,
         "rawValue": 1
+      },
+      {
+        "contribution": 1,
+        "explanation": "2 lines changed in 1 file",
+        "name": "size",
+        "normalized": 0.159,
+        "rawValue": 2
       },
       {
         "contribution": 0,
