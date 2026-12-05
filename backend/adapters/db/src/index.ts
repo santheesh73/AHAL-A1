@@ -2,3 +2,4 @@
 export * from './client.js';
 export * from './tenant.js';
 export * from './graph-store.js';
+export * from './backtest-store.js';

@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@ahal/config": "workspace:*",
+    "@ahal/contracts": "workspace:*",
     "@ahal/core-graph": "workspace:*",
     "@ahal/errors": "workspace:*",
     "drizzle-orm": "0.45.4",
