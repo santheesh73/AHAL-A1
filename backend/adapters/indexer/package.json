@@ -24,6 +24,7 @@
     "fixtures": "tsx --conditions=@ahal/source scripts/fixtures.ts"
   },
   "dependencies": {
+    "@ahal/contracts": "workspace:*",
     "@ahal/core-graph": "workspace:*",
     "@ahal/core-impact": "workspace:*",
     "@ahal/core-parser": "workspace:*",
