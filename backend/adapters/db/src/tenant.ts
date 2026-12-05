@@ -1,0 +1,84 @@
+// Tenant isolation (ADR 0010): one Postgres schema per installation, selected per transaction with
+// `SET LOCAL search_path`. Nothing outside `withTenant` ever sees tenant tables, and the schema name is derived
+// from a validated installation ID, never from free text.
+import { readdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+import type pg from 'pg';
+
+import { tenantSchemaName, type DbClient } from './client.js';
+
+/** Folder with the per-tenant SQL migrations (same relative location from src/ and dist/). */
+export const TENANT_MIGRATIONS_FOLDER = fileURLToPath(
+  new URL('../tenant-migrations', import.meta.url),
+);
+
+/** A connection inside a tenant transaction: unqualified table names resolve to the tenant's schema. */
+export type TenantTx = pg.PoolClient;
+
+const quoteSchema = (installationId: string): string => `"${tenantSchemaName(installationId)}"`;
+
+async function inTransaction<T>(
+  client: DbClient,
+  fn: (tx: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  const tx = await client.pool.connect();
+  try {
+    await tx.query('BEGIN');
+    const result = await fn(tx);
+    await tx.query('COMMIT');
+    return result;
+  } catch (error) {
+    await tx.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    tx.release();
+  }
+}
+
+/** Runs `fn` in one transaction whose `search_path` is the installation's schema, then `public`. */
+export async function withTenant<T>(
+  client: DbClient,
+  installationId: string,
+  fn: (tx: TenantTx) => Promise<T>,
+): Promise<T> {
+  const schema = quoteSchema(installationId);
+  return await inTransaction(client, async (tx) => {
+    await tx.query(`SET LOCAL search_path TO ${schema}, public`);
+    return fn(tx);
+  });
+}
+
+/** Applies pending tenant migrations to an existing tenant schema; returns the names applied now. */
+export async function migrateTenant(client: DbClient, installationId: string): Promise<string[]> {
+  const schema = quoteSchema(installationId);
+  const files = (await readdir(TENANT_MIGRATIONS_FOLDER)).filter((f) => f.endsWith('.sql')).sort();
+  return inTransaction(client, async (tx) => {
+    // One migrator per schema at a time.
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tenant-migrate:${schema}`]);
+    await tx.query(`SET LOCAL search_path TO ${schema}, public`);
+    await tx.query(
+      'CREATE TABLE IF NOT EXISTS tenant_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
+    );
+    const done = new Set(
+      (await tx.query<{ name: string }>('SELECT name FROM tenant_migrations')).rows.map(
+        (r) => r.name,
+      ),
+    );
+    const applied: string[] = [];
+    for (const name of files) {
+      if (done.has(name)) continue;
+      await tx.query(await readFile(`${TENANT_MIGRATIONS_FOLDER}/${name}`, 'utf8'));
+      await tx.query('INSERT INTO tenant_migrations (name) VALUES ($1)', [name]);
+      applied.push(name);
+    }
+    return applied;
+  });
+}
+
+/** Creates the tenant's schema (idempotent) and brings it up to date. */
+export async function createTenantSchema(client: DbClient, installationId: string): Promise<void> {
+  const schema = quoteSchema(installationId);
+  await client.pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+  await migrateTenant(client, installationId);
+}

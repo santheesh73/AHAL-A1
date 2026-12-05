@@ -4,7 +4,9 @@ import {
   createTenantSchema,
   MIGRATIONS_FOLDER,
   schema,
+  TENANT_MIGRATIONS_FOLDER,
   tenantSchemaName,
+  withTenant,
   type DbClient,
 } from './index.js';
 
@@ -17,9 +19,18 @@ describe('@ahal/db', () => {
     expect(MIGRATIONS_FOLDER).toMatch(/adapters\/db\/migrations$/);
   });
 
-  it('derives tenant schema names and stubs tenant creation', async () => {
+  it('derives tenant schema names and rejects anything that is not an installation ID', async () => {
     expect(tenantSchemaName('inst_01JD8Y3A1B2C')).toBe('tenant_inst_01jd8y3a1b2c');
     expect(() => tenantSchemaName('x; drop table users')).toThrow();
-    await expect(createTenantSchema({} as DbClient, 'inst_01JD8Y3A1B2C')).rejects.toThrow(/B2\/B6/);
+    await expect(createTenantSchema({} as DbClient, 'x"; drop schema public')).rejects.toThrow(
+      /invalid installation id/,
+    );
+    await expect(withTenant({} as DbClient, "inst_';--", () => Promise.resolve(1))).rejects.toThrow(
+      /invalid installation id/,
+    );
+  });
+
+  it('keeps per-tenant SQL in a folder next to the public migrations', () => {
+    expect(TENANT_MIGRATIONS_FOLDER).toMatch(/adapters\/db\/tenant-migrations$/);
   });
 });

@@ -209,6 +209,9 @@ importers:
       '@ahal/config':
         specifier: workspace:*
         version: link:../../lib/config
+      '@ahal/core-graph':
+        specifier: workspace:*
+        version: link:../../core/graph
       '@ahal/errors':
         specifier: workspace:*
         version: link:../../lib/errors

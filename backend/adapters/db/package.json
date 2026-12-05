@@ -13,7 +13,8 @@
   },
   "files": [
     "dist",
-    "migrations"
+    "migrations",
+    "tenant-migrations"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -26,6 +27,7 @@
   },
   "dependencies": {
     "@ahal/config": "workspace:*",
+    "@ahal/core-graph": "workspace:*",
     "@ahal/errors": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
