@@ -77,7 +77,10 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
   program
     .command('analyze')
     .description('Compute the structural blast radius of a diff in a local git repository')
-    .requiredOption('--repo <path>', 'path of a local git repository (not modified)')
+    .requiredOption(
+      '--repo <path>',
+      'path of a local git repository (read-only apart from temporary git worktrees, removed afterwards)',
+    )
     .requiredOption('--base <rev>', 'base revision (sha, branch or tag)')
     .requiredOption('--head <rev>', 'head revision')
     .option('--json', 'print the canonical JSON report instead of text')
@@ -111,7 +114,10 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
   program
     .command('index')
     .description('Index one commit of a local git repository into a graph snapshot')
-    .requiredOption('--repo <path>', 'path of a local git repository (not modified)')
+    .requiredOption(
+      '--repo <path>',
+      'path of a local git repository (read-only apart from temporary git worktrees, removed afterwards)',
+    )
     .requiredOption('--commit <rev>', 'revision to index')
     .option('--out <file>', 'write the canonical snapshot JSON here')
     .option('--install', 'install dependencies first (executes the repo package manager)')

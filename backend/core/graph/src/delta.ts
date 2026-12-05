@@ -91,3 +91,36 @@ export function replaceFiles(
     [...base.edges.filter((e) => !files.has(fileOfSymbolId(e.src))), ...fragment.edges],
   );
 }
+
+/**
+ * Files in the same inheritance component as `files`: joined through a class whose parent type lives in another
+ * file, in either direction, transitively. Dispatch edges (parent member → overriding member) are written while
+ * parsing the *child* file but belong to the *parent* file, so splicing one file of a hierarchy without the rest
+ * leaves stale or missing edges (a changed child needs its parent's edges rebuilt, and that needs every sibling).
+ * Deliberately over-inclusive: any class-sourced call edge to a class or export in another file counts.
+ */
+export function inheritanceNeighbours(
+  snapshot: GraphSnapshot,
+  files: ReadonlySet<string>,
+): Set<string> {
+  const kindOf = new Map(snapshot.symbols.map((s) => [s.id, s.kind]));
+  const links: [string, string][] = [];
+  for (const e of snapshot.edges) {
+    if (e.dst === null || e.kind !== 'call' || kindOf.get(e.src) !== 'class') continue;
+    const dstKind = kindOf.get(e.dst);
+    if (dstKind !== 'class' && dstKind !== 'export') continue;
+    const [from, to] = [fileOfSymbolId(e.src), fileOfSymbolId(e.dst)];
+    if (from !== to) links.push([from, to]);
+  }
+  const reached = new Set(files);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [from, to] of links) {
+      if (reached.has(from) !== reached.has(to)) {
+        reached.add(from).add(to);
+        grew = true;
+      }
+    }
+  }
+  return new Set([...reached].filter((f) => !files.has(f)));
+}

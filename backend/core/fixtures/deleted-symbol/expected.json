@@ -86,10 +86,35 @@
       "dynamic_import": 0,
       "eval": 0,
       "parse_timeout": 0,
-      "unsupported_syntax": 0,
+      "unsupported_syntax": 4,
       "untyped_any": 0
     },
-    "count": 0,
-    "samples": []
+    "count": 4,
+    "samples": [
+      {
+        "file": "src/a.ts",
+        "line": 1,
+        "reason": "unsupported_syntax",
+        "symbol": "src/a.ts"
+      },
+      {
+        "file": "src/a.ts",
+        "line": 4,
+        "reason": "unsupported_syntax",
+        "symbol": "src/a.ts#useA"
+      },
+      {
+        "file": "src/b.ts",
+        "line": 1,
+        "reason": "unsupported_syntax",
+        "symbol": "src/b.ts"
+      },
+      {
+        "file": "src/b.ts",
+        "line": 4,
+        "reason": "unsupported_syntax",
+        "symbol": "src/b.ts#useB"
+      }
+    ]
   }
 }

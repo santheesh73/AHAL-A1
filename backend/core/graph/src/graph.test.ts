@@ -8,6 +8,7 @@ import {
   canonicalJson,
   compareEdges,
   diffGraphs,
+  inheritanceNeighbours,
   isEmptyDelta,
   normalizeDelta,
   normalizeSnapshot,
@@ -288,5 +289,37 @@ describe('replaceFiles', () => {
       'base',
     );
     expect(canonicalJson(same)).toBe(canonicalJson(base));
+  });
+});
+
+describe('inheritanceNeighbours', () => {
+  const symbols = [
+    sym('repo.ts#Repo', { kind: 'export' }),
+    sym('sql.ts#SqlRepo', { kind: 'class' }),
+    sym('mem.ts#MemRepo', { kind: 'class' }),
+    sym('other.ts#Other', { kind: 'class' }),
+    sym('other.ts#run', { kind: 'function' }),
+  ];
+  const snapshot = normalizeSnapshot('s', symbols, [
+    edge('sql.ts#SqlRepo', 'repo.ts#Repo'),
+    edge('mem.ts#MemRepo', 'repo.ts#Repo'),
+    edge('other.ts#run', 'repo.ts#Repo'), // a function using the type is not inheritance
+    edge('sql.ts#SqlRepo', null),
+  ]);
+
+  it('follows a hierarchy in both directions and through its siblings', () => {
+    expect([...inheritanceNeighbours(snapshot, new Set(['sql.ts']))].sort()).toEqual([
+      'mem.ts',
+      'repo.ts',
+    ]);
+    expect([...inheritanceNeighbours(snapshot, new Set(['repo.ts']))].sort()).toEqual([
+      'mem.ts',
+      'sql.ts',
+    ]);
+  });
+
+  it('ignores files outside any hierarchy and returns nothing for unrelated seeds', () => {
+    expect(inheritanceNeighbours(snapshot, new Set(['other.ts'])).size).toBe(0);
+    expect(inheritanceNeighbours(snapshot, new Set()).size).toBe(0);
   });
 });

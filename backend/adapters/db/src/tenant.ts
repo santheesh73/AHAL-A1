@@ -36,15 +36,27 @@ async function inTransaction<T>(
   }
 }
 
+/**
+ * Points the transaction at the tenant's schema. A missing schema is an error: `SET search_path` accepts one that does
+ * not exist and every statement would then fall through to `public`.
+ */
+async function useTenantSchema(tx: pg.PoolClient, installationId: string): Promise<void> {
+  const name = tenantSchemaName(installationId);
+  const { rowCount } = await tx.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [name]);
+  if (!rowCount)
+    throw new Error(`tenant schema ${name} does not exist (call createTenantSchema first)`);
+  await tx.query(`SET LOCAL search_path TO ${quoteSchema(installationId)}, public`);
+}
+
 /** Runs `fn` in one transaction whose `search_path` is the installation's schema, then `public`. */
 export async function withTenant<T>(
   client: DbClient,
   installationId: string,
   fn: (tx: TenantTx) => Promise<T>,
 ): Promise<T> {
-  const schema = quoteSchema(installationId);
+  quoteSchema(installationId); // rejects an invalid ID before a connection is taken
   return await inTransaction(client, async (tx) => {
-    await tx.query(`SET LOCAL search_path TO ${schema}, public`);
+    await useTenantSchema(tx, installationId);
     return fn(tx);
   });
 }
@@ -56,7 +68,7 @@ export async function migrateTenant(client: DbClient, installationId: string): P
   return inTransaction(client, async (tx) => {
     // One migrator per schema at a time.
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tenant-migrate:${schema}`]);
-    await tx.query(`SET LOCAL search_path TO ${schema}, public`);
+    await useTenantSchema(tx, installationId);
     await tx.query(
       'CREATE TABLE IF NOT EXISTS tenant_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
     );

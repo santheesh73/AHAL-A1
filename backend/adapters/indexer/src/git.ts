@@ -102,7 +102,20 @@ export async function prefetchBlobs(
 
 /** `git diff -U0 -M` between two commits (input for the diff reader). */
 export const diffU0 = (dir: string, from: string, to: string) =>
-  git(dir, ['diff', '-U0', '-M', '--no-color', '--no-ext-diff', from, to]);
+  git(dir, [
+    'diff',
+    '-U0',
+    '-M',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-relative',
+    // The reader expects `a/` and `b/` headers; the user's `diff.noprefix` / `diff.mnemonicPrefix` must not change them.
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
+    from,
+    to,
+  ]);
 
 export const changedPaths = async (dir: string, from: string, to: string) =>
   (await git(dir, ['diff', '--name-only', '-M', from, to])).split('\n').filter(Boolean);

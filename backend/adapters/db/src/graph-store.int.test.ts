@@ -152,6 +152,33 @@ describe('graph store against Postgres 16', () => {
     );
   });
 
+  it('refuses a tenant that has no schema instead of falling through to public', async () => {
+    await expect(
+      withTenant(client, 'inst_01JD8Y3A1B2E', (tx) => tx.query('SELECT 1')),
+    ).rejects.toThrow(/does not exist/);
+    await expect(migrateTenant(client, 'inst_01JD8Y3A1B2E')).rejects.toThrow(/does not exist/);
+    const { rows } = await client.pool.query(
+      "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('symbols', 'edges', 'repos', 'tenant_migrations')",
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('refuses a delta whose supplied base is not the stored snapshot', async () => {
+    const REPO3 = { id: 'repo_base', fullName: 'acme/base', defaultBranch: 'main' };
+    await withTenant(client, TENANT_A, async (tx) => {
+      await upsertRepo(tx, REPO3);
+      await saveSnapshot(tx, { repoId: REPO3.id, snapshot: snapshot('b0', 0) });
+      await expect(
+        saveSnapshot(tx, {
+          repoId: REPO3.id,
+          snapshot: snapshot('b1', 1),
+          baseCommitSha: 'b0',
+          base: snapshot('b0', 2),
+        }),
+      ).rejects.toThrow(/supplied base differs/);
+    });
+  });
+
   it('rolls back a failed tenant transaction', async () => {
     await expect(
       withTenant(client, TENANT_B, async (tx) => {

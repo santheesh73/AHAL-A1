@@ -18,7 +18,9 @@ are isolated, and what must never be stored. A large repository has tens of thou
    files in `adapters/db/tenant-migrations/` inside it. `withTenant(client, installationId, fn)` runs `fn` in a
    transaction that starts with `SET LOCAL search_path TO tenant_<id>, public`. The name is validated before it is
    used and the setting is transaction-local, so a pooled connection never carries a tenant into the next job.
-   Without a tenant scope the tenant tables do not exist (tested). `public` keeps only cross-tenant tables.
+   A tenant whose schema does not exist is an error, not a silent fall-through to `public` (tested). Without a tenant
+   scope the tenant tables do not exist (tested). `public` keeps only cross-tenant tables. Isolation is by
+   `search_path` on one database role, i.e. by convention in the adapter; a role per tenant is a B9 hardening item.
 2. **Snapshots are full or delta.** `graph_snapshots` has `base_snapshot_id` and `chain_depth`; a CHECK ties them
    together (`base IS NULL ⇔ depth = 0`). A *full* snapshot stores every symbol and edge with `op = 'add'`. A *delta*
    stores only the difference to its base: symbols and edges with `op = 'add' | 'update' | 'remove'`.
@@ -66,5 +68,9 @@ are isolated, and what must never be stored. A large repository has tens of thou
   state (`FileSites`) of unchanged files is not persisted, so `indexChanged` re-parses the head tree syntactically and
   emits only the changed files (2–3 s on trpc, mostly parsing). Persisting a per-file cache would cut that; it is a
   B6 optimisation and would be stored outside the graph tables.
+- A snapshot derived by `indexChanged` (base + changed files) is a function of the base as well as the head, so it
+  must not be stored under the head commit's identity as if it were a full index of that commit (the table keeps
+  `UNIQUE (repo_id, commit_sha)`). Only full indexes of default-branch commits are stored; PR-time heads are computed
+  on demand. `saveSnapshot` refuses a supplied base that differs from the stored one.
 - `commits` is a minimal registry here; B3 extends it with history columns in a later tenant migration. Tenant
   migrations are append-only and applied per schema, in file order, idempotently.

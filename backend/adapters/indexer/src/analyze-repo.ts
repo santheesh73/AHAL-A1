@@ -1,8 +1,9 @@
 // analyzeRepo: `ahal analyze` as a library call — two worktrees, the base index, the head refresh, the impact.
-// The checkout is only read; repository code runs only when `install` is set (see IndexOptions.install).
+// The repository is only read (apart from temporary git worktrees, removed afterwards); its code runs only when `install` is set (see IndexOptions.install).
 import { join } from 'node:path';
 
 import {
+  changedSets,
   computeImpact,
   parseUnifiedDiff,
   type DiffFile,
@@ -59,20 +60,6 @@ const resolveSha = async (repo: string, rev: string): Promise<string> => {
   return out.trim();
 };
 
-/** Paths in the head tree that were added or modified, and paths the base had that the head no longer has. */
-export function changedSets(diff: readonly DiffFile[]): { changed: string[]; removed: string[] } {
-  const changed = new Set<string>();
-  const removed = new Set<string>();
-  for (const f of diff) {
-    if (f.status === 'deleted') removed.add(f.oldPath);
-    else {
-      changed.add(f.path);
-      if (f.status === 'renamed') removed.add(f.oldPath);
-    }
-  }
-  return { changed: [...changed].sort(), removed: [...removed].sort() };
-}
-
 export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeRepoResult> {
   const started = now();
   let t = now();
@@ -86,10 +73,11 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
     const baseTree = join(dir, 'base');
     const headTree = join(dir, 'head');
     t = now();
-    await addWorktree(options.repo, baseTree, baseSha);
-    await addWorktree(options.repo, headTree, headSha);
-    const checkoutMs = now() - t;
+    let checkoutMs: number;
     try {
+      await addWorktree(options.repo, baseTree, baseSha);
+      await addWorktree(options.repo, headTree, headSha);
+      checkoutMs = now() - t;
       const shared = {
         ...(options.scip === undefined ? {} : { scip: options.scip }),
         ...(options.parser ? { parser: options.parser } : {}),
@@ -105,6 +93,10 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
       t = now();
       const diffText = await diffU0(options.repo, baseSha, headSha);
       const diff = parseUnifiedDiff(diffText);
+      // A diff with file headers that parses to nothing means the headers were not in the expected shape;
+      // an empty blast radius would then be indistinguishable from "nothing changed".
+      if (diff.length === 0 && /^diff --git /m.test(diffText))
+        throw new Error('the diff has file headers that could not be read');
       const diffMs = now() - t;
 
       const head = await indexChanged(headTree, changedSets(diff), base, {
@@ -141,8 +133,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         stats: { base: base.stats, head: head.stats, diffFiles: diff.length },
       };
     } finally {
-      await removeWorktree(options.repo, baseTree).catch(() => undefined);
-      await removeWorktree(options.repo, headTree).catch(() => undefined);
+      await cleanupWorktrees(options.repo, [baseTree, headTree]);
     }
   }, 'ahal-analyze-');
 }
@@ -159,11 +150,20 @@ export async function indexCommit(
   const commitSha = await resolveSha(repo, rev);
   return withJobDir(async (dir) => {
     const tree = join(dir, 'tree');
-    await addWorktree(repo, tree, commitSha);
     try {
+      await addWorktree(repo, tree, commitSha);
       return await indexRepo(tree, { ...options, commitSha });
     } finally {
-      await removeWorktree(repo, tree).catch(() => undefined);
+      await cleanupWorktrees(repo, [tree]);
     }
   }, 'ahal-index-');
+}
+
+/**
+ * Removes worktrees and prunes their registrations from the repository's `.git/worktrees`, also when one of them
+ * was never created (a failed `worktree add`) or the job directory is already gone.
+ */
+async function cleanupWorktrees(repo: string, trees: readonly string[]): Promise<void> {
+  for (const tree of trees) await removeWorktree(repo, tree).catch(() => undefined);
+  await git(repo, ['worktree', 'prune']).catch(() => undefined);
 }

@@ -43,6 +43,24 @@ function innermost(symbols: readonly GraphSymbol[], lines: readonly number[]): G
   return containing.filter((s) => size(s) === min);
 }
 
+/**
+ * One representative line per stretch of `[start, end]` in which the set of containing symbols cannot change
+ * (stretches break where a symbol starts or ends). A hunk of tens of thousands of lines then costs one lookup per
+ * symbol boundary instead of one per line.
+ */
+function representativeLines(
+  start: number,
+  end: number,
+  symbols: readonly GraphSymbol[],
+): number[] {
+  const points = new Set([start]);
+  for (const s of symbols) {
+    if (s.lineStart > start && s.lineStart <= end) points.add(s.lineStart);
+    if (s.lineEnd + 1 > start && s.lineEnd + 1 <= end) points.add(s.lineEnd + 1);
+  }
+  return [...points].sort((a, b) => a - b);
+}
+
 /** Maps a base symbol ID to its head ID when its file was renamed. */
 export function mapRenamed(id: string, oldPath: string, path: string): string {
   if (oldPath === path) return id;
@@ -88,7 +106,7 @@ export function findChanges(
 
     // Head side: added or modified lines, and the position of pure deletions.
     for (const [start, end] of file.added)
-      for (let line = start; line <= end; line++)
+      for (const line of representativeLines(start, end, newSymbols))
         for (const s of innermost(newSymbols, [line]))
           mark(s.id, baseIds.has(mapBack(s.id, file)) ? 'modified' : 'added');
     const fileNode = newSymbols.filter((s) => s.kind === 'file');
@@ -101,7 +119,7 @@ export function findChanges(
     }
     // Base side: removed or modified lines; a symbol with no head counterpart was deleted.
     for (const [start, end] of file.removed)
-      for (let line = start; line <= end; line++)
+      for (const line of representativeLines(start, end, oldSymbols))
         for (const s of innermost(oldSymbols, [line])) {
           const headId = mapRenamed(s.id, file.oldPath, file.path);
           if (headIds.has(headId)) mark(headId, 'modified');

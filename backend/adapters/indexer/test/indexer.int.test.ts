@@ -163,6 +163,19 @@ describe('indexRepo, indexChanged and analyzeRepo', () => {
     expect(await git(repo, ['worktree', 'list'])).not.toMatch(/ahal-analyze-/);
   }, 300_000);
 
+  it('is not fooled by diff.noprefix / diff.mnemonicPrefix in the repository config', async () => {
+    await git(repo, ['config', 'diff.noprefix', 'true']);
+    try {
+      const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+      expect(await diffU0(repo, second, head)).toContain('diff --git a/src/util.ts b/src/util.ts');
+      const r = await analyzeRepo({ repo, base: second, head, scip: false });
+      expect(r.diff.map((f) => f.path)).toEqual(['src/util.ts']);
+      expect(r.impact.changed.map((i) => i.symbolId)).toEqual(['src/util.ts#helper']);
+    } finally {
+      await git(repo, ['config', '--unset', 'diff.noprefix']);
+    }
+  }, 120_000);
+
   it('rejects an unknown revision before doing any work', async () => {
     await expect(analyzeRepo({ repo, base: 'nope', head: 'HEAD' })).rejects.toThrow();
   });

@@ -7,7 +7,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { replaceFiles, type GraphSnapshot } from '@ahal/core-graph';
+import type { GraphSnapshot } from '@ahal/core-graph';
+import { refreshSnapshot, type ChangedSets } from '@ahal/core-impact';
 import {
   createModuleResolver,
   createParser,
@@ -202,17 +203,14 @@ export async function indexRepo(checkout: string, options: IndexOptions): Promis
   }
 }
 
-export interface ChangedFiles {
-  /** Paths (at the head commit) of files that were added or modified. */
-  changed: readonly string[];
-  /** Paths (at the base commit) that no longer exist at the head: deleted files and rename sources. */
-  removed: readonly string[];
-}
+export type ChangedFiles = ChangedSets;
 
 /**
  * Snapshot of `checkout` (the head commit): the base snapshot with the changed files re-parsed. The whole head
- * tree is parsed syntactically for resolution context, but only the changed files contribute symbols and edges;
- * everything else — including its semantic resolutions — is carried over from the base.
+ * tree is parsed syntactically for resolution context, but only the changed files (and the files of their class
+ * hierarchies, see `refreshSnapshot`) contribute symbols and edges; everything else — including its semantic
+ * resolutions — is carried over from the base. The result is a function of the base AND the head, so it must not
+ * be stored under the head commit's identity as if it were a full index of that commit.
  */
 export async function indexChanged(
   checkout: string,
@@ -239,15 +237,16 @@ export async function indexChanged(
 
   t = now();
   const parser = options.parser ?? (await createParser(await loadGrammarBytes()));
-  const emit = new Set(files.changed.filter(isSourcePath));
-  const fragment = parseFiles(read.files, parser, {
-    modules: modulesFor(layout),
-    workspacePackages: layout.workspacePackages,
-    emit,
-    ...(options.parseConfig ? { config: options.parseConfig } : {}),
+  const snapshot = refreshSnapshot({
+    base: base.snapshot,
+    files: read.files,
+    sets: files,
+    commitSha: options.commitSha,
+    parser,
+    resolution: { workspacePackages: layout.workspacePackages, aliases: layout.aliases },
+    moduleFiles: layout.files,
+    ...(options.parseConfig ? { parseConfig: options.parseConfig } : {}),
   });
-  const replaced = new Set([...emit, ...files.removed.filter(isSourcePath)]);
-  const snapshot = replaceFiles(base.snapshot, replaced, fragment, options.commitSha);
   timings.parseMs = now() - t;
   timings.totalMs = now() - started;
   return {

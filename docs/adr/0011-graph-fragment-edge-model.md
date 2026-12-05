@@ -44,6 +44,14 @@ alone. A bidirectional edge reported every implementer as affected by every othe
 `core/fixtures/interface-dispatch`, where editing `SqlRepo.find` affects `Repo.find` at depth 1 and its caller
 `Service.get` at depth 2).
 
+**Splicing a hierarchy.** The dispatch edge is emitted while parsing the child file but its `src` is in the parent's file,
+so a PR-time refresh re-emits the whole inheritance component of the changed files (`inheritanceNeighbours`);
+otherwise a changed interface file would lose its implementers' edges and a changed implementation would keep
+stale ones. A test compares the spliced graph with a full parse of the head for every fixture.
+
+**Renames.** A pure rename changes no lines but removes the old IDs: they seed the base traversal so that importers the
+PR did not update are reported (the old IDs themselves are not).
+
 **Constructor injection** resolves `this.field.method()` through the declared type of the field or of a constructor
 parameter property (single hop, named in-repo type). Longer chains (`this.a.b.c()`) and untyped receivers are
 UNRESOLVED `untyped_any`. This also corrects B1's classifier, which counted some of these as resolved or
@@ -73,7 +81,7 @@ come with B3/B4. Core emits repo-relative references; the adapter adds `item_…
 
 ## Consequences
 
-- Reports always carry an UNRESOLVED count by reason. On trpc PR #8212 (see B2.md): 403 UNRESOLVED references sit inside
+- Reports always carry an UNRESOLVED count by reason. On trpc PR #8212 (see B2.md): 367 UNRESOLVED references sit inside
   changed or affected symbols; the blast radius is a lower bound, and says so.
 - Anything the classifier cannot name has to become an explicit reason first; adding a reason is a contract change.
 - Interface dispatch is syntactic (heritage clauses plus same member name). SCIP implementation relationships are

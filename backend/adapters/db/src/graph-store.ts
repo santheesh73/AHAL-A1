@@ -152,6 +152,13 @@ export async function saveSnapshot(tx: TenantTx, input: SaveSnapshotInput): Prom
   if (asDelta) {
     const base = input.base ?? (await loadSnapshot(tx, repoId, baseRow.commit_sha));
     if (!base) throw new Error(`base snapshot ${baseRow.commit_sha} could not be loaded`);
+    // `loadSnapshot` replays the stored chain, so the delta must be computed against exactly what is stored.
+    if (
+      input.base &&
+      snapshotHash(normalizeSnapshot(base.commitSha, base.symbols, base.edges)) !==
+        baseRow.snapshot_hash
+    )
+      throw new Error(`the supplied base differs from the stored snapshot ${baseRow.commit_sha}`);
     delta = diffGraphs(base, snapshot);
   }
   const chainDepth = asDelta ? baseRow.chain_depth + 1 : 0;

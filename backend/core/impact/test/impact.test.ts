@@ -233,6 +233,27 @@ describe('computeImpact', () => {
     expect(r.affected.map((i) => i.symbolId)).toEqual(['b.ts#handler', 'c.ts#route']);
   });
 
+  it('reports an importer the PR did not update after a pure rename', () => {
+    // a.ts moves to moved.ts with no content change; b.ts still points at the old path.
+    const moved = (id: string) => id.replace(/^a\.ts/, 'moved.ts');
+    const head = graph(
+      FILES.map((s) => (s.file === 'a.ts' ? { ...s, id: moved(s.id), file: 'moved.ts' } : s)),
+      EDGES.filter((e) => e.dst !== 'a.ts#Service.run').concat(edge('b.ts#handler', null, 6)),
+    );
+    const r = computeImpact({
+      base,
+      head,
+      diff: diffOf(
+        'diff --git a/a.ts b/moved.ts\nsimilarity index 100%\nrename from a.ts\nrename to moved.ts',
+      ),
+    });
+    expect(r.changed).toEqual([]);
+    expect(r.affected.map((i) => [i.symbolId, i.depth])).toEqual([
+      ['b.ts#handler', 1],
+      ['c.ts#route', 2],
+    ]);
+  });
+
   it('drops dependents that were themselves deleted', () => {
     const head = graph(
       FILES.filter((s) => !s.id.startsWith('b.ts#')),

@@ -133,7 +133,19 @@ export function computeImpact(input: ImpactInput): ImpactResult {
       ...touchedFiles.filter((f) => headSymbols.has(f)),
     ]),
   ].sort(compareStrings);
-  const baseSeeds = changes.filter((c) => c.change === 'deleted').map((c) => c.symbolId);
+  // A renamed file's old IDs no longer exist at the head: whatever still points at them (an importer the PR did not
+  // update) is broken by the rename. The old IDs only seed the traversal; they are not reported themselves.
+  const renamedAway = new Set(
+    diff.filter((f) => f.status === 'renamed' && f.oldPath !== f.path).map((f) => f.oldPath),
+  );
+  const baseSeeds = [
+    ...new Set([
+      ...changes.filter((c) => c.change === 'deleted').map((c) => c.symbolId),
+      ...base.symbols
+        .filter((s) => renamedAway.has(s.file) && !headSymbols.has(s.id))
+        .map((s) => s.id),
+    ]),
+  ].sort(compareStrings);
 
   const headIndex = buildReverseIndex(head.edges);
   const baseIndex = buildReverseIndex(base.edges);
@@ -203,9 +215,11 @@ export function computeImpact(input: ImpactInput): ImpactResult {
 
   // UNRESOLVED references inside reported symbols (head view, plus base view for deleted callers' siblings).
   const reported = new Set(items.map((i) => i.symbolId));
+  // Each reported symbol answers with the graph it lives in: the head's references, or the base's for a deleted one.
   const seen = new Map<string, GraphEdge>();
-  for (const e of [...headResult.unresolvedNearby, ...baseResult.unresolvedNearby])
-    if (reported.has(e.src)) seen.set(edgeKey(e), e);
+  for (const id of reported)
+    for (const e of (headSymbols.has(id) ? headIndex : baseIndex).unresolvedBySrc.get(id) ?? [])
+      seen.set(edgeKey(e), e);
   const unresolvedEdges = [...seen.values()].sort(
     (a, b) =>
       compareStrings(a.src, b.src) ||

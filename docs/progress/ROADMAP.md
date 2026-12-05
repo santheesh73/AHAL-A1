@@ -7,7 +7,7 @@ Status values: `todo` · `in-progress` · `done` · `blocked`.
 | --- | --- | --- | --- | --- |
 | B0 · Foundation & skeleton | done | `be/b0-foundation` | [B0.md](./B0.md) | `pnpm run ci`, `pnpm test:int`, `pnpm calibration:test` green; depcruise and contracts:check shown failing then passing (B0.md §Phase 5) |
 | B1 · Resolver spike | done | `be/b1-resolver-spike` | [B1.md](./B1.md) | Gate **not met** (UNRESOLVED 16.9–60.9%; pooled 33.3% with deps, 50.4% without); owner approved option A (install deps in a sandbox) on 2026-11-30 — see [ADR 0002-resolver](../adr/0002-resolver.md); cal.com residual 44.3% open |
-| B2 · Graph store + impact engine | done | `be/b2-graph-impact` | [B2.md](./B2.md) | `pnpm run ci`, `pnpm test:int` green; 12 golden fixtures, property tests, snapshot round-trip on Postgres 16; `ahal analyze` on trpc PR #8212 in 24 s (byte-identical re-run) |
+| B2 · Graph store + impact engine | done | `be/b2-graph-impact` | [B2.md](./B2.md) | `pnpm run ci`, `pnpm test:int` green; 12 golden fixtures, property tests, snapshot round-trip on Postgres 16; `ahal analyze` on trpc PR #8212 in 27 s (byte-identical re-run) |
 | B3 · History miner + SZZ | todo | — | — | — |
 | B4 · Risk score + test selection | todo | — | — | — |
 | B5 · Backtest + mutation benchmark | todo | — | — | — |
