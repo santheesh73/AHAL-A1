@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AnalyzeRepoResult, IndexedRepo } from '@ahal/indexer';
+import type { AnalyzeRepoOptions, AnalyzeRepoResult, IndexedRepo } from '@ahal/indexer';
 
+import type { HistoryDeps } from './history.js';
 import {
   buildProgram,
   FAILURE_EXIT_CODE,
@@ -99,8 +100,10 @@ const result: AnalyzeRepoResult = {
     diffMs: 3,
     headIndex: indexTimings,
     impactMs: 4,
+    reportMs: 5,
     totalMs: 50,
   },
+  report: null,
   stats: { base: indexStats, head: { ...indexStats, scipRan: false }, diffFiles: 1 },
 };
 
@@ -162,6 +165,7 @@ describe('ahal CLI', () => {
       base: 'main',
       head: 'feat',
       maxDepth: 6,
+      report: { repoFullName: 'local/repo', prNumber: 1 },
     });
     expect(r.out[0]).toContain('src/main.ts#main');
     expect(r.out[0]).toContain(
@@ -176,7 +180,7 @@ describe('ahal CLI', () => {
     const b = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y', '--json']);
     expect(a.out).toEqual(b.out);
     const parsed = JSON.parse(a.out[0]!) as Record<string, unknown>;
-    expect(Object.keys(parsed)).toEqual(['baseSha', 'headSha', 'impact', 'stats']);
+    expect(Object.keys(parsed)).toEqual(['baseSha', 'headSha', 'impact', 'prediction', 'stats']);
     expect(a.out[0]).not.toContain('Ms');
     expect(reportJson(result)).toBe(a.out[0]);
   });
@@ -220,6 +224,159 @@ describe('ahal CLI', () => {
     });
     expect(failed.code).toBe(FAILURE_EXIT_CODE);
     expect(failed.err).toEqual(['error: git rev-parse failed']);
+  });
+
+  it('analyze prints the risk, tests and gaps of the prediction report', async () => {
+    const term = (name: string, contribution: number) => ({
+      name,
+      rawValue: 1,
+      normalized: 0.5,
+      contribution,
+      explanation: `${name} says so`,
+    });
+    const ref = { symbol: 'src/util.ts#helper', file: 'src/util.ts', line: 1, url: 'https://x/y' };
+    const withReport = {
+      ...result,
+      report: {
+        inputHash: `sha256:${'0'.repeat(64)}`,
+        graph: {
+          predictionId: 'pred_0000000000',
+          nodes: [],
+          edges: [],
+          totalNodes: 0,
+          truncated: false,
+        },
+        report: {
+          risk: {
+            score: 42,
+            band: 'medium',
+            calibrated: false,
+            weightsVersion: 'v0-handset',
+            terms: [term('fan_in', 30), term('size', 12)],
+          },
+          tests: {
+            selected: [{ testId: 't.test.ts', file: 't.test.ts', name: null, via: 'static' }],
+            selectedCount: 1,
+            totalTestFiles: 3,
+            command: 'pnpm vitest run t.test.ts',
+            runner: 'vitest',
+            estMinutesSaved: null,
+            narrowedFrom: 'turborepo',
+          },
+          testGaps: [{ ref, kind: 'function' }],
+          items: [{ rank: 1, depth: 0, source: 'STATIC', ref }],
+          itemsTotal: 4,
+          warnings: [{ code: 'low_history', message: 'No history was supplied' }],
+          inputHash: `sha256:${'0'.repeat(64)}`,
+        },
+      },
+    } as unknown as AnalyzeRepoResult;
+    const r = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y'], {
+      analyzeRepo: () => Promise.resolve(withReport),
+    });
+    const text = r.out[0]!;
+    expect(text).toContain('Risk 42/100 (medium, weights v0-handset, uncalibrated)');
+    expect(text).toContain(' 30  fan_in         fan_in says so');
+    expect(text).toContain('Tests (1 of 3 test files, runner vitest, narrowed by turborepo)');
+    expect(text).toContain('  pnpm vitest run t.test.ts');
+    expect(text).toContain('Test gaps: 1');
+    expect(text).toContain('Top items (1 of 4)');
+    expect(text).toContain('warning (low_history): No history was supplied');
+    expect(r.err.join('\n')).toContain('report 5 ms');
+    const none = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y'], {
+      analyzeRepo: () =>
+        Promise.resolve({
+          ...withReport,
+          report: {
+            ...withReport.report!,
+            report: {
+              ...withReport.report!.report,
+              risk: { ...withReport.report!.report.risk, calibrated: true },
+              tests: { ...withReport.report!.report.tests, command: '', narrowedFrom: null },
+            },
+          },
+        }),
+    });
+    expect(none.out[0]).toContain('(no command)');
+    expect(none.out[0]).toContain('weights v0-handset)');
+  });
+
+  it('analyze --history reads mined history strictly before the base, and checks its flags', async () => {
+    const view = { commitCount: 700, missingPartners: [], files: [], pairs: [], links: [] };
+    const historyView = vi.fn(() => view);
+    const mined = {
+      format: 'ahal-history/1',
+      commits: [{ sha: 'b'.repeat(40), committedAt: 1234 }],
+      links: [],
+    };
+    const history = () =>
+      Promise.resolve({
+        readFile: () => Promise.resolve(JSON.stringify(mined)),
+        historyView,
+      } as unknown as HistoryDeps);
+    let got: unknown = 'not called';
+    const analyzeRepo = vi.fn(async (o: AnalyzeRepoOptions) => {
+      got = await o.report!.history!({ baseSha: 'b'.repeat(40), changedFiles: ['src/a.ts'] });
+      return result;
+    });
+    const r = await run(
+      [
+        'analyze',
+        '--repo',
+        '/r',
+        '--base',
+        'x',
+        '--head',
+        'y',
+        '--history',
+        'm.json',
+        '--pr',
+        '7',
+        '--repo-name',
+        'acme/shop',
+      ],
+      { analyzeRepo, history },
+    );
+    expect(r.code).toBe(0);
+    expect(got).toEqual({ history: view, commitCount: 700 });
+    expect(historyView).toHaveBeenCalledWith({
+      commits: mined.commits,
+      links: [],
+      asOf: { sha: 'b'.repeat(40), timestamp: 1234 },
+      changedFiles: ['src/a.ts'],
+    });
+    expect(analyzeRepo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        report: expect.objectContaining({ repoFullName: 'acme/shop', prNumber: 7 }),
+      }),
+    );
+
+    const missing = await run(
+      ['analyze', '--repo', '/r', '--base', 'x', '--head', 'y', '--history', 'm.json'],
+      {
+        history,
+        analyzeRepo: async (o) => {
+          await o.report!.history!({ baseSha: 'c'.repeat(40), changedFiles: [] });
+          return result;
+        },
+      },
+    );
+    expect(missing.err[0]).toMatch(/is not in m\.json: mine history up to it first/);
+
+    const pr = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y', '--pr', '0']);
+    expect(pr.err).toEqual(['error: --pr must be a positive integer']);
+    const name = await run([
+      'analyze',
+      '--repo',
+      '/r',
+      '--base',
+      'x',
+      '--head',
+      'y',
+      '--repo-name',
+      'nope',
+    ]);
+    expect(name.err).toEqual(['error: --repo-name must look like owner/name']);
   });
 
   it('analyze requires --repo, --base and --head', async () => {

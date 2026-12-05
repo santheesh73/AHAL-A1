@@ -12,3 +12,4 @@ export * from './env.js';
 export * from './index-repo.js';
 export * from './analyze-repo.js';
 export * from './items.js';
+export * from './report.js';

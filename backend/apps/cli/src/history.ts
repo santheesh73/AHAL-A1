@@ -76,7 +76,7 @@ const int = (v: string, name: string, min: number) => {
   return n;
 };
 
-async function readMined(deps: HistoryDeps, path: string): Promise<MinedFile> {
+export async function readMined(deps: HistoryDeps, path: string): Promise<MinedFile> {
   const mined = JSON.parse(await deps.readFile(path)) as Partial<MinedFile>;
   if (mined.format !== MINED_FORMAT) throw new Error(`${path} is not a mined history file`);
   return mined as MinedFile;

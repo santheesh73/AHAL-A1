@@ -1,7 +1,9 @@
-// analyzeRepo: `ahal analyze` as a library call — two worktrees, the base index, the head refresh, the impact.
+// analyzeRepo: `ahal analyze` as a library call — two worktrees, the base index, the head refresh, the impact and
+// (B4) the prediction report.
 // The repository is only read (apart from temporary git worktrees, removed afterwards); its code runs only when `install` is set (see IndexOptions.install).
 import { join } from 'node:path';
 
+import type { RepoTier } from '@ahal/contracts';
 import {
   changedSets,
   computeImpact,
@@ -9,6 +11,14 @@ import {
   type DiffFile,
   type ImpactResult,
 } from '@ahal/core-impact';
+import {
+  buildPredictionReport,
+  repoStats,
+  V0_HANDSET,
+  type BuildReportOutput,
+  type HistoryInput,
+  type RiskWeights,
+} from '@ahal/core-risk';
 
 import { addWorktree, diffU0, git, removeWorktree } from './git.js';
 import {
@@ -20,6 +30,13 @@ import {
   type IndexTimings,
 } from './index-repo.js';
 import { withJobDir } from './job-dir.js';
+import {
+  localPredictionIds,
+  NO_HISTORY_WARNING,
+  readTestConfig,
+  reportContext,
+  tierOf,
+} from './report.js';
 
 export interface AnalyzeRepoOptions extends Pick<
   IndexOptions,
@@ -31,6 +48,26 @@ export interface AnalyzeRepoOptions extends Pick<
   base: string;
   head: string;
   maxDepth?: number;
+  /** Build the B4 prediction report too. */
+  report?: ReportOptions;
+}
+
+export interface ReportOptions {
+  /** `owner/name`, for blob URLs and local prediction IDs. */
+  repoFullName: string;
+  /**
+   * History at the base commit (B3 `historyView` over the changed files, read with `asOf` = base). Absent or
+   * returning null → the history term is 0 and the report carries a warning.
+   */
+  history?: (input: {
+    baseSha: string;
+    changedFiles: readonly string[];
+  }) => Promise<{ history: HistoryInput; commitCount: number } | null>;
+  /** Overrides the tier derived from the history's commit count (`low_history` without history). */
+  tier?: RepoTier;
+  weights?: RiskWeights;
+  prNumber?: number;
+  graphLimit?: number;
 }
 
 export interface AnalyzeStageTimings {
@@ -40,6 +77,7 @@ export interface AnalyzeStageTimings {
   diffMs: number;
   headIndex: IndexTimings;
   impactMs: number;
+  reportMs: number;
   totalMs: number;
 }
 
@@ -48,6 +86,8 @@ export interface AnalyzeRepoResult {
   headSha: string;
   impact: ImpactResult;
   diff: DiffFile[];
+  /** Present when `options.report` was given. */
+  report: BuildReportOutput | null;
   timings: AnalyzeStageTimings;
   stats: { base: IndexStats; head: IndexStats; diffFiles: number };
 }
@@ -116,11 +156,54 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         },
       });
       const impactMs = now() - t;
+
+      t = now();
+      let report: BuildReportOutput | null = null;
+      if (options.report) {
+        const r = options.report;
+        const changedFiles = [...new Set(diff.flatMap((f) => [f.path, f.oldPath]))].sort();
+        const mined = r.history ? await r.history({ baseSha, changedFiles }) : null;
+        const history = mined?.history ?? null;
+        report = buildPredictionReport(
+          {
+            meta: {
+              ...localPredictionIds(r.repoFullName, baseSha, headSha),
+              prNumber: r.prNumber ?? 1,
+              baseSha,
+              headSha,
+              tier: r.tier ?? (mined ? tierOf(mined.commitCount) : 'low_history'),
+              status: 'completed',
+              createdAt: new Date().toISOString(),
+              durationMs: Math.round(now() - started),
+              checkRunUrl: null,
+              commentUrl: null,
+              warnings: history ? [] : [NO_HISTORY_WARNING],
+            },
+            base: base.snapshot,
+            head: head.snapshot,
+            diff,
+            impact,
+            history,
+            repoStats: repoStats(head.snapshot),
+            weights: r.weights ?? V0_HANDSET,
+            tests: await readTestConfig(
+              headTree,
+              head.layout.files,
+              head.layout.workspacePackages,
+              diff,
+            ),
+            ...(r.graphLimit ? { graphLimit: r.graphLimit } : {}),
+          },
+          reportContext(r.repoFullName, headSha),
+        );
+      }
+      const reportMs = now() - t;
       return {
         baseSha,
         headSha,
         impact,
         diff,
+        report,
         timings: {
           resolveMs,
           checkoutMs,
@@ -128,6 +211,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
           diffMs,
           headIndex: head.timings,
           impactMs,
+          reportMs,
           totalMs: now() - started,
         },
         stats: { base: base.stats, head: head.stats, diffFiles: diff.length },

@@ -7,9 +7,9 @@ import type { ContractContext } from '@ahal/core-impact';
 /** Crockford base32, the contract's ID alphabet. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-/** `item_` + 26 Crockford characters derived from sha256(snapshot-independent key): same symbol → same ID. */
-export function itemIdFor(headSha: string, symbolId: string): string {
-  const digest = createHash('sha256').update(`${headSha}\0${symbolId}`).digest();
+/** `<prefix>` + 26 Crockford characters of sha256(key): the contract's prefixed-ID shape, stable per key. */
+export function prefixedId(prefix: string, key: string): string {
+  const digest = createHash('sha256').update(key).digest();
   let bits = 0;
   let value = 0;
   let out = '';
@@ -22,8 +22,12 @@ export function itemIdFor(headSha: string, symbolId: string): string {
     }
     value &= (1 << bits) - 1;
   }
-  return `item_${out}`;
+  return `${prefix}${out}`;
 }
+
+/** `item_` + 26 Crockford characters derived from sha256(head SHA, symbol ID): same symbol → same ID. */
+export const itemIdFor = (headSha: string, symbolId: string): string =>
+  prefixedId('item_', `${headSha}\0${symbolId}`);
 
 const encodePath = (file: string) => file.split('/').map(encodeURIComponent).join('/');
 

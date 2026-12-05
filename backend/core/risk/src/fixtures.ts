@@ -26,9 +26,9 @@ export interface ReportFixtureConfig {
 const asRecord = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
-/** The fields of a `package.json` test selection reads; anything malformed is ignored, never guessed. */
-export function manifestFromPackageJson(dir: string, text: string): PackageManifest {
-  const json = asRecord(JSON.parse(text));
+/** The fields of a parsed `package.json` test selection reads; anything malformed is ignored, never guessed. */
+export function manifestFromJson(dir: string, value: unknown): PackageManifest {
+  const json = asRecord(value);
   const dependencies = ['dependencies', 'devDependencies', 'peerDependencies']
     .flatMap((k) => Object.keys(asRecord(json[k])))
     .sort(compareStrings);
@@ -37,6 +37,9 @@ export function manifestFromPackageJson(dir: string, text: string): PackageManif
     if (typeof v === 'string') scripts[k] = v;
   return { dir, dependencies: [...new Set(dependencies)], scripts };
 }
+
+export const manifestFromPackageJson = (dir: string, text: string): PackageManifest =>
+  manifestFromJson(dir, JSON.parse(text));
 
 /** Manifests and package manager of a `path → text` tree (lockfile name decides the manager). */
 export function workspaceOfTree(tree: Readonly<Record<string, string>>): {
@@ -111,7 +114,11 @@ const toFiles = (tree: Readonly<Record<string, string>>): SourceFile[] =>
     .sort((a, b) => compareStrings(a.path, b.path));
 
 /** Full report and graph of a fixture case (the adapter's contract test validates these against the schemas). */
-export function reportOfFixture(c: FixtureCase, parser: TsParser) {
+export function reportOfFixture(
+  c: FixtureCase,
+  parser: TsParser,
+  ctx: ReportContext = fixtureContext(),
+) {
   const config = c.config as ReportFixtureConfig;
   const headTree = applyUnifiedPatch(c.repo, c.diff);
   const { result, base, head, diff } = analyzeSources({
@@ -137,7 +144,7 @@ export function reportOfFixture(c: FixtureCase, parser: TsParser) {
         ...(config.workspace ? { workspace: config.workspace } : {}),
       },
     },
-    fixtureContext(),
+    ctx,
   );
 }
 

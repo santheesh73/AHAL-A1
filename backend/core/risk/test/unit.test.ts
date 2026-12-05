@@ -111,7 +111,7 @@ describe('scoreRisk', () => {
           for (const t of r.terms)
             expect(Number.isInteger(t.contribution) && t.contribution >= 0).toBe(true);
           const sum = r.terms.reduce((s, t) => s + t.contribution, 0);
-          const signal = TERM_NAMES.some((n, i) => b[i]! * z[i]! > 0);
+          const signal = TERM_NAMES.some((_, i) => b[i]! * z[i]! > 0);
           expect(sum).toBe(signal ? r.score : 0);
           if (!signal) expect(r.score).toBe(0);
           for (let i = 1; i < 7; i++) {

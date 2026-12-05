@@ -1,4 +1,5 @@
-// The `ahal` CLI. `analyze` and `index` are real (B2), `history` is B3; `backtest` stays a stub until B5 and exits with code 2.
+// The `ahal` CLI. `analyze` and `index` are real (B2; `analyze` prints the B4 prediction report), `history` is B3;
+// `backtest` stays a stub until B5 and exits with code 2.
 import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
@@ -11,7 +12,7 @@ import type {
   IndexOptions,
 } from '@ahal/indexer';
 
-import { addHistoryCommands, loadHistoryDeps, type HistoryDeps } from './history.js';
+import { addHistoryCommands, loadHistoryDeps, readMined, type HistoryDeps } from './history.js';
 import { reportJson, reportText, timingsText } from './report.js';
 
 export const NOT_IMPLEMENTED_EXIT_CODE = 2;
@@ -63,6 +64,9 @@ interface AnalyzeFlags {
   install?: boolean;
   scip?: boolean;
   maxDepth?: string;
+  repoName?: string;
+  history?: string;
+  pr?: string;
 }
 
 interface IndexFlags {
@@ -95,12 +99,33 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
     .option('--install', 'install dependencies first (executes the repo package manager)')
     .option('--no-scip', 'skip the type-aware (scip-typescript) base index')
     .option('--max-depth <n>', 'traversal depth cap, 1..6', '6')
+    .option(
+      '--repo-name <owner/name>',
+      'GitHub name, for evidence links in the report',
+      'local/repo',
+    )
+    .option(
+      '--history <file>',
+      'mined history (history backfill --out), read strictly before --base',
+    )
+    .option('--pr <n>', 'pull request number shown in the report', '1')
     .action(async (flags: AnalyzeFlags) => {
       const maxDepth = Number(flags.maxDepth);
       if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > 6) {
         io.err('error: --max-depth must be an integer from 1 to 6');
         return io.exit(FAILURE_EXIT_CODE);
       }
+      const prNumber = Number(flags.pr ?? '1');
+      if (!Number.isInteger(prNumber) || prNumber < 1) {
+        io.err('error: --pr must be a positive integer');
+        return io.exit(FAILURE_EXIT_CODE);
+      }
+      const repoFullName = flags.repoName ?? 'local/repo';
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repoFullName)) {
+        io.err('error: --repo-name must look like owner/name');
+        return io.exit(FAILURE_EXIT_CODE);
+      }
+      const historyFile = flags.history;
       if (flags.install) io.err(INSTALL_WARNING);
       try {
         const result = await deps.analyzeRepo({
@@ -110,6 +135,30 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
           maxDepth,
           ...(flags.install ? { install: true } : {}),
           ...(flags.scip === false ? { scip: false } : {}),
+          report: {
+            repoFullName,
+            prNumber,
+            ...(historyFile
+              ? {
+                  history: async ({ baseSha, changedFiles }) => {
+                    const d = await deps.history();
+                    const mined = await readMined(d, historyFile);
+                    const base = mined.commits.find((c) => c.sha === baseSha);
+                    if (!base)
+                      throw new Error(
+                        `the base commit ${baseSha.slice(0, 12)} is not in ${historyFile}: mine history up to it first`,
+                      );
+                    const view = d.historyView({
+                      commits: mined.commits,
+                      links: mined.links,
+                      asOf: { sha: baseSha, timestamp: base.committedAt },
+                      changedFiles,
+                    });
+                    return { history: view, commitCount: view.commitCount };
+                  },
+                }
+              : {}),
+          },
         });
         io.out(flags.json ? reportJson(result) : reportText(result));
         io.err(timingsText(result.timings));

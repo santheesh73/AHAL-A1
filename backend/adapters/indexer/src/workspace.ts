@@ -63,7 +63,8 @@ export function stripJsonc(text: string): string {
   return out.replace(/,(\s*[}\]])/g, '$1');
 }
 
-async function readJson(root: string, path: string): Promise<unknown> {
+/** A JSON / JSONC file inside `root` (size-capped); null when missing, too large or malformed. */
+export async function readJson(root: string, path: string): Promise<unknown> {
   const read = await readInside(root, path, MAX_CONFIG_BYTES);
   if (read.kind !== 'text') return null;
   try {
