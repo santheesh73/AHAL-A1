@@ -48,6 +48,7 @@ import {
   reverseBfs,
   summarize,
   topUnresolvedRoots,
+  unresolvedByArea,
   touchedSurvival,
   verdictFor,
   type AccuracySample,
@@ -69,6 +70,7 @@ import {
   diffU0,
   discoverPathAliases,
   discoverTsProjects,
+  discoverCustomConditions,
   discoverWorkspacePackages,
   firstParentLog,
   git,
@@ -138,8 +140,9 @@ interface Snapshot {
 
 async function readLayout(dir: string, commit: string): Promise<Layout> {
   const all = await listFiles(dir, commit);
+  const customConditions = await discoverCustomConditions(dir, all);
   const [workspacePackages, aliases] = await Promise.all([
-    discoverWorkspacePackages(dir, all),
+    discoverWorkspacePackages(dir, all, customConditions),
     discoverPathAliases(dir, all),
   ]);
   return { all, workspacePackages, aliases };
@@ -518,6 +521,7 @@ async function run(
     },
     examples: sampleExamples(snap.classified, 12),
     topUnresolvedRoots: topUnresolvedRoots([...snap.classified.values()].flat(), 15),
+    unresolvedAreas: unresolvedByArea([...snap.classified.values()].flat(), 12),
     prs: prSamples,
     accuracy,
   };

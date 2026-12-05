@@ -4,6 +4,7 @@
 import type { Agreement, Survival } from './hybrid.js';
 import {
   round4,
+  type AreaBreakdown,
   UNRESOLVED_REASONS,
   unresolvedRateOf,
   type ResolutionCounts,
@@ -96,6 +97,8 @@ export interface RepoSpikeResult {
   examples: UnresolvedExample[];
   /** Diagnostic: most frequent roots of UNRESOLVED call sites. */
   topUnresolvedRoots?: { root: string; count: number }[];
+  /** Diagnostic: where UNRESOLVED sites cluster, by directory. */
+  unresolvedAreas?: AreaBreakdown[];
   prs: PrSample[];
   accuracy: AccuracySample[];
 }
@@ -246,6 +249,22 @@ export function renderRepoSection(r: RepoSpikeResult): string {
       `**Most frequent UNRESOLVED roots:** ${r.topUnresolvedRoots.map((x) => `\`${x.root}\` ${int(x.count)}`).join(' · ')}`,
       '',
     );
+  }
+  if (r.unresolvedAreas && r.unresolvedAreas.length > 0) {
+    lines.push(
+      '**Where UNRESOLVED sites cluster (directory, unresolved of in-repo, top reason):**',
+      '',
+    );
+    lines.push(
+      '| Area | UNRESOLVED | In-repo | Rate | Top reason |',
+      '| --- | --- | --- | --- | --- |',
+    );
+    for (const a of r.unresolvedAreas) {
+      lines.push(
+        `| \`${a.area}\` | ${int(a.unresolved)} | ${int(a.inRepo)} | ${pct(ratio(a.unresolved, a.inRepo))} | ${a.topReason ?? '—'} |`,
+      );
+    }
+    lines.push('');
   }
   if (r.examples.length > 0) {
     lines.push('<details><summary>Sampled UNRESOLVED call sites</summary>', '');

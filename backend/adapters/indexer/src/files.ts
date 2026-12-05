@@ -31,7 +31,8 @@ export interface ReadResult {
   bytes: number;
 }
 
-export type InsideRead = { kind: 'text'; text: string } | { kind: 'too-large' } | { kind: 'rejected' };
+export type InsideRead =
+  { kind: 'text'; text: string } | { kind: 'too-large' } | { kind: 'rejected' };
 
 /**
  * Reads `path` under `root` only if it is a regular file (not a symlink) that really lives inside `root`.

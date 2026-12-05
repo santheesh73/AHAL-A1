@@ -151,3 +151,43 @@ export function topUnresolvedRoots(
     .sort((a, b) => b.count - a.count || compareStrings(a.root, b.root))
     .slice(0, n);
 }
+
+export interface AreaBreakdown {
+  /** First two path segments (`packages/react-query`, `examples/react`); one segment for root files. */
+  area: string;
+  inRepo: number;
+  unresolved: number;
+  /** Most frequent reason among the area's UNRESOLVED sites. */
+  topReason: UnresolvedReason | null;
+}
+
+/** UNRESOLVED sites grouped by directory area, largest first. Diagnostic; carries no source text. */
+export function unresolvedByArea(classified: readonly ClassifiedSite[], n = 12): AreaBreakdown[] {
+  const areas = new Map<
+    string,
+    { inRepo: number; unresolved: number; reasons: Map<UnresolvedReason, number> }
+  >();
+  for (const c of classified) {
+    if (c.resolution === 'EXTERNAL') continue;
+    const path = pathOfSymbol(c.site.enclosing);
+    const segments = path.split('/');
+    const area = segments.length > 1 ? segments.slice(0, 2).join('/') : path;
+    const entry = areas.get(area) ?? { inRepo: 0, unresolved: 0, reasons: new Map() };
+    entry.inRepo += 1;
+    if (c.resolution === 'UNRESOLVED' && c.reason) {
+      entry.unresolved += 1;
+      entry.reasons.set(c.reason, (entry.reasons.get(c.reason) ?? 0) + 1);
+    }
+    areas.set(area, entry);
+  }
+  return [...areas]
+    .map(([area, e]) => ({
+      area,
+      inRepo: e.inRepo,
+      unresolved: e.unresolved,
+      topReason:
+        [...e.reasons].sort((a, b) => b[1] - a[1] || compareStrings(a[0], b[0]))[0]?.[0] ?? null,
+    }))
+    .sort((a, b) => b.unresolved - a.unresolved || compareStrings(a.area, b.area))
+    .slice(0, n);
+}

@@ -30,6 +30,7 @@ const Tsconfig = z.looseObject({
     .looseObject({
       baseUrl: z.string().optional(),
       paths: z.record(z.string(), z.array(z.string())).optional(),
+      customConditions: z.array(z.string()).optional(),
     })
     .optional(),
 });
@@ -87,33 +88,51 @@ const CONDITION_ORDER = [
   'node',
 ];
 
-/** First file a conditional-exports value points to, by condition preference (`source`/`types` first). */
-export function pickExport(value: unknown): string | null {
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) {
-    for (const v of value) {
-      const hit = pickExport(v);
-      if (hit) return hit;
-    }
-    return null;
-  }
+/**
+ * Every file a conditional-exports value can point to, best first: the repository's own custom conditions
+ * (tsconfig `customConditions`, typically pointing at source), then `source`/`types`/… by the usual preference.
+ * Unknown conditions that the repository does not enable are never used (nothing guessed).
+ */
+export function pickExports(value: unknown, custom: readonly string[] = []): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap((v) => pickExports(v, custom));
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
-    for (const key of CONDITION_ORDER)
-      if (key in record) {
-        const hit = pickExport(record[key]);
-        if (hit) return hit;
-      }
+    const keys = [...custom, ...CONDITION_ORDER].filter((k, i, all) => all.indexOf(k) === i);
+    return keys.flatMap((key) => (key in record ? pickExports(record[key], custom) : []));
   }
-  return null;
+  return [];
+}
+
+/** First file a conditional-exports value points to, by condition preference (`source`/`types` first). */
+export const pickExport = (value: unknown, custom: readonly string[] = []): string | null =>
+  pickExports(value, custom)[0] ?? null;
+
+/** Union of `compilerOptions.customConditions` over every tsconfig in the checkout (sorted). */
+export async function discoverCustomConditions(
+  root: string,
+  files: readonly string[],
+): Promise<string[]> {
+  const found = new Set<string>();
+  for (const path of files.filter(
+    (f) => /(^|\/)tsconfig[^/]*\.json$/.test(f) && !f.includes('node_modules/'),
+  )) {
+    const parsed = Tsconfig.safeParse(await readJson(root, path));
+    for (const c of parsed.success ? (parsed.data.compilerOptions?.customConditions ?? []) : [])
+      found.add(c);
+  }
+  return [...found].sort();
 }
 
 /** Workspace packages with the entry files their package.json declares (ordered by preference). */
 export async function discoverWorkspacePackages(
   root: string,
   files: readonly string[],
+  customConditions: readonly string[] = [],
 ): Promise<WorkspacePackage[]> {
   const out: WorkspacePackage[] = [];
+  const present = new Set(files);
+  const exists = (path: string) => [path, `${path}.ts`, `${path}.tsx`].some((p) => present.has(p));
   for (const path of files.filter(
     (f) => /(^|\/)package\.json$/.test(f) && !f.includes('node_modules/'),
   )) {
@@ -132,7 +151,7 @@ export async function discoverWorkspacePackages(
     const rootExport = isSubpathMap ? (exportsField as Record<string, unknown>)['.'] : exportsField;
     const entries = [
       pkg.source,
-      pickExport(rootExport),
+      ...pickExports(rootExport, customConditions),
       pkg.types,
       pkg.typings,
       pkg.module,
@@ -144,8 +163,9 @@ export async function discoverWorkspacePackages(
     if (isSubpathMap) {
       for (const [key, value] of Object.entries(exportsField as Record<string, unknown>)) {
         if (key === '.' || !key.startsWith('./')) continue;
-        const target = pickExport(value);
-        if (target) subpaths[key] = within(dir, target);
+        const candidates = pickExports(value, customConditions).map((t) => within(dir, t));
+        const target = candidates.find(exists) ?? candidates[0];
+        if (target) subpaths[key] = target;
       }
     }
     out.push({ name, dir, entries: [...new Set(entries)], subpaths });

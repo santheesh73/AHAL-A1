@@ -17,6 +17,8 @@ import {
   parseVmHwm,
   parseYarnPath,
   pickExport,
+  pickExports,
+  discoverCustomConditions,
   prNumberFromSubject,
   readSourceFiles,
   shellQuote,
@@ -95,6 +97,71 @@ describe('pure helpers', () => {
     expect(pickExport([{ node: './n.js' }, './fallback.js'])).toBe('./n.js');
     expect(pickExport({ browser: './b.js' })).toBeNull();
     expect(pickExport(null)).toBeNull();
+  });
+
+  it("prefers the repository's own custom conditions and lists every candidate", () => {
+    const value = {
+      '@acme/source': './src/index.ts',
+      types: './dist/index.d.ts',
+      default: './dist/index.mjs',
+    };
+    expect(pickExport(value)).toBe('./dist/index.d.ts'); // an unknown condition is never guessed
+    expect(pickExport(value, ['@acme/source'])).toBe('./src/index.ts');
+    expect(pickExports(value, ['@acme/source'])).toEqual([
+      './src/index.ts',
+      './dist/index.d.ts',
+      './dist/index.mjs',
+    ]);
+    expect(pickExports(value, ['@acme/source', 'types'])).toEqual([
+      './src/index.ts',
+      './dist/index.d.ts',
+      './dist/index.mjs',
+    ]);
+    expect(pickExports(undefined)).toEqual([]);
+  });
+
+  it('collects customConditions from every tsconfig and prefers sources that exist', async () => {
+    await withJobDir(async (root) => {
+      await mkdir(join(root, 'packages/ui'), { recursive: true });
+      await writeFile(
+        join(root, 'tsconfig.json'),
+        '{ "compilerOptions": { "customConditions": ["@acme/source"] } }',
+      );
+      await writeFile(
+        join(root, 'packages/ui/tsconfig.json'),
+        '{ "compilerOptions": { "customConditions": ["@acme/dev", "@acme/source"] } }',
+      );
+      await writeFile(
+        join(root, 'packages/ui/package.json'),
+        JSON.stringify({
+          name: '@acme/ui',
+          types: 'dist/index.d.ts',
+          exports: {
+            '.': { '@acme/source': './src/index.ts', types: './dist/index.d.ts' },
+            './internal': { '@acme/source': './src/internal.ts', types: './dist/internal.d.ts' },
+            './legacy': { types: './dist/legacy.d.ts', default: './dist/legacy.js' },
+          },
+        }),
+      );
+      const files = [
+        'tsconfig.json',
+        'packages/ui/tsconfig.json',
+        'packages/ui/package.json',
+        'packages/ui/src/index.ts',
+        'packages/ui/src/internal.ts',
+      ];
+      const conditions = await discoverCustomConditions(root, files);
+      expect(conditions).toEqual(['@acme/dev', '@acme/source']);
+      const [ui] = await discoverWorkspacePackages(root, files, conditions);
+      expect(ui?.entries?.[0]).toBe('packages/ui/src/index.ts');
+      expect(ui?.subpaths).toEqual({
+        './internal': 'packages/ui/src/internal.ts',
+        './legacy': 'packages/ui/dist/legacy.d.ts',
+      });
+      expect((await discoverWorkspacePackages(root, files))[0]?.entries?.[0]).toBe(
+        'packages/ui/dist/index.d.ts',
+      );
+    });
   });
 
   it('discovers TS projects: workspace packages with a tsconfig, plus the root', () => {
