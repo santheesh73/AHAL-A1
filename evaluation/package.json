@@ -4,15 +4,38 @@
   "private": true,
   "type": "module",
   "description": "AHAL benchmark: time-cutoff backtests, baselines, mutation labels, published reports (milestone B5).",
+  "exports": {
+    ".": {
+      "@ahal/source": "./index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "bin": {
     "ahal-bench": "./bin/bench.mjs"
   },
   "scripts": {
-    "bench": "node bin/bench.mjs",
-    "lint": "eslint ."
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "bench": "node bin/bench.mjs"
+  },
+  "dependencies": {
+    "@ahal/contracts": "workspace:*",
+    "@ahal/history": "workspace:*"
   },
   "devDependencies": {
     "@ahal/eslint-config": "workspace:*",
-    "eslint": "10.16.0"
+    "@ahal/tsconfig": "workspace:*",
+    "@ahal/vitest-config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "fast-check": "4.11.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
   }
 }

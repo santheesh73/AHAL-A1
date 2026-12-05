@@ -1,0 +1,10 @@
+{
+  "extends": "@ahal/tsconfig/node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "customConditions": []
+  },
+  "include": ["index.ts", "harness", "baselines", "mutation"],
+  "exclude": ["**/*.test.ts"]
+}
