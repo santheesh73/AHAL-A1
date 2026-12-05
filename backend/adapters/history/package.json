@@ -19,7 +19,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:int": "vitest run --config vitest.int.config.ts"
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "bench:backfill": "tsx --conditions=@ahal/source scripts/bench-backfill.ts"
   },
   "dependencies": {
     "@ahal/db": "workspace:*",

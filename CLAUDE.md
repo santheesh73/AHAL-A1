@@ -30,6 +30,10 @@ docker compose -f infra/docker-compose.yml up -d
 pnpm --filter @ahal/indexer spike --repo <name> --mode no-deps|with-deps   (B1 resolver spike; --report re-renders)
 node backend/apps/cli/dist/bin.js analyze --repo <path> --base <rev> --head <rev> [--json] [--no-scip] [--install]   (B2; build first; --install runs the repo's package manager)
 node backend/apps/cli/dist/bin.js index --repo <path> --commit <rev> [--out snapshot.json]
+node backend/apps/cli/dist/bin.js history backfill --repo <full clone> [--out mined.json] [--github owner/repo]   (B3; GITHUB_TOKEN optional)
+node backend/apps/cli/dist/bin.js history view --in mined.json --as-of <sha> [--file <path>...]   (reads only history before --as-of)
+node backend/apps/cli/dist/bin.js history audit export --in mined.json --out audit.csv [--repo-url <url>] | history audit score --in audit.csv
+pnpm --filter @ahal/history bench:backfill --repo <full clone>   (end-to-end backfill timing on a throwaway Postgres)
 
 ## Definition of done
 Tests added; golden fixtures (backend/core/fixtures) updated only with a reason in the PR/commit message; CI green; ADR written for any architecture change.
