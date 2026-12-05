@@ -355,9 +355,9 @@ describe('history mining (git + Postgres)', () => {
       issues: fakeIssues(),
     });
     expect(old.stale).toBe(true);
-    expect(await withTenant(db, 'inst_01JD8Y3A1B2T', (tx) => loadHistoryState(tx, REPO.id))).toEqual(
-      before,
-    );
+    expect(
+      await withTenant(db, 'inst_01JD8Y3A1B2T', (tx) => loadHistoryState(tx, REPO.id)),
+    ).toEqual(before);
 
     // Rewrite main in R' (drop the last commit, add another): the stored head is no longer on the line.
     ext.repo.git(['reset', '--quiet', '--hard', 'HEAD~1']);
