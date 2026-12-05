@@ -1,0 +1,207 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "app/api/cost/route.ts",
+            "line": 4,
+            "symbol": "app/api/cost/route.ts#GET"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/service.ts",
+            "line": 1,
+            "symbol": "src/service.ts#price"
+          }
+        }
+      ],
+      "file": "app/api/cost/route.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "GET",
+      "symbolId": "app/api/cost/route.ts#GET"
+    },
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/server.ts",
+            "line": 11,
+            "symbol": "src/server.ts#route(POST /items)"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/service.ts",
+            "line": 1,
+            "symbol": "src/service.ts#price"
+          }
+        }
+      ],
+      "file": "src/server.ts",
+      "isChanged": false,
+      "isPublicSurface": true,
+      "isTest": false,
+      "kind": "route",
+      "line": 10,
+      "name": "POST /items",
+      "symbolId": "src/server.ts#route(POST /items)"
+    },
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/server.ts",
+            "line": 6,
+            "symbol": "src/server.ts#show"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/service.ts",
+            "line": 1,
+            "symbol": "src/service.ts#price"
+          }
+        }
+      ],
+      "file": "src/server.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 5,
+      "name": "show",
+      "symbolId": "src/server.ts#show"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "app/api/cost/route.ts",
+            "line": 4,
+            "symbol": "app/api/cost/route.ts#GET"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/service.ts",
+            "line": 1,
+            "symbol": "src/service.ts#price"
+          }
+        },
+        {
+          "edgeKind": "route",
+          "from": {
+            "file": "app/api/cost/route.ts",
+            "line": 3,
+            "symbol": "app/api/cost/route.ts#route(GET /api/cost)"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "app/api/cost/route.ts",
+            "line": 3,
+            "symbol": "app/api/cost/route.ts#GET"
+          }
+        }
+      ],
+      "file": "app/api/cost/route.ts",
+      "isChanged": false,
+      "isPublicSurface": true,
+      "isTest": false,
+      "kind": "route",
+      "line": 3,
+      "name": "GET /api/cost",
+      "symbolId": "app/api/cost/route.ts#route(GET /api/cost)"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/server.ts",
+            "line": 6,
+            "symbol": "src/server.ts#show"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/service.ts",
+            "line": 1,
+            "symbol": "src/service.ts#price"
+          }
+        },
+        {
+          "edgeKind": "route",
+          "from": {
+            "file": "src/server.ts",
+            "line": 9,
+            "symbol": "src/server.ts#route(GET /items/{id})"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/server.ts",
+            "line": 5,
+            "symbol": "src/server.ts#show"
+          }
+        }
+      ],
+      "file": "src/server.ts",
+      "isChanged": false,
+      "isPublicSurface": true,
+      "isTest": false,
+      "kind": "route",
+      "line": 9,
+      "name": "GET /items/:id",
+      "symbolId": "src/server.ts#route(GET /items/{id})"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/service.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "price",
+      "symbolId": "src/service.ts#price"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 5,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 2
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

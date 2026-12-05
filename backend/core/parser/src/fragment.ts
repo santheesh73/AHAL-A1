@@ -459,7 +459,14 @@ function edgesOf(
   const inlineRoutes = routes.filter(
     (r) => r.route.framework === 'express-like' || r.route.framework === 'fastify-route',
   );
+  const sameSpan = (a: Span, b: Span) =>
+    a.start.line === b.start.line &&
+    a.start.col === b.start.col &&
+    a.end.line === b.end.line &&
+    a.end.col === b.end.col;
   for (const classified of classifyFile(ctx, file)) {
+    // The registration call itself (`app.get(...)`) is the route node, not a dependency of its container.
+    if (inlineRoutes.some((r) => sameSpan(r.route.span, classified.site.span))) continue;
     const enclosing = declById.get(classified.site.enclosing);
     let src = symbols.anchor.get(classified.site.enclosing) ?? fileId;
     const owner = inlineRoutes
@@ -491,15 +498,16 @@ function edgesOf(
   }
   for (const dyn of file.dynamicImports) {
     const line = lineOf(dyn.at.line);
+    const src = symbols.anchor.get(dyn.enclosing) ?? fileId;
     if (dyn.literal === null) {
-      builder.edges.push(unresolvedEdge(fileId, 'import', 'dynamic_import', line));
+      builder.edges.push(unresolvedEdge(src, 'import', 'dynamic_import', line));
       continue;
     }
     const res = ctx.modules.resolve(dyn.literal, file.path);
     if (res.kind === 'external' || ASSET_SPECIFIER.test(dyn.literal)) continue;
     if (res.path === null)
-      builder.edges.push(unresolvedEdge(fileId, 'import', 'dynamic_import', line));
-    else builder.target(fileId, fileSymbolId(res.path), 'import', 'SYNTACTIC', line);
+      builder.edges.push(unresolvedEdge(src, 'import', 'dynamic_import', line));
+    else builder.target(src, fileSymbolId(res.path), 'import', 'SYNTACTIC', line);
   }
 
   // Routes → handlers.
@@ -553,9 +561,9 @@ function edgesOf(
         if (!base || !CALLABLE.has(base.kind)) continue;
         const memberLine = lineOf(member.span.start.line);
         const memberId = symbols.anchor.get(member.id) ?? srcId;
-        // Callers of the base member reach the override, and a change to the base reaches its overrides.
+        // Dispatch: callers of the base member reach the override. Deliberately one-way — an edge back from the
+        // override to the base member would make every sibling implementer "affected" by a change to one of them.
         builder.target(base.id, memberId, 'call', 'SYNTACTIC', memberLine);
-        builder.target(memberId, base.id, 'call', 'SYNTACTIC', memberLine);
       }
     }
   }

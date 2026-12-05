@@ -4,3 +4,6 @@ export * from './diff.js';
 export * from './changes.js';
 export * from './impact.js';
 export * from './contract.js';
+export * from './analyze.js';
+export * from './patch.js';
+export * from './fixtures.js';

@@ -1,0 +1,14 @@
+diff --git a/src/loader.ts b/src/loader.ts
+index af1ec2a..2d6b87b 100644
+--- a/src/loader.ts
++++ b/src/loader.ts
+@@ -3 +3 @@ export async function load(name: string) {
+-  return mod.init();
++  return mod.init() || 'none';
+diff --git a/src/plugins/a.ts b/src/plugins/a.ts
+index d506d27..46cd878 100644
+--- a/src/plugins/a.ts
++++ b/src/plugins/a.ts
+@@ -2 +2 @@ export function init() {
+-  return 'a';
++  return 'a2';

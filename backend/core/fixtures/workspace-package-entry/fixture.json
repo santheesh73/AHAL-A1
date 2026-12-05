@@ -1,0 +1,11 @@
+{
+  "workspacePackages": [
+    {
+      "dir": "packages/core",
+      "entries": [
+        "packages/core/src/index.ts"
+      ],
+      "name": "@acme/core"
+    }
+  ]
+}

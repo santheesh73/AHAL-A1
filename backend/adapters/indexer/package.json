@@ -20,9 +20,11 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:int": "vitest run --config vitest.int.config.ts",
-    "spike": "tsx --conditions=@ahal/source spike/run.ts"
+    "spike": "tsx --conditions=@ahal/source spike/run.ts",
+    "fixtures": "tsx --conditions=@ahal/source scripts/fixtures.ts"
   },
   "dependencies": {
+    "@ahal/core-impact": "workspace:*",
     "@ahal/core-parser": "workspace:*",
     "@ahal/errors": "workspace:*",
     "@sourcegraph/scip-typescript": "0.6.2",

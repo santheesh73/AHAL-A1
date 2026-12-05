@@ -1,0 +1,109 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/repo.ts",
+            "line": 4,
+            "symbol": "src/repo.ts#Repo.find"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/sql.ts",
+            "line": 4,
+            "symbol": "src/sql.ts#SqlRepo.find"
+          }
+        }
+      ],
+      "file": "src/repo.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "method",
+      "line": 2,
+      "name": "Repo.find",
+      "symbolId": "src/repo.ts#Repo.find"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/repo.ts",
+            "line": 4,
+            "symbol": "src/repo.ts#Repo.find"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/sql.ts",
+            "line": 4,
+            "symbol": "src/sql.ts#SqlRepo.find"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/service.ts",
+            "line": 7,
+            "symbol": "src/service.ts#Service.get"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/repo.ts",
+            "line": 2,
+            "symbol": "src/repo.ts#Repo.find"
+          }
+        }
+      ],
+      "file": "src/service.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "method",
+      "line": 6,
+      "name": "Service.get",
+      "symbolId": "src/service.ts#Service.get"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/sql.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "method",
+      "line": 4,
+      "name": "SqlRepo.find",
+      "symbolId": "src/sql.ts#SqlRepo.find"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 2,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 2
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

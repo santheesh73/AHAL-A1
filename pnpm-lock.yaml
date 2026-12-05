@@ -326,6 +326,9 @@ importers:
 
   backend/adapters/indexer:
     dependencies:
+      '@ahal/core-impact':
+        specifier: workspace:*
+        version: link:../../core/impact
       '@ahal/core-parser':
         specifier: workspace:*
         version: link:../../core/parser
@@ -666,6 +669,9 @@ importers:
       '@ahal/core-graph':
         specifier: workspace:*
         version: link:../graph
+      '@ahal/core-parser':
+        specifier: workspace:*
+        version: link:../parser
     devDependencies:
       '@ahal/eslint-config':
         specifier: workspace:*
@@ -685,6 +691,9 @@ importers:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
+      tree-sitter-typescript:
+        specifier: 0.23.2
+        version: 0.23.2
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -694,6 +703,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      web-tree-sitter:
+        specifier: 0.27.2
+        version: 0.27.2
 
   backend/core/parser:
     dependencies:

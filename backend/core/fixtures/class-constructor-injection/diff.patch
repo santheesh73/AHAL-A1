@@ -1,0 +1,7 @@
+diff --git a/src/mailer.ts b/src/mailer.ts
+index c831f75..0799a34 100644
+--- a/src/mailer.ts
++++ b/src/mailer.ts
+@@ -3 +3 @@ export class Mailer {
+-    return `sent:${to}`;
++    return `queued:${to}`;

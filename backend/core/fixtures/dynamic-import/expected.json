@@ -1,0 +1,93 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "import",
+          "from": {
+            "file": "src/loader.ts",
+            "line": 7,
+            "symbol": "src/loader.ts#loadA"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/plugins/a.ts",
+            "line": 1,
+            "symbol": "src/plugins/a.ts"
+          }
+        }
+      ],
+      "file": "src/loader.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 6,
+      "name": "loadA",
+      "symbolId": "src/loader.ts#loadA"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/loader.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "load",
+      "symbolId": "src/loader.ts#load"
+    },
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/plugins/a.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "init",
+      "symbolId": "src/plugins/a.ts#init"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 1,
+    "binaryFiles": 0,
+    "changedFiles": 2,
+    "changedSymbols": 2,
+    "maxDepth": 6,
+    "maxDepthReached": 1
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 2,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 2,
+    "samples": [
+      {
+        "file": "src/loader.ts",
+        "line": 2,
+        "reason": "dynamic_import",
+        "symbol": "src/loader.ts#load"
+      },
+      {
+        "file": "src/loader.ts",
+        "line": 3,
+        "reason": "dynamic_import",
+        "symbol": "src/loader.ts#load"
+      }
+    ]
+  }
+}

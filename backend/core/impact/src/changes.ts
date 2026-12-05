@@ -91,11 +91,13 @@ export function findChanges(
       for (let line = start; line <= end; line++)
         for (const s of innermost(newSymbols, [line]))
           mark(s.id, baseIds.has(mapBack(s.id, file)) ? 'modified' : 'added');
+    const fileNode = newSymbols.filter((s) => s.kind === 'file');
     for (const after of file.boundaries) {
-      const lines = after < 1 ? [1] : [after, after + 1];
-      let hit = innermost(newSymbols, lines);
-      if (hit.length === 0) hit = innermost(newSymbols, [Math.max(1, after)]);
-      for (const s of hit) mark(s.id, baseIds.has(mapBack(s.id, file)) ? 'modified' : 'added');
+      // A deletion belongs to a symbol only when text remains on both sides of it inside that symbol; at the
+      // very start or end of the file, or in a gap between symbols, it is module-level.
+      const hit = after < 1 ? [] : innermost(newSymbols, [after, after + 1]);
+      for (const s of hit.length > 0 ? hit : fileNode)
+        mark(s.id, baseIds.has(mapBack(s.id, file)) ? 'modified' : 'added');
     }
     // Base side: removed or modified lines; a symbol with no head counterpart was deleted.
     for (const [start, end] of file.removed)

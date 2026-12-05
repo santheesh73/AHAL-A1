@@ -1,0 +1,67 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "apps/web/src/page.ts",
+            "line": 4,
+            "symbol": "apps/web/src/page.ts#page"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "packages/core/src/greet.ts",
+            "line": 1,
+            "symbol": "packages/core/src/greet.ts#greet"
+          }
+        }
+      ],
+      "file": "apps/web/src/page.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "page",
+      "symbolId": "apps/web/src/page.ts#page"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "packages/core/src/greet.ts",
+      "isChanged": true,
+      "isPublicSurface": true,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "greet",
+      "symbolId": "packages/core/src/greet.ts#greet"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 1,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 1
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

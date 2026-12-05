@@ -21,7 +21,7 @@
     "contracts:check": "pnpm --filter @ahal/contracts run contracts:check",
     "db:generate": "pnpm --filter @ahal/db run db:generate",
     "db:migrate": "pnpm --filter @ahal/db run db:migrate",
-    "fixtures:update": "node scripts/stub.mjs \"fixtures:update is available from milestone B2\"",
+    "fixtures:update": "pnpm --filter @ahal/indexer run fixtures --update",
     "bench": "pnpm --filter @ahal/bench run bench",
     "calibration:test": "cd backend/calibration && uv run pytest && uv run ruff check .",
     "format": "prettier --write .",

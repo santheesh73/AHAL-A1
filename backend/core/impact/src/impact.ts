@@ -21,6 +21,11 @@ export interface ImpactOptions {
   maxDepth?: number;
   /** Files that are package entry points: exported symbols there are public surface. */
   publicEntryFiles?: ReadonlySet<string>;
+  /**
+   * Workspace package directories (`packages/core`; `''` for the repo root). An exported symbol with a dependent
+   * in another package is public surface. Without it only entry files, routes and jobs count.
+   */
+  packageDirs?: readonly string[];
   /** Cap on UNRESOLVED samples kept in the result. */
   maxUnresolvedSamples?: number;
 }
@@ -130,8 +135,23 @@ export function computeImpact(input: ImpactInput): ImpactResult {
   ].sort(compareStrings);
   const baseSeeds = changes.filter((c) => c.change === 'deleted').map((c) => c.symbolId);
 
-  const headResult = reverseTraverse(buildReverseIndex(head.edges), headSeeds, { maxDepth });
-  const baseResult = reverseTraverse(buildReverseIndex(base.edges), baseSeeds, { maxDepth });
+  const headIndex = buildReverseIndex(head.edges);
+  const baseIndex = buildReverseIndex(base.edges);
+  const headResult = reverseTraverse(headIndex, headSeeds, { maxDepth });
+  const baseResult = reverseTraverse(baseIndex, baseSeeds, { maxDepth });
+
+  const dirs = [...(input.options?.packageDirs ?? [])].sort((a, b) => b.length - a.length);
+  const packageOf = (file: string): string =>
+    dirs.find((d) => d === '' || file === d || file.startsWith(`${d}/`)) ?? '';
+  const hasCrossPackageDependent = (s: GraphSymbol): boolean => {
+    if (dirs.length === 0) return false;
+    const own = packageOf(s.file);
+    const incoming = [
+      ...(headIndex.incoming.get(s.id) ?? []),
+      ...(baseIndex.incoming.get(s.id) ?? []),
+    ];
+    return incoming.some((e) => packageOf(symbolOf(e.src)?.file ?? e.src.split('#')[0]!) !== own);
+  };
 
   // Merge: the head graph answers for everything that still exists; the base graph answers for what was
   // deleted (its dependents are real, their edges to the deleted symbol only exist in the base).
@@ -174,7 +194,7 @@ export function computeImpact(input: ImpactInput): ImpactResult {
       isPublicSurface:
         s.kind === 'route' ||
         s.kind === 'job' ||
-        (s.isExported && publicEntries?.has(s.file) === true),
+        (s.isExported && (publicEntries?.has(s.file) === true || hasCrossPackageDependent(s))),
       isTest: s.isTest,
       evidence: evidenceOf(hit.path),
     });
@@ -195,8 +215,12 @@ export function computeImpact(input: ImpactInput): ImpactResult {
   const byReason = emptyReasons();
   for (const e of unresolvedEdges) if (e.reason) byReason[e.reason] += 1;
 
-  const changedItems = items.filter((i) => i.isChanged);
-  const affected = items.filter((i) => !i.isChanged);
+  // A file node stands for module-level code; it is reported only when none of its symbols are (otherwise it
+  // would repeat what its symbols already say).
+  const filesWithSymbols = new Set(items.filter((i) => i.kind !== 'file').map((i) => i.file));
+  const shown = items.filter((i) => i.kind !== 'file' || !filesWithSymbols.has(i.file));
+  const changedItems = shown.filter((i) => i.isChanged);
+  const affected = shown.filter((i) => !i.isChanged);
   return {
     changed: changedItems,
     affected,
@@ -213,7 +237,7 @@ export function computeImpact(input: ImpactInput): ImpactResult {
       binaryFiles,
       changedSymbols: changedItems.length,
       affectedSymbols: affected.length,
-      maxDepthReached: items.reduce((m, i) => Math.max(m, i.depth), 0),
+      maxDepthReached: shown.reduce((m, i) => Math.max(m, i.depth), 0),
       maxDepth,
     },
   };

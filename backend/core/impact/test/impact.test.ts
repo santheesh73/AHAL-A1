@@ -95,7 +95,8 @@ describe('findChanges', () => {
     const inside = findChanges(base, base, diffOf(modify('a.ts', '@@ -8,2 +7,0 @@', '-x', '-y')));
     expect(inside.changes.map((c) => c.symbolId)).toEqual(['a.ts#Service.run']);
     const atStart = findChanges(base, base, diffOf(modify('a.ts', '@@ -1 +0,0 @@', '-x')));
-    expect(atStart.changes.map((c) => c.symbolId)).toEqual(['a.ts#Service']);
+    // The removed line was inside the class (modified); the position itself is module-level (file).
+    expect(atStart.changes.map((c) => c.symbolId)).toEqual(['a.ts', 'a.ts#Service']);
   });
 
   it('marks symbols that exist only in base as deleted and ones only in head as added', () => {

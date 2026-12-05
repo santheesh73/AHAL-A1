@@ -3,7 +3,7 @@
 // - unit: node environment, excludes *.int.test.ts. `coverage: true` enforces the 90% line
 //   threshold; only backend/core/* packages opt in (plan Section 10).
 // - integration: only *.int.test.ts, long timeouts, files run one at a time.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 
 import { defineConfig } from 'vitest/config';
@@ -29,13 +29,39 @@ function provideFiles(files) {
   );
 }
 
-/** @param {{ coverage?: boolean; coverageInclude?: string[]; provideFiles?: Record<string, string>; include?: string[] }} [options] */
+/**
+ * Reads directory trees at config time and hands each to tests as a JSON string of
+ * `{ '<relative/path>': '<utf-8 text>' }` (`JSON.parse(inject(key))`). Same purpose as `provideFiles`, for
+ * golden fixtures. Paths use `/`, are sorted, and symlinks are skipped.
+ * @param {Record<string, string> | undefined} trees key → directory relative to the package directory
+ */
+function provideTrees(trees) {
+  if (!trees) return {};
+  const walk = (root, dir, out) => {
+    for (const entry of readdirSync(resolvePath(root, dir), { withFileTypes: true })) {
+      const rel = dir ? `${dir}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(root, rel, out);
+      else if (entry.isFile()) out[rel] = readFileSync(resolvePath(root, rel), 'utf8');
+    }
+  };
+  return Object.fromEntries(
+    Object.entries(trees).map(([key, path]) => {
+      const root = resolvePath(process.cwd(), path);
+      const files = {};
+      walk(root, '', files);
+      const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+      return [key, JSON.stringify(sorted)];
+    }),
+  );
+}
+
+/** @param {{ coverage?: boolean; coverageInclude?: string[]; provideFiles?: Record<string, string>; provideTrees?: Record<string, string>; include?: string[] }} [options] */
 export function unitConfig(options = {}) {
   return defineConfig({
     resolve,
     ssr,
     test: {
-      provide: provideFiles(options.provideFiles),
+      provide: { ...provideFiles(options.provideFiles), ...provideTrees(options.provideTrees) },
       environment: 'node',
       include: options.include ?? ['src/**/*.test.ts', 'test/**/*.test.ts'],
       exclude: ['**/*.int.test.ts', '**/node_modules/**', '**/dist/**'],

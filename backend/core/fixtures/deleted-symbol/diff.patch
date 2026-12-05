@@ -1,0 +1,9 @@
+diff --git a/src/legacy.ts b/src/legacy.ts
+index 0c8828b..27d2a83 100644
+--- a/src/legacy.ts
++++ b/src/legacy.ts
+@@ -1,4 +0,0 @@
+-export function oldApi() {
+-  return 1;
+-}
+-

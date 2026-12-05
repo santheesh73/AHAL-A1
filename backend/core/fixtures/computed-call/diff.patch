@@ -1,0 +1,7 @@
+diff --git a/src/dispatch.ts b/src/dispatch.ts
+index 5fa6d1c..a275896 100644
+--- a/src/dispatch.ts
++++ b/src/dispatch.ts
+@@ -4 +4 @@ export function run(key: string) {
+-  return handlers[key]();
++  return handlers[key]() + 1;

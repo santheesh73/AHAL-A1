@@ -1,0 +1,116 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "render",
+          "from": {
+            "file": "src/Parent.tsx",
+            "line": 5,
+            "symbol": "src/Parent.tsx#Parent"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/Child.tsx",
+            "line": 1,
+            "symbol": "src/Child.tsx#Child"
+          }
+        }
+      ],
+      "file": "src/Parent.tsx",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "component",
+      "line": 3,
+      "name": "Parent",
+      "symbolId": "src/Parent.tsx#Parent"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "render",
+          "from": {
+            "file": "src/Parent.tsx",
+            "line": 5,
+            "symbol": "src/Parent.tsx#Parent"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/Child.tsx",
+            "line": 1,
+            "symbol": "src/Child.tsx#Child"
+          }
+        },
+        {
+          "edgeKind": "render",
+          "from": {
+            "file": "src/App.tsx",
+            "line": 4,
+            "symbol": "src/App.tsx#App"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/Parent.tsx",
+            "line": 3,
+            "symbol": "src/Parent.tsx#Parent"
+          }
+        }
+      ],
+      "file": "src/App.tsx",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "component",
+      "line": 3,
+      "name": "App",
+      "symbolId": "src/App.tsx#App"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/Child.tsx",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "component",
+      "line": 1,
+      "name": "Child",
+      "symbolId": "src/Child.tsx#Child"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 2,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 2
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 1
+    },
+    "count": 1,
+    "samples": [
+      {
+        "file": "src/Child.tsx",
+        "line": 2,
+        "reason": "untyped_any",
+        "symbol": "src/Child.tsx#Child"
+      }
+    ]
+  }
+}

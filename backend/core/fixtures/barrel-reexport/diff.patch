@@ -1,0 +1,7 @@
+diff --git a/src/lib/impl.ts b/src/lib/impl.ts
+index 4c639b1..3b8f94a 100644
+--- a/src/lib/impl.ts
++++ b/src/lib/impl.ts
+@@ -2 +2 @@ export function compute(n: number) {
+-  return n * 2;
++  return n * 3;

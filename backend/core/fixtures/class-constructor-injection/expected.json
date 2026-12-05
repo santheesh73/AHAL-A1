@@ -1,0 +1,67 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/signup.ts",
+            "line": 7,
+            "symbol": "src/signup.ts#Signup.register"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/mailer.ts",
+            "line": 2,
+            "symbol": "src/mailer.ts#Mailer.send"
+          }
+        }
+      ],
+      "file": "src/signup.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "method",
+      "line": 6,
+      "name": "Signup.register",
+      "symbolId": "src/signup.ts#Signup.register"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/mailer.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "method",
+      "line": 2,
+      "name": "Mailer.send",
+      "symbolId": "src/mailer.ts#Mailer.send"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 1,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 1
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

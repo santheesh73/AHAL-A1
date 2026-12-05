@@ -22,7 +22,8 @@
   },
   "dependencies": {
     "@ahal/contracts": "workspace:*",
-    "@ahal/core-graph": "workspace:*"
+    "@ahal/core-graph": "workspace:*",
+    "@ahal/core-parser": "workspace:*"
   },
   "devDependencies": {
     "@ahal/eslint-config": "workspace:*",
@@ -31,8 +32,10 @@
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
     "fast-check": "4.11.0",
+    "tree-sitter-typescript": "0.23.2",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "web-tree-sitter": "0.27.2"
   }
 }

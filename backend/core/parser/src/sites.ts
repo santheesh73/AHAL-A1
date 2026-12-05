@@ -108,6 +108,8 @@ export interface CallSite {
 export interface DynamicImport {
   literal: string | null;
   at: Pos;
+  /** Symbol ID of the innermost enclosing declaration, or the file ID for module-level code. */
+  enclosing: string;
 }
 
 /** An identifier passed to a route registration (`list` in `app.get('/x', list)`, `ctl` + `list` for `ctl.list`). */
@@ -386,7 +388,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
   const sites: PendingSite[] = [];
   const imports: ImportBinding[] = [];
   const exports: ExportBinding[] = [];
-  const dynamicImports: DynamicImport[] = [];
+  const dynamicImports: (Omit<DynamicImport, 'enclosing'> & { enclosingIndex: number })[] = [];
   const routes: RouteRegistration[] = [];
   const bindings: PendingBinding[] = [];
   const ctx: Ctx[] = [];
@@ -645,7 +647,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
   const handleDynamicImport = (call: Node) => {
     const arg = call.childForFieldName('arguments')?.namedChild(0) ?? null;
     const literal = stringValue(arg);
-    dynamicImports.push({ literal, at: pos(call.startPosition) });
+    dynamicImports.push({ literal, at: pos(call.startPosition), enclosingIndex: enclosingIndex() });
     let p = call.parent;
     if (p?.type === 'await_expression') p = p.parent;
     if (p?.type === 'variable_declarator')
@@ -1129,7 +1131,10 @@ export function extractSites(path: string, tree: Tree): FileSites {
     imports,
     exports,
     callSites,
-    dynamicImports,
+    dynamicImports: dynamicImports.map(({ enclosingIndex: idx, ...d }) => ({
+      ...d,
+      enclosing: idx >= 0 ? (idByPendingIndex.get(idx) ?? fileSymbolId(path)) : fileSymbolId(path),
+    })),
     routes,
     bindings: bindings.map(({ declIndex, ...b }) => ({
       ...b,

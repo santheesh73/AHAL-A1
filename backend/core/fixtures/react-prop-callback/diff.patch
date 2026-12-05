@@ -1,0 +1,7 @@
+diff --git a/src/Child.tsx b/src/Child.tsx
+index 257e22a..d98aa25 100644
+--- a/src/Child.tsx
++++ b/src/Child.tsx
+@@ -2 +2 @@ export function Child(props: { onSave: () => void }) {
+-  return <button onClick={() => props.onSave()}>save</button>;
++  return <button onClick={() => props.onSave()}>save!</button>;

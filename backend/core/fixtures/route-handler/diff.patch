@@ -1,0 +1,7 @@
+diff --git a/src/service.ts b/src/service.ts
+index 6623f2b..74bf458 100644
+--- a/src/service.ts
++++ b/src/service.ts
+@@ -2 +2 @@ export function price(id: string) {
+-  return id.length;
++  return id.length + 1;

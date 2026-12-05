@@ -1,0 +1,17 @@
+diff --git a/src/util.ts b/src/lib/util.ts
+similarity index 85%
+rename from src/util.ts
+rename to src/lib/util.ts
+index 42f21ea..da30106 100644
+--- a/src/util.ts
++++ b/src/lib/util.ts
+@@ -2 +2 @@ export function slug(s: string) {
+-  return s + '-slug';
++  return s + '-slugged';
+diff --git a/src/post.ts b/src/post.ts
+index 25fec4a..d2b81fa 100644
+--- a/src/post.ts
++++ b/src/post.ts
+@@ -1 +1 @@
+-import { slug } from './util';
++import { slug } from './lib/util';

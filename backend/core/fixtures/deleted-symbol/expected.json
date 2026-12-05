@@ -1,0 +1,95 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/a.ts",
+            "line": 4,
+            "symbol": "src/a.ts#useA"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/legacy.ts",
+            "line": 1,
+            "symbol": "src/legacy.ts#oldApi"
+          }
+        }
+      ],
+      "file": "src/a.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "useA",
+      "symbolId": "src/a.ts#useA"
+    },
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/b.ts",
+            "line": 4,
+            "symbol": "src/b.ts#useB"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/legacy.ts",
+            "line": 1,
+            "symbol": "src/legacy.ts#oldApi"
+          }
+        }
+      ],
+      "file": "src/b.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "useB",
+      "symbolId": "src/b.ts#useB"
+    }
+  ],
+  "changed": [
+    {
+      "change": "deleted",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/legacy.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "oldApi",
+      "symbolId": "src/legacy.ts#oldApi"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 2,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 1
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

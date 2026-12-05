@@ -1,0 +1,109 @@
+{
+  "affected": [
+    {
+      "change": null,
+      "depth": 1,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/app.ts",
+            "line": 4,
+            "symbol": "src/app.ts#main"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/lib/impl.ts",
+            "line": 1,
+            "symbol": "src/lib/impl.ts#compute"
+          }
+        }
+      ],
+      "file": "src/app.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "main",
+      "symbolId": "src/app.ts#main"
+    },
+    {
+      "change": null,
+      "depth": 2,
+      "evidence": [
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/app.ts",
+            "line": 4,
+            "symbol": "src/app.ts#main"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/lib/impl.ts",
+            "line": 1,
+            "symbol": "src/lib/impl.ts#compute"
+          }
+        },
+        {
+          "edgeKind": "call",
+          "from": {
+            "file": "src/cli.ts",
+            "line": 4,
+            "symbol": "src/cli.ts#run"
+          },
+          "resolution": "SYNTACTIC",
+          "to": {
+            "file": "src/app.ts",
+            "line": 3,
+            "symbol": "src/app.ts#main"
+          }
+        }
+      ],
+      "file": "src/cli.ts",
+      "isChanged": false,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 3,
+      "name": "run",
+      "symbolId": "src/cli.ts#run"
+    }
+  ],
+  "changed": [
+    {
+      "change": "modified",
+      "depth": 0,
+      "evidence": [],
+      "file": "src/lib/impl.ts",
+      "isChanged": true,
+      "isPublicSurface": false,
+      "isTest": false,
+      "kind": "function",
+      "line": 1,
+      "name": "compute",
+      "symbolId": "src/lib/impl.ts#compute"
+    }
+  ],
+  "stats": {
+    "affectedSymbols": 2,
+    "binaryFiles": 0,
+    "changedFiles": 1,
+    "changedSymbols": 1,
+    "maxDepth": 6,
+    "maxDepthReached": 2
+  },
+  "unresolved": {
+    "byReason": {
+      "computed_call": 0,
+      "dynamic_import": 0,
+      "eval": 0,
+      "parse_timeout": 0,
+      "unsupported_syntax": 0,
+      "untyped_any": 0
+    },
+    "count": 0,
+    "samples": []
+  }
+}

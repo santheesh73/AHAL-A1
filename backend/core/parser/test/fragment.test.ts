@@ -63,8 +63,8 @@ describe('parseFiles', () => {
     const t = edgeTuples(f);
     expect(t.some((e) => e.includes('lodash'))).toBe(false);
     expect(t.filter((e) => e.includes('null(')).sort()).toEqual([
-      'src/x.ts -import/UNRESOLVED-> null(dynamic_import)',
       'src/x.ts#go -call/UNRESOLVED-> null(computed_call)',
+      'src/x.ts#go -import/UNRESOLVED-> null(dynamic_import)',
     ]);
   });
 
@@ -79,7 +79,8 @@ describe('parseFiles', () => {
     const t = edgeTuples(f);
     expect(t).toContain('src/svc.ts#Service.get -call/SYNTACTIC-> src/repo.ts#Repo.find');
     expect(t).toContain('src/repo.ts#Repo.find -call/SYNTACTIC-> src/sql.ts#SqlRepo.find');
-    expect(t).toContain('src/sql.ts#SqlRepo.find -call/SYNTACTIC-> src/repo.ts#Repo.find');
+    // One-way: an override does not depend on its base member (siblings must not affect each other).
+    expect(t).not.toContain('src/sql.ts#SqlRepo.find -call/SYNTACTIC-> src/repo.ts#Repo.find');
     expect(t).toContain('src/sql.ts#SqlRepo -call/SYNTACTIC-> src/repo.ts#Repo');
   });
 

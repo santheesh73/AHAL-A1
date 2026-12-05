@@ -1,0 +1,7 @@
+diff --git a/src/sql.ts b/src/sql.ts
+index d9ea96e..bebd7df 100644
+--- a/src/sql.ts
++++ b/src/sql.ts
+@@ -5 +5 @@ export class SqlRepo implements Repo {
+-    return `sql:${id}`;
++    return `sql2:${id}`;

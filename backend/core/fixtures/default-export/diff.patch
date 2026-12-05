@@ -1,0 +1,7 @@
+diff --git a/src/format.ts b/src/format.ts
+index 911a710..2c73f3d 100644
+--- a/src/format.ts
++++ b/src/format.ts
+@@ -2 +2 @@ export default function format(value: number) {
+-  return value * 2;
++  return value * 3;
