@@ -301,6 +301,9 @@ importers:
       '@ahal/errors':
         specifier: workspace:*
         version: link:../../lib/errors
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
     devDependencies:
       '@ahal/eslint-config':
         specifier: workspace:*
@@ -314,9 +317,15 @@ importers:
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
+      '@types/picomatch':
+        specifier: 4.0.3
+        version: 4.0.3
       eslint:
         specifier: 10.16.0
         version: 10.16.0(supports-color@10.2.2)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -2111,6 +2120,9 @@ packages:
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
+
+  '@types/picomatch@4.0.3':
+    resolution: {integrity: sha512-iG0T6+nYJ9FAPmx9SsUlnwcq1ZVRuCXcVEvWnntoPlrOpwtSTKNDC9uVAxTsC3PUvJ+99n4RpAcNgBbHX3JSnQ==}
 
   '@types/ssh2@1.15.6':
     resolution: {integrity: sha512-oGdxhBqcRTwSTKFm+9EiKzkNVYRLEFkcW44lhguvBalGJbWfGnDt/ezwSUZc+SF9m9bMc3VyklNAtp7zICjS5w==}
@@ -5134,6 +5146,8 @@ snapshots:
       '@types/node': 22.20.7
       pg-protocol: 1.16.1
       pg-types: 2.2.0
+
+  '@types/picomatch@4.0.3': {}
 
   '@types/ssh2@1.15.6':
     dependencies:
