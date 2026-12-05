@@ -306,11 +306,23 @@ describe('ahal CLI', () => {
   });
 
   it('analyze --history reads mined history strictly before the base, and checks its flags', async () => {
-    const view = { commitCount: 700, missingPartners: [], files: [], pairs: [], links: [] };
-    const historyView = vi.fn(() => view);
+    const historyView = vi.fn();
+    const commit = (n: string, seq: number, at: number, counted: string[]) => ({
+      sha: n.repeat(40),
+      seq,
+      committedAt: at,
+      prNumber: null,
+      counted,
+      renames: [],
+    });
     const mined = {
       format: 'ahal-history/1',
-      commits: [{ sha: 'b'.repeat(40), committedAt: 1234 }],
+      head: 'c'.repeat(40),
+      commits: [
+        commit('a', 0, 1000, ['src/a.ts', 'src/b.ts']),
+        commit('b', 1, 1234, ['src/a.ts', 'src/c.ts']),
+        commit('c', 2, 1300, ['src/a.ts', 'src/d.ts']),
+      ],
       links: [],
     };
     const history = () =>
@@ -342,13 +354,16 @@ describe('ahal CLI', () => {
       { analyzeRepo, history },
     );
     expect(r.code).toBe(0);
-    expect(got).toEqual({ history: view, commitCount: 700 });
-    expect(historyView).toHaveBeenCalledWith({
-      commits: mined.commits,
-      links: [],
-      asOf: { sha: 'b'.repeat(40), timestamp: 1234 },
-      changedFiles: ['src/a.ts'],
+    // Only commit a predates base b: b itself and the later c are not read.
+    expect(got).toEqual({
+      history: {
+        missingPartners: [],
+        files: [{ file: 'src/a.ts', commits: 1, bugInducing: 0 }],
+        partners: [{ file: 'src/a.ts', partner: 'src/b.ts', support: 1, confidence: 1 }],
+      },
+      commitCount: 1,
     });
+    expect(historyView).not.toHaveBeenCalled();
     expect(analyzeRepo).toHaveBeenCalledWith(
       expect.objectContaining({
         report: expect.objectContaining({ repoFullName: 'acme/shop', prNumber: 7 }),
@@ -360,7 +375,7 @@ describe('ahal CLI', () => {
       {
         history,
         analyzeRepo: async (o) => {
-          await o.report!.history!({ baseSha: 'c'.repeat(40), changedFiles: [] });
+          await o.report!.history!({ baseSha: 'f'.repeat(40), changedFiles: [] });
           return result;
         },
       },

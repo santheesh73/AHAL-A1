@@ -124,7 +124,7 @@ export async function replayPr(
       history: ({ changedFiles }) => {
         hist = historyAtBase(mined, pr, changedFiles);
         return Promise.resolve({
-          history: historyInputOf(hist.view),
+          history: historyInputOf(hist, changedFiles),
           commitCount: hist.view.commitCount,
         });
       },

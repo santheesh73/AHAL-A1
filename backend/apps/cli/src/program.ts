@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
 
+import { historyAtBase, historyInputOf } from '@ahal/bench';
 import { canonicalJson } from '@ahal/core-graph';
 import type {
   AnalyzeRepoOptions,
@@ -153,13 +154,16 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
                       throw new Error(
                         `the base commit ${baseSha.slice(0, 12)} is not in ${historyFile}: mine history up to it first`,
                       );
-                    const view = d.historyView({
-                      commits: mined.commits,
-                      links: mined.links,
-                      asOf: { sha: baseSha, timestamp: base.committedAt },
+                    // The same reader as the backtest: strictly before the base, in time and on the line.
+                    const h = historyAtBase(
+                      mined,
+                      { baseSha, baseCommittedAt: base.committedAt, seq: base.seq + 1 },
                       changedFiles,
-                    });
-                    return { history: view, commitCount: view.commitCount };
+                    );
+                    return {
+                      history: historyInputOf(h, changedFiles),
+                      commitCount: h.view.commitCount,
+                    };
                   },
                 }
               : {}),

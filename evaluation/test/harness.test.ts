@@ -134,7 +134,7 @@ describe('history as of the base', () => {
       'src/b.ts',
       'src/c.ts',
     ]);
-    expect(historyInputOf(h.view).files.map((f) => f.file)).toEqual(['src/a.ts']);
+    expect(historyInputOf(h, ['src/a.ts']).files.map((f) => f.file)).toEqual(['src/a.ts']);
   });
 
   it('property: commits and links after the base never change the history read or the rankings', () => {

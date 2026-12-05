@@ -24,11 +24,27 @@ export interface HistoryAtBase {
   pairs: CochangePair[];
 }
 
-/** B4's `HistoryInput` (structural) built from the view. */
-export const historyInputOf = (view: HistoryView) => ({
-  missingPartners: view.missingPartners,
-  files: view.files.map((f) => ({ file: f.file, commits: f.commits, bugInducing: f.bugInducing })),
-});
+/**
+ * B4's `HistoryInput` (structural) at the base: the thresholded view for the history term and HISTORY items, plus
+ * every co-change partner the change does not touch (`partners`, ADR 0015 iteration 2) for the ranking's tail.
+ */
+export function historyInputOf(
+  h: Pick<HistoryAtBase, 'view' | 'pairs'>,
+  changedFiles: readonly string[],
+) {
+  const changed = new Set(changedFiles);
+  return {
+    missingPartners: h.view.missingPartners,
+    files: h.view.files.map((f) => ({
+      file: f.file,
+      commits: f.commits,
+      bugInducing: f.bugInducing,
+    })),
+    partners: h.pairs
+      .filter((p) => !changed.has(p.to))
+      .map((p) => ({ file: p.from, partner: p.to, support: p.support, confidence: p.confidence })),
+  };
+}
 
 export function historyAtBase(
   mined: MinedData,

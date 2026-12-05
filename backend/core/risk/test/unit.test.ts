@@ -657,6 +657,47 @@ describe('buildPredictionReport', () => {
     ]);
   });
 
+  it('appends weak co-change partners after every ranked item without changing score, items or old hashes', () => {
+    const plain = buildPredictionReport(input(), fixtureContext());
+    const h = input().history!;
+    const partners = [
+      { file: 'src/core.ts', partner: 'src/weak-b.ts', support: 1, confidence: 0.1 },
+      { file: 'src/core.ts', partner: 'src/weak-a.ts', support: 2, confidence: 0.1 },
+      { file: 'src/core.ts', partner: 'src/core.css', support: 1, confidence: 0.05 },
+      { file: 'src/core.ts', partner: 'src/weak-c.ts', support: 1, confidence: 0.2 },
+      { file: 'src/core.ts', partner: 'src/weak-c.ts', support: 1, confidence: 0.15 },
+    ];
+    const out = buildPredictionReport(input({ history: { ...h, partners } }), fixtureContext());
+    // Score, listed items and the item total are unchanged; the graph gains the new files, last, by confidence.
+    expect(out.report.risk).toEqual(plain.report.risk);
+    expect(out.report.items).toEqual(plain.report.items);
+    expect(out.report.itemsTotal).toBe(plain.report.itemsTotal);
+    const files = out.graph.nodes.map((n) => n.ref.file);
+    expect(files.slice(0, plain.graph.nodes.length)).toEqual(
+      plain.graph.nodes.map((n) => n.ref.file),
+    );
+    expect(files.slice(plain.graph.nodes.length)).toEqual([
+      'src/weak-c.ts',
+      'src/weak-a.ts',
+      'src/weak-b.ts',
+    ]);
+    expect(out.graph.nodes.at(-1)).toMatchObject({
+      source: 'HISTORY',
+      riskContribution: 0,
+      depth: 1,
+    });
+    // Without partners the hash is the B4 one; with them it differs and ignores their order.
+    expect(buildPredictionReport(input({ history: { ...h } }), fixtureContext()).inputHash).toBe(
+      plain.inputHash,
+    );
+    expect(out.inputHash).not.toBe(plain.inputHash);
+    const reordered = buildPredictionReport(
+      input({ history: { ...h, partners: [...partners].reverse() } }),
+      fixtureContext(),
+    );
+    expect(reordered.inputHash).toBe(out.inputHash);
+  });
+
   it('collapses irrelevant items, caps the graph and adds warnings', () => {
     // 60 changed symbols (changed items are never floored) with an UNRESOLVED call each.
     const many = Array.from({ length: 60 }, (_, i) =>

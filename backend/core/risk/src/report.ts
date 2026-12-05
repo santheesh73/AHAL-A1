@@ -118,7 +118,10 @@ const compareEntries = (a: RankedEntry, b: RankedEntry) =>
 
 const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1) || p;
 
-/** Static items plus missing co-change partners, ranked by risk (desc), then depth, then symbol ID. */
+/**
+ * Static items plus missing co-change partners, ranked by risk (desc), then depth, then symbol ID; then the weaker
+ * co-change partners (`history.partners`), by confidence, support and path, as unranked-risk tail entries.
+ */
 export function rankEntries(
   impact: ImpactResult,
   history: HistoryInput | null,
@@ -180,7 +183,36 @@ export function rankEntries(
       risk: itemRisk(degree(p.partner), 1, false, p.confidence),
     });
   }
-  return entries.sort(compareEntries);
+  entries.sort(compareEntries);
+  // Weak partners: files that changed with the changed files before, below the history term's thresholds. They come
+  // after every risk-ranked item (risk 0, so they are never listed as report items) and extend the graph ranking.
+  const known = new Set([...entries.map((e) => e.file), ...changedFiles]);
+  const weak = [...(history?.partners ?? [])].sort(
+    (a, b) =>
+      b.confidence - a.confidence ||
+      b.support - a.support ||
+      compareStrings(a.partner, b.partner) ||
+      compareStrings(a.file, b.file),
+  );
+  for (const p of weak) {
+    if (known.has(p.partner)) continue;
+    known.add(p.partner);
+    entries.push({
+      symbolId: p.partner,
+      name: basename(p.partner),
+      kind: 'file',
+      file: p.partner,
+      line: 1,
+      depth: 1,
+      isChanged: false,
+      isPublicSurface: false,
+      source: 'HISTORY',
+      path: [],
+      cochange: { changedFile: p.file, support: p.support, confidence: p.confidence },
+      risk: 0,
+    });
+  }
+  return entries;
 }
 
 const fileRef = (file: string, ctx: ContractContext): SymbolRef =>
@@ -242,6 +274,9 @@ export function predictionInputText(input: BuildReportInput): string {
     history: history && {
       missingPartners: byKey(history.missingPartners, (p) => `${p.file}\0${p.partner}`),
       files: byKey(history.files, (f) => f.file),
+      ...(history.partners
+        ? { partners: byKey(history.partners, (p) => `${p.file}\0${p.partner}`) }
+        : {}),
     },
     repoStats: input.repoStats,
     weights: input.weights,
@@ -294,7 +329,7 @@ export function buildPredictionReport(
 
   // Small tolerance: a risk exactly at the floor (e.g. 0.7 vs 0.05 × 14) must not fall out through float rounding.
   const floor = RELEVANCE_FLOOR * maxRisk * (1 - 1e-9);
-  const relevant = entries.filter((e) => e.isChanged || e.risk >= floor);
+  const relevant = entries.filter((e) => e.isChanged || (e.risk > 0 && e.risk >= floor));
   const items: AffectedItem[] = relevant.slice(0, MAX_REPORT_ITEMS).map((e, i) => ({
     id: itemId(e),
     rank: i + 1,
@@ -380,7 +415,7 @@ export function buildPredictionReport(
     risk,
     summary: null,
     items,
-    itemsTotal: entries.length,
+    itemsTotal: entries.filter((e) => e.isChanged || e.risk > 0).length,
     tests: selection.tests,
     testGaps: selection.gaps.map((g) => ({
       ref: toSymbolRef({ symbol: g.symbolId, file: g.file, line: g.line }, ctx),

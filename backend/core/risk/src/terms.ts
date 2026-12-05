@@ -25,6 +25,18 @@ export interface HistoryInput {
   }[];
   /** Per-file history of the changed files inside the window. */
   files: readonly { file: string; commits: number; bugInducing: number }[];
+  /**
+   * Every co-change partner of the changed files at the base that the change does not touch, below the history
+   * term's thresholds too (ADR 0015,
+   * B5 iteration 2). Optional: they only extend the ranking (graph nodes after every ranked item); they never change
+   * the score or the listed items.
+   */
+  partners?: readonly {
+    file: string;
+    partner: string;
+    support: number;
+    confidence: number;
+  }[];
 }
 
 export interface TermValue {
