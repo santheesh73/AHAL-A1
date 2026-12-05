@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Risk score and test selection (B4).",
+  "description": "Risk score, test selection and prediction report (B4).",
   "exports": {
     ".": {
       "@ahal/source": "./src/index.ts",
@@ -21,7 +21,10 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@ahal/contracts": "workspace:*"
+    "@ahal/contracts": "workspace:*",
+    "@ahal/core-graph": "workspace:*",
+    "@ahal/core-impact": "workspace:*",
+    "@ahal/core-parser": "workspace:*"
   },
   "devDependencies": {
     "@ahal/eslint-config": "workspace:*",
@@ -29,8 +32,11 @@
     "@ahal/vitest-config": "workspace:*",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
+    "fast-check": "4.11.0",
+    "tree-sitter-typescript": "0.23.2",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "web-tree-sitter": "0.27.2"
   }
 }
