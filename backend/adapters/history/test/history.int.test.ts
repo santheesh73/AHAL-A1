@@ -373,6 +373,7 @@ describe('history mining (git + Postgres)', () => {
     mkdirSync(dir, { recursive: true });
     const r = new Repo(dir);
     r.git(['init', '--quiet', '-b', 'main']);
+    r.commit('chore: init (#1)', T0 - DAY, { 'README.md': 'x\n' }); // the root commit is a blame boundary
     const direct = r.commit('feat: add rate', T0, {
       'src/r.ts': lines('export const rate = 1;', 'export const x = 2;'),
     });
@@ -391,7 +392,7 @@ describe('history mining (git + Postgres)', () => {
     expect(mined.links.filter((l) => l.method === 'szz').map((l) => l.inducingSha)).toEqual([
       direct,
     ]);
-    expect(mined.commits[0]!.flags.prNumber).toBe(77);
+    expect(mined.commits.find((c) => c.sha === direct)?.flags.prNumber).toBe(77);
     expect(asked).toEqual([direct]); // the fix already names its PR; only the inducing commit is looked up
   });
 
