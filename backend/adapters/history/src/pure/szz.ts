@@ -10,6 +10,42 @@ export interface RemovedLine {
   text: string;
 }
 
+/** Undoes git's C-style path quoting (`"a/\303\251\"q.ts"`) and the tab git appends to names with spaces. */
+export function unquoteGitPath(raw: string): string {
+  const p = raw.endsWith('\t') ? raw.slice(0, -1) : raw;
+  if (!p.startsWith('"') || !p.endsWith('"') || p.length < 2) return p;
+  const bytes: number[] = [];
+  const body = p.slice(1, -1);
+  const simple: Record<string, number> = {
+    n: 10,
+    t: 9,
+    r: 13,
+    b: 8,
+    f: 12,
+    v: 11,
+    a: 7,
+    '"': 34,
+    '\\': 92,
+  };
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]!;
+    if (ch !== '\\') {
+      bytes.push(...Buffer.from(ch, 'utf8'));
+      continue;
+    }
+    const next = body[i + 1] ?? '';
+    const oct = /^[0-7]{3}/.exec(body.slice(i + 1, i + 4));
+    if (oct) {
+      bytes.push(parseInt(oct[0], 8));
+      i += 3;
+    } else {
+      bytes.push(simple[next] ?? next.charCodeAt(0));
+      i += 1;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
 /** Old-side lines removed or modified by a `git diff -U0` (all files), keyed by the parent-side path. */
 export function removedLines(diff: string): Map<string, RemovedLine[]> {
   const out = new Map<string, RemovedLine[]>();
@@ -23,7 +59,7 @@ export function removedLines(diff: string): Map<string, RemovedLine[]> {
       continue;
     }
     if (!inHunk && raw.startsWith('--- ')) {
-      const p = raw.slice(4);
+      const p = unquoteGitPath(raw.slice(4));
       path = p === '/dev/null' ? null : p.replace(/^a\//, '');
       continue;
     }

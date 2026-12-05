@@ -10,6 +10,7 @@ import {
   type CochangePair,
   type MissingPartner,
 } from './cochange.js';
+import type { MinedCommit } from './commits.js';
 import type { BugLink } from './links.js';
 
 /** The stored shape of a mined commit (what `store` reads back): no message, no email. */
@@ -22,6 +23,17 @@ export interface HistoryCommit {
   counted: readonly string[];
   renames: readonly (readonly [string, string])[];
 }
+
+export const historyCommit = (c: MinedCommit): HistoryCommit => ({
+  sha: c.sha,
+  seq: c.seq,
+  committedAt: c.committedAt,
+  prNumber: c.flags.prNumber,
+  counted: c.counted,
+  renames: c.files
+    .filter((f) => f.status === 'R' && f.oldPath !== null)
+    .map((f) => [f.oldPath!, f.path] as const),
+});
 
 export interface FileHistory {
   file: string;
@@ -50,13 +62,18 @@ export function historyView(input: {
   asOf: AsOf;
   changedFiles: readonly string[];
   config?: CochangeConfig;
+  /** Position of `asOf.sha` on the mined line, when `commits` does not include it (store reads). */
+  cutoffSeq?: number;
 }): HistoryView {
   const config = input.config ?? DEFAULT_COCHANGE_CONFIG;
-  const cutoffSeq = input.commits.find((c) => c.sha === input.asOf.sha)?.seq;
-  const visible = input.commits.filter(before(input.asOf, cutoffSeq));
-  const visibleShas = new Set(visible.map((c) => c.sha));
+  const cutoffSeq = input.cutoffSeq ?? input.commits.find((c) => c.sha === input.asOf.sha)?.seq;
+  const isVisible = before(input.asOf, cutoffSeq);
+  const visible = input.commits.filter(isVisible);
+  // A link is usable when it was knowable before the cutoff (knownAt >= its fix's commit time, so the fix is before
+  // the cutoff time too) and its fix is not a commit placed after the cutoff on the line (clock skew).
+  const hidden = new Set(input.commits.filter((c) => !isVisible(c)).map((c) => c.sha));
   const links = input.links.filter(
-    (l) => knownBefore(input.asOf, l.knownAt) && visibleShas.has(l.fixSha),
+    (l) => knownBefore(input.asOf, l.knownAt) && !hidden.has(l.fixSha),
   );
   const windowed = inWindow(visible, input.asOf.timestamp, config.windowDays);
   const pairs = cochangePairs(windowed, config);

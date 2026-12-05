@@ -82,8 +82,27 @@ export const DEFAULT_HOTFIX_CONFIG: HotfixConfig = { windowDays: 14 };
  * Hotfixes: a fix-pattern commit touching files changed by a PR merged in the previous `windowDays`. `fixes`
  * classifies commits (any tier counts as a fix pattern).
  */
+/** What hotfix detection needs from a commit (mined now, or read back from the store). */
+export interface LinkCommit {
+  sha: string;
+  seq: number;
+  committedAt: number;
+  counted: readonly string[];
+  prNumber: number | null;
+  isRevert: boolean;
+}
+
+export const linkCommit = (c: MinedCommit): LinkCommit => ({
+  sha: c.sha,
+  seq: c.seq,
+  committedAt: c.committedAt,
+  counted: c.counted,
+  prNumber: c.flags.prNumber,
+  isRevert: c.flags.isRevert,
+});
+
 export function hotfixLinks(
-  commits: readonly MinedCommit[],
+  commits: readonly LinkCommit[],
   fixes: ReadonlyMap<string, FixClass>,
   config: HotfixConfig = DEFAULT_HOTFIX_CONFIG,
 ): BugLink[] {
@@ -93,24 +112,30 @@ export function hotfixLinks(
     const fix = ordered[i]!;
     const cls = fixes.get(fix.sha);
     if (!cls || fix.counted.length === 0) continue;
-    const touched = new Set(fix.counted);
+    // Each touched file is attributed to the most recent PR that changed it inside the window (not to every PR):
+    // one fix → at most one PR per file.
+    const pending = new Set(fix.counted);
+    const byPr = new Map<LinkCommit, string[]>();
     const since = fix.committedAt - config.windowDays * 86_400;
-    for (let j = i - 1; j >= 0; j--) {
+    for (let j = i - 1; j >= 0 && pending.size > 0; j--) {
       const pr = ordered[j]!;
       if (pr.committedAt < since) break;
-      if (pr.flags.prNumber === null || pr.counted.length === 0 || pr.flags.isRevert) continue;
-      const shared = pr.counted.filter((f) => touched.has(f));
+      if (pr.prNumber === null || pr.counted.length === 0 || pr.isRevert) continue;
+      const shared = pr.counted.filter((f) => pending.has(f));
       if (shared.length === 0) continue;
+      for (const f of shared) pending.delete(f);
+      byPr.set(pr, shared);
+    }
+    for (const [pr, shared] of byPr)
       links.push({
         fixSha: fix.sha,
         inducingSha: pr.sha,
         method: 'hotfix',
         confidence: cls.confidence === 'high' ? 'medium' : 'low',
-        files: shared,
+        files: [...shared].sort(),
         knownAt: Math.max(fix.committedAt, cls.labelKnownAt ?? fix.committedAt),
         issueNumbers: cls.issues,
       });
-    }
   }
   return links.sort(compareLinks);
 }

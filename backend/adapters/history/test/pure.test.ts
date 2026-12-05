@@ -7,7 +7,7 @@ import { cochangePairs, inWindow, missingPartners } from '../src/pure/cochange.j
 import { mineCommits } from '../src/pure/commits.js';
 import { compileFilters, DEFAULT_FILTER_CONFIG, filterCommit } from '../src/pure/filters.js';
 import { classifyFix, type IssueFact } from '../src/pure/fixes.js';
-import { hotfixLinks, revertLinks, type BugLink } from '../src/pure/links.js';
+import { hotfixLinks, linkCommit, revertLinks, type BugLink } from '../src/pure/links.js';
 import { LogParseError, LogStreamParser, parseLog, type RawCommit } from '../src/pure/log.js';
 import { mainlineOwners } from '../src/pure/mainline.js';
 import { messageFlags } from '../src/pure/messages.js';
@@ -16,6 +16,7 @@ import {
   isIgnorableLine,
   parseBlamePorcelain,
   removedLines,
+  unquoteGitPath,
   szzLinks,
 } from '../src/pure/szz.js';
 import { historyView } from '../src/pure/view.js';
@@ -354,7 +355,7 @@ describe('reverts and hotfixes', () => {
     ).toEqual([[sha(1), 'medium']]);
   });
 
-  it('links a fix to PRs merged in the previous 14 days that touched the same files', () => {
+  it('links a fix to the PRs merged in the previous 14 days that last touched its files', () => {
     const commits = [
       mined(1, ['a.ts'], { message: 'feat: old (#1)', committedAt: T0 }),
       mined(2, ['a.ts', 'b.ts'], { message: 'feat: new (#2)', committedAt: T0 + 10 * DAY }),
@@ -363,9 +364,30 @@ describe('reverts and hotfixes', () => {
       mined(5, ['a.ts', 'c.ts'], { message: 'fix: broke', committedAt: T0 + 16 * DAY }),
     ];
     const fixes = new Map([[sha(5), classifyFix(commits[4]!.flags, [], new Map())!]]);
-    expect(hotfixLinks(commits, fixes).map((l) => [l.inducingSha, l.files, l.confidence])).toEqual([
+    expect(
+      hotfixLinks(commits.map(linkCommit), fixes).map((l) => [
+        l.inducingSha,
+        l.files,
+        l.confidence,
+      ]),
+    ).toEqual([
       [sha(2), ['a.ts'], 'low'],
       [sha(3), ['c.ts'], 'low'],
+    ]);
+  });
+
+  it('attributes each file to the most recent PR only', () => {
+    const commits = [
+      mined(1, ['a.ts', 'b.ts'], { message: 'feat: one (#1)', committedAt: T0 }),
+      mined(2, ['a.ts'], { message: 'feat: two (#2)', committedAt: T0 + DAY }),
+      mined(3, ['a.ts', 'b.ts'], { message: 'fix: broke', committedAt: T0 + 2 * DAY }),
+    ];
+    const fixes = new Map([[sha(3), classifyFix(commits[2]!.flags, [], new Map())!]]);
+    expect(
+      hotfixLinks(commits.map(linkCommit), fixes).map((l) => [l.inducingSha, l.files]),
+    ).toEqual([
+      [sha(1), ['b.ts']],
+      [sha(2), ['a.ts']],
     ]);
   });
 });
@@ -417,6 +439,23 @@ describe('SZZ', () => {
         { line: 4, text: '  // old comment' },
         { line: 10, text: '' },
       ],
+    });
+  });
+
+  it('reads quoted and space-containing paths as git prints them', () => {
+    expect(unquoteGitPath('a/x y.ts\t')).toBe('a/x y.ts');
+    expect(unquoteGitPath('"a/\\303\\251\\"q.ts"')).toBe('a/é"q.ts');
+    expect(unquoteGitPath('"a/tab\\there\\\\x"')).toBe('a/tab\there\\x');
+    const quoted = [
+      'diff --git "a/\\303\\251.ts" "b/\\303\\251.ts"',
+      '--- "a/\\303\\251.ts"',
+      '+++ "b/\\303\\251.ts"',
+      '@@ -2 +2 @@',
+      '-old',
+      '+new',
+    ];
+    expect(Object.fromEntries(removedLines(quoted.join('\n')))).toEqual({
+      'é.ts': [{ line: 2, text: 'old' }],
     });
   });
 

@@ -1,7 +1,7 @@
 // Synthetic history builders for pure tests.
 import type { MinedCommit } from '../src/pure/commits.js';
 import { messageFlags } from '../src/pure/messages.js';
-import type { HistoryCommit } from '../src/pure/view.js';
+import { historyCommit } from '../src/pure/view.js';
 
 export const sha = (n: number) => n.toString(16).padStart(40, '0');
 export const DAY = 86_400;
@@ -66,13 +66,4 @@ export function mined(
   };
 }
 
-export const hc = (c: MinedCommit): HistoryCommit => ({
-  sha: c.sha,
-  seq: c.seq,
-  committedAt: c.committedAt,
-  prNumber: c.flags.prNumber,
-  counted: c.counted,
-  renames: c.files
-    .filter((f) => f.status === 'R' && f.oldPath)
-    .map((f) => [f.oldPath!, f.path] as const),
-});
+export const hc = historyCommit;

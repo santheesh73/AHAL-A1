@@ -37,6 +37,38 @@ export async function git(
   }
 }
 
+/**
+ * Streams `git` stdout to `onChunk` (decoded as UTF-8) instead of buffering it: for outputs that can exceed any
+ * sensible buffer (the full `git log` of a 50k-commit repository). Same safety settings as `git`.
+ */
+export async function gitStream(
+  cwd: string,
+  args: readonly string[],
+  onChunk: (chunk: string) => void,
+  options: { timeoutMs?: number } = {},
+): Promise<void> {
+  const child = execa('git', [...SAFE_CONFIG, ...args], {
+    cwd,
+    timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    buffer: false,
+    stdout: 'pipe',
+    stderr: 'ignore',
+    extendEnv: false,
+    env: childEnv({ GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1' }),
+  });
+  const decoder = new TextDecoder('utf-8');
+  try {
+    for await (const chunk of child.stdout as AsyncIterable<Uint8Array>)
+      onChunk(decoder.decode(chunk, { stream: true }));
+    const tail = decoder.decode();
+    if (tail) onChunk(tail);
+    await child;
+  } catch (cause) {
+    child.kill();
+    throw new IndexerError(`git ${args[0]} failed`, { cwd, args: args.slice(0, 4) }, { cause });
+  }
+}
+
 /** Blobless clone (history without file contents; blobs are fetched lazily on checkout / show). */
 export async function cloneBlobless(url: string, dir: string): Promise<void> {
   if (!/^https:\/\//.test(url))

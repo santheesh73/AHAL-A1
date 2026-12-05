@@ -5,6 +5,8 @@ import { verify } from '@octokit/webhooks-methods';
 import type { PredictionReport } from '@ahal/contracts';
 import { NotImplementedError } from '@ahal/errors';
 
+export * from './issues.js';
+
 /** Verifies `X-Hub-Signature-256` (HMAC-SHA256 of the raw body). Never throws on bad input. */
 export async function verifyWebhookSignature(
   secret: string,

@@ -298,9 +298,15 @@ importers:
 
   backend/adapters/history:
     dependencies:
+      '@ahal/db':
+        specifier: workspace:*
+        version: link:../db
       '@ahal/errors':
         specifier: workspace:*
         version: link:../../lib/errors
+      '@ahal/indexer':
+        specifier: workspace:*
+        version: link:../indexer
       picomatch:
         specifier: 4.0.7
         version: 4.0.7
@@ -314,6 +320,9 @@ importers:
       '@ahal/vitest-config':
         specifier: workspace:*
         version: link:../../../tooling/vitest
+      '@testcontainers/postgresql':
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
