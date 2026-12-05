@@ -7,7 +7,7 @@ Spec: docs/prd.md. Plan: docs/implementation-plan.md. API: shared/contracts/Cont
 ## Repo map
 frontend/              Antigravity owns this. Never edit.
 backend/apps/          api (Fastify), worker (BullMQ), cli
-backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/: golden cases, `pnpm fixtures:update`)
+backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/: golden cases; `pnpm fixtures:update` renders expected.json and expected-report.json)
 backend/adapters/      db, github, history, indexer, outcomes, llm — the only I/O code
 backend/lib/           config, errors, observability, queues (shared server utilities)
 backend/calibration/   Python (uv) weight fitting
@@ -28,7 +28,7 @@ pnpm i | pnpm be:dev | pnpm test | pnpm test:int | pnpm lint | pnpm typecheck | 
 pnpm contracts:build | pnpm fixtures:update | pnpm bench --repo <name>
 docker compose -f infra/docker-compose.yml up -d
 pnpm --filter @ahal/indexer spike --repo <name> --mode no-deps|with-deps   (B1 resolver spike; --report re-renders)
-node backend/apps/cli/dist/bin.js analyze --repo <path> --base <rev> --head <rev> [--json] [--no-scip] [--install]   (B2; build first; --install runs the repo's package manager)
+node backend/apps/cli/dist/bin.js analyze --repo <path> --base <rev> --head <rev> [--json] [--no-scip] [--install] [--repo-name owner/name] [--pr <n>] [--history mined.json]   (B2/B4; build first; --install runs the repo's package manager; --history reads history before the base commit)
 node backend/apps/cli/dist/bin.js index --repo <path> --commit <rev> [--out snapshot.json]
 node backend/apps/cli/dist/bin.js history backfill --repo <full clone> [--out mined.json] [--github owner/repo]   (B3; GITHUB_TOKEN optional)
 node backend/apps/cli/dist/bin.js history view --in mined.json --as-of <sha> [--file <path>...]   (reads only history before --as-of)
