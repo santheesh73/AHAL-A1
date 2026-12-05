@@ -209,6 +209,9 @@ importers:
       '@ahal/config':
         specifier: workspace:*
         version: link:../../lib/config
+      '@ahal/contracts':
+        specifier: workspace:*
+        version: link:../../../shared/contracts
       '@ahal/core-graph':
         specifier: workspace:*
         version: link:../../core/graph
@@ -573,12 +576,18 @@ importers:
 
   backend/apps/cli:
     dependencies:
+      '@ahal/bench':
+        specifier: workspace:*
+        version: link:../../../evaluation
       '@ahal/core-graph':
         specifier: workspace:*
         version: link:../../core/graph
       '@ahal/core-impact':
         specifier: workspace:*
         version: link:../../core/impact
+      '@ahal/db':
+        specifier: workspace:*
+        version: link:../../adapters/db
       '@ahal/github':
         specifier: workspace:*
         version: link:../../adapters/github

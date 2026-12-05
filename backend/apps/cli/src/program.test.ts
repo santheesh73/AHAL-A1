@@ -3,12 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AnalyzeRepoOptions, AnalyzeRepoResult, IndexedRepo } from '@ahal/indexer';
 
 import type { HistoryDeps } from './history.js';
-import {
-  buildProgram,
-  FAILURE_EXIT_CODE,
-  NOT_IMPLEMENTED_EXIT_CODE,
-  type Deps,
-} from './program.js';
+import { buildProgram, FAILURE_EXIT_CODE, type Deps } from './program.js';
 import { reportJson, reportText, timingsText } from './report.js';
 
 class Exit extends Error {
@@ -104,6 +99,8 @@ const result: AnalyzeRepoResult = {
     totalMs: 50,
   },
   report: null,
+  baseFiles: ['src/main.ts', 'src/util.ts'],
+  headSnapshot: { commitSha: 'b'.repeat(40), symbols: [], edges: [] },
   stats: { base: indexStats, head: { ...indexStats, scipRan: false }, diffFiles: 1 },
 };
 
@@ -122,6 +119,7 @@ function run(args: string[], overrides: Partial<Deps> = {}) {
     indexCommit: vi.fn(() => Promise.resolve(indexed)),
     writeFile: vi.fn(() => Promise.resolve()),
     history: () => Promise.reject(new Error('history deps not used here')),
+    backtest: () => Promise.reject(new Error('backtest deps not used here')),
     ...overrides,
   };
   const program = buildProgram(
@@ -151,10 +149,16 @@ describe('ahal CLI', () => {
     expect(await run(['--version'])).toMatchObject({ out: ['0.0.0'], code: 0 });
   });
 
-  it('backtest is a stub that exits 2', async () => {
+  it('backtest requires a clone and a mined history file', async () => {
     const r = await run(['backtest', '--repo', 'x']);
-    expect(r.code).toBe(NOT_IMPLEMENTED_EXIT_CODE);
-    expect(r.err).toEqual(['Not implemented yet (milestone B5)']);
+    expect(r.code).toBe(FAILURE_EXIT_CODE);
+    expect(r.err.join('\n')).toContain("required option '--clone <path>' not specified");
+  });
+
+  it('backtest reports a failure to load its dependencies with exit 1', async () => {
+    const r = await run(['backtest', '--repo', 'x', '--clone', '/c', '--mined', 'm.json']);
+    expect(r.code).toBe(FAILURE_EXIT_CODE);
+    expect(r.err).toEqual(['error: backtest deps not used here']);
   });
 
   it('analyze prints the text report and the timings', async () => {

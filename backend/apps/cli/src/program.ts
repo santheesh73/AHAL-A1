@@ -1,5 +1,5 @@
-// The `ahal` CLI. `analyze` and `index` are real (B2; `analyze` prints the B4 prediction report), `history` is B3;
-// `backtest` stays a stub until B5 and exits with code 2.
+// The `ahal` CLI. `analyze` and `index` are B2 (`analyze` prints the B4 prediction report), `history` is B3 and
+// `backtest` is B5.
 import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
@@ -12,6 +12,8 @@ import type {
   IndexOptions,
 } from '@ahal/indexer';
 
+import { loadBacktestDeps } from './backtest-deps.js';
+import { addBacktestCommand, type BacktestDeps } from './backtest.js';
 import { addHistoryCommands, loadHistoryDeps, readMined, type HistoryDeps } from './history.js';
 import { reportJson, reportText, timingsText } from './report.js';
 
@@ -35,6 +37,8 @@ export interface Deps {
   writeFile: (path: string, data: string) => Promise<void>;
   /** `history …` commands (B3), loaded on first use. */
   history: () => Promise<HistoryDeps>;
+  /** `backtest` (B5), loaded on first use. */
+  backtest: () => Promise<BacktestDeps>;
 }
 
 /** Loads the indexer lazily so `ahal --help` does not pay for the wasm runtime and git tooling. */
@@ -50,6 +54,7 @@ export const defaultDeps: Deps = {
       (path) => readFile(path, 'utf8'),
       (path, data) => writeFile(path, data),
     ),
+  backtest: loadBacktestDeps,
 };
 
 const INSTALL_WARNING =
@@ -201,14 +206,6 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
 
   addHistoryCommands(program, io, deps.history, FAILURE_EXIT_CODE);
 
-  program
-    .command('backtest')
-    .description('Replay a benchmark repo with a time cutoff and print recall@k (milestone B5)')
-    .allowUnknownOption()
-    .allowExcessArguments()
-    .action(() => {
-      io.err('Not implemented yet (milestone B5)');
-      io.exit(NOT_IMPLEMENTED_EXIT_CODE);
-    });
+  addBacktestCommand(program, io, deps.backtest, FAILURE_EXIT_CODE);
   return program;
 }

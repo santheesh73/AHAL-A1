@@ -1,18 +1,11 @@
 // The replay population (ADR 0015): first-parent commits are PRs (base = the commit before on the line), split by
 // position into a fit window (first 70 %, for B10 and any tuning) and an evaluation window (last 30 %, minus a
 // label-maturity margin before the pin), sampled deterministically by FNV order.
-import type { BugLink, HistoryCommit } from '@ahal/history';
-
 import { labelsFor, type PrLabels } from './labels.js';
+import type { MinedData, ReplayPr } from './types.js';
 import { cmp, DAY, fnv32, isCodeFile } from './util.js';
 
-/** What `ahal history backfill` writes, as far as the harness needs it. */
-export interface MinedData {
-  /** The mined head (the repository pin). */
-  head: string;
-  commits: readonly HistoryCommit[];
-  links: readonly BugLink[];
-}
+export type { MinedData, ReplayPr } from './types.js';
 
 export interface WindowConfig {
   /** Share of the line (by position) used for fitting; the rest is evaluated. */
@@ -22,17 +15,6 @@ export interface WindowConfig {
 }
 
 export const DEFAULT_WINDOW: WindowConfig = { fitShare: 0.7, maturityDays: 60 };
-
-export interface ReplayPr {
-  sha: string;
-  seq: number;
-  committedAt: number;
-  prNumber: number | null;
-  baseSha: string;
-  baseCommittedAt: number;
-  /** Counted files of the PR commit. */
-  files: readonly string[];
-}
 
 export interface Windows {
   /** First sequence number of the evaluation window. */

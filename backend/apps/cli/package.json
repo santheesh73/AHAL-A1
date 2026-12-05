@@ -19,14 +19,17 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "start": "node dist/bin.js"
+    "start": "node dist/bin.js",
+    "test:int": "vitest run --config vitest.int.config.ts"
   },
   "bin": {
     "ahal": "./dist/bin.js"
   },
   "dependencies": {
+    "@ahal/bench": "workspace:*",
     "@ahal/core-graph": "workspace:*",
     "@ahal/core-impact": "workspace:*",
+    "@ahal/db": "workspace:*",
     "@ahal/github": "workspace:*",
     "@ahal/history": "workspace:*",
     "@ahal/indexer": "workspace:*",

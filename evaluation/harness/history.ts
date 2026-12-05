@@ -11,7 +11,7 @@ import {
   type HistoryView,
 } from '@ahal/history';
 
-import type { MinedData, ReplayPr } from './sample.js';
+import type { MinedData, ReplayPr } from './types.js';
 
 /** Co-change config of the `cochange` baseline: every pair counts; the ranking (confidence, support) decides. */
 export const BASELINE_COCHANGE = { windowDays: 730, minSupport: 1, minConfidence: 0 } as const;

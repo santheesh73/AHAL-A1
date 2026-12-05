@@ -5,7 +5,7 @@
 // say what actually had to change, which is what a blast radius should have shown.
 import type { BugLink, HistoryCommit } from '@ahal/history';
 
-import type { MinedData, ReplayPr } from './sample.js';
+import type { MinedData, ReplayPr } from './types.js';
 import { cmp, DAY, isCodeFile } from './util.js';
 
 export const T3_WINDOW_DAYS = 14;

@@ -4,6 +4,7 @@
 import { join } from 'node:path';
 
 import type { RepoTier } from '@ahal/contracts';
+import type { GraphSnapshot } from '@ahal/core-graph';
 import {
   changedSets,
   computeImpact,
@@ -90,6 +91,10 @@ export interface AnalyzeRepoResult {
   diff: DiffFile[];
   /** Present when `options.report` was given. */
   report: BuildReportOutput | null;
+  /** Every file of the base checkout (the backtest's directory baseline ranks them). */
+  baseFiles: string[];
+  /** The PR-time head graph (the backtest maps mutation-killing tests to mutated symbols through it). */
+  headSnapshot: GraphSnapshot;
   timings: AnalyzeStageTimings;
   stats: { base: IndexStats; head: IndexStats; diffFiles: number };
 }
@@ -206,6 +211,8 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         impact,
         diff,
         report,
+        baseFiles: base.layout.files,
+        headSnapshot: head.snapshot,
         timings: {
           resolveMs,
           checkoutMs,
