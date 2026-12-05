@@ -67,3 +67,27 @@ export const normalizeDelta = (d: GraphDelta): GraphDelta => ({
   addedEdges: [...d.addedEdges].sort(compareEdges),
   removedEdges: [...d.removedEdges].sort(compareEdges),
 });
+
+/** The file part of a symbol ID (`<path>#<name>` or a bare file path). */
+export const fileOfSymbolId = (id: string): string => {
+  const hash = id.indexOf('#');
+  return hash === -1 ? id : id.slice(0, hash);
+};
+
+/**
+ * Replaces everything contributed by `files` (symbols declared in them and edges whose source lives in them)
+ * with `fragment`: how a PR-time snapshot is derived from the base snapshot plus the re-parsed changed files.
+ * Edges from other files that point at removed symbols are kept — they dangle and are never traversed to.
+ */
+export function replaceFiles(
+  base: GraphSnapshot,
+  files: ReadonlySet<string>,
+  fragment: { symbols: readonly GraphSymbol[]; edges: readonly GraphEdge[] },
+  commitSha: string,
+): GraphSnapshot {
+  return normalizeSnapshot(
+    commitSha,
+    [...base.symbols.filter((s) => !files.has(s.file)), ...fragment.symbols],
+    [...base.edges.filter((e) => !files.has(fileOfSymbolId(e.src))), ...fragment.edges],
+  );
+}

@@ -11,6 +11,7 @@ import {
   isEmptyDelta,
   normalizeDelta,
   normalizeSnapshot,
+  replaceFiles,
   reverseTraverse,
   type GraphEdge,
   type GraphSnapshot,
@@ -241,5 +242,51 @@ describe('deltas', () => {
     expect(d.removedSymbols).toEqual(['a.ts#y']);
     expect(d.removedEdges).toHaveLength(1);
     expect([...d.addedEdges].sort(compareEdges)).toHaveLength(1);
+  });
+});
+
+describe('replaceFiles', () => {
+  const e = (src: string, dst: string): GraphEdge => ({
+    src,
+    dst,
+    kind: 'call',
+    resolution: 'SYNTACTIC',
+    reason: null,
+    line: 1,
+  });
+  const base = normalizeSnapshot(
+    'base',
+    [sym('a.ts#a'), sym('b.ts#b'), sym('c.ts#c')],
+    [e('a.ts#a', 'b.ts#b'), e('b.ts#b', 'c.ts#c'), e('c.ts#c', 'a.ts#a')],
+  );
+
+  it('drops what the replaced files contributed and keeps everything else', () => {
+    const next = replaceFiles(
+      base,
+      new Set(['b.ts']),
+      { symbols: [sym('b.ts#b2')], edges: [e('b.ts#b2', 'c.ts#c')] },
+      'head',
+    );
+    expect(next.commitSha).toBe('head');
+    expect(next.symbols.map((s) => s.id)).toEqual(['a.ts#a', 'b.ts#b2', 'c.ts#c']);
+    // a → b dangles (kept, never traversed to); b's own edges were replaced.
+    expect(next.edges.map((x) => `${x.src}->${x.dst}`)).toEqual([
+      'a.ts#a->b.ts#b',
+      'b.ts#b2->c.ts#c',
+      'c.ts#c->a.ts#a',
+    ]);
+  });
+
+  it('is the identity when the replacement is the original fragment', () => {
+    const same = replaceFiles(
+      base,
+      new Set(['a.ts']),
+      {
+        symbols: base.symbols.filter((s) => s.file === 'a.ts'),
+        edges: base.edges.filter((x) => x.src.startsWith('a.ts')),
+      },
+      'base',
+    );
+    expect(canonicalJson(same)).toBe(canonicalJson(base));
   });
 });
