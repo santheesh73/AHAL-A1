@@ -1,0 +1,32 @@
+{
+  "head": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+  "stats": {
+    "commits": 14548,
+    "excluded": {
+      "no_counted_files": 84,
+      "mass": 227,
+      "whitespace_only": 18,
+      "bot": 665
+    },
+    "fixes": {
+      "linked_issue": 0,
+      "referenced_issue": 0,
+      "keyword": 5613
+    },
+    "links": {
+      "szz": 18141,
+      "revert": 184,
+      "hotfix": 5871
+    },
+    "blamedFiles": 13096,
+    "issueLookups": 0,
+    "issueError": null
+  },
+  "timings": {
+    "logMs": 32437.160345999997,
+    "parentsMs": 265.1247119999971,
+    "classifyMs": 571.0683760000029,
+    "szzMs": 189025.441853,
+    "totalMs": 222325.929401
+  }
+}

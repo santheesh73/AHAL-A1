@@ -1,0 +1,36 @@
+{
+  "commits": 14548,
+  "pairs": 11289,
+  "stats": {
+    "commits": 14548,
+    "excluded": {
+      "no_counted_files": 84,
+      "mass": 227,
+      "whitespace_only": 18,
+      "bot": 665
+    },
+    "fixes": {
+      "linked_issue": 0,
+      "referenced_issue": 0,
+      "keyword": 5613
+    },
+    "links": {
+      "szz": 18141,
+      "revert": 184,
+      "hotfix": 5871
+    },
+    "blamedFiles": 13096,
+    "issueLookups": 0,
+    "issueError": null
+  },
+  "timings": {
+    "logMs": 30322,
+    "parentsMs": 265,
+    "classifyMs": 606,
+    "szzMs": 205926,
+    "totalMs": 237150,
+    "storeMs": 4752,
+    "jobMs": 241902
+  },
+  "per50kMinutes": 13.9
+}
