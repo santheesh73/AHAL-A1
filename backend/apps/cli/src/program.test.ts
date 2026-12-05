@@ -118,6 +118,7 @@ function run(args: string[], overrides: Partial<Deps> = {}) {
     analyzeRepo: vi.fn(() => Promise.resolve(result)),
     indexCommit: vi.fn(() => Promise.resolve(indexed)),
     writeFile: vi.fn(() => Promise.resolve()),
+    history: () => Promise.reject(new Error('history deps not used here')),
     ...overrides,
   };
   const program = buildProgram(

@@ -1,5 +1,5 @@
-// The `ahal` CLI. `analyze` and `index` are real (B2); `backtest` stays a stub until B5 and exits with code 2.
-import { writeFile } from 'node:fs/promises';
+// The `ahal` CLI. `analyze` and `index` are real (B2), `history` is B3; `backtest` stays a stub until B5 and exits with code 2.
+import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
 
@@ -11,6 +11,7 @@ import type {
   IndexOptions,
 } from '@ahal/indexer';
 
+import { addHistoryCommands, loadHistoryDeps, type HistoryDeps } from './history.js';
 import { reportJson, reportText, timingsText } from './report.js';
 
 export const NOT_IMPLEMENTED_EXIT_CODE = 2;
@@ -31,6 +32,8 @@ export interface Deps {
     options: Partial<IndexOptions>,
   ) => Promise<IndexedRepo>;
   writeFile: (path: string, data: string) => Promise<void>;
+  /** `history …` commands (B3), loaded on first use. */
+  history: () => Promise<HistoryDeps>;
 }
 
 /** Loads the indexer lazily so `ahal --help` does not pay for the wasm runtime and git tooling. */
@@ -41,6 +44,11 @@ export const defaultDeps: Deps = {
     return indexer.indexCommit(repo, commit, options);
   },
   writeFile: (path, data) => writeFile(path, data),
+  history: () =>
+    loadHistoryDeps(
+      (path) => readFile(path, 'utf8'),
+      (path, data) => writeFile(path, data),
+    ),
 };
 
 const INSTALL_WARNING =
@@ -141,6 +149,8 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
         return io.exit(FAILURE_EXIT_CODE);
       }
     });
+
+  addHistoryCommands(program, io, deps.history, FAILURE_EXIT_CODE);
 
   program
     .command('backtest')

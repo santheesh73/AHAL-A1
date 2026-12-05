@@ -27,6 +27,8 @@
   "dependencies": {
     "@ahal/core-graph": "workspace:*",
     "@ahal/core-impact": "workspace:*",
+    "@ahal/github": "workspace:*",
+    "@ahal/history": "workspace:*",
     "@ahal/indexer": "workspace:*",
     "commander": "15.1.0"
   },

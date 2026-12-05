@@ -576,6 +576,12 @@ importers:
       '@ahal/core-impact':
         specifier: workspace:*
         version: link:../../core/impact
+      '@ahal/github':
+        specifier: workspace:*
+        version: link:../../adapters/github
+      '@ahal/history':
+        specifier: workspace:*
+        version: link:../../adapters/history
       '@ahal/indexer':
         specifier: workspace:*
         version: link:../../adapters/indexer
@@ -613,6 +619,12 @@ importers:
       '@ahal/config':
         specifier: workspace:*
         version: link:../../lib/config
+      '@ahal/db':
+        specifier: workspace:*
+        version: link:../../adapters/db
+      '@ahal/history':
+        specifier: workspace:*
+        version: link:../../adapters/history
       '@ahal/observability':
         specifier: workspace:*
         version: link:../../lib/observability

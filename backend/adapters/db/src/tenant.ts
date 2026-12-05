@@ -94,3 +94,15 @@ export async function createTenantSchema(client: DbClient, installationId: strin
   await client.pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
   await migrateTenant(client, installationId);
 }
+
+/** The tenant (`inst_…`) of a live GitHub App installation, or null when unknown or deleted. */
+export async function installationIdFor(
+  client: DbClient,
+  githubInstallationId: number,
+): Promise<string | null> {
+  const { rows } = await client.pool.query<{ id: string }>(
+    'SELECT id FROM installations WHERE github_installation_id = $1 AND deleted_at IS NULL',
+    [githubInstallationId],
+  );
+  return rows[0]?.id ?? null;
+}

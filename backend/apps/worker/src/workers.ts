@@ -2,10 +2,11 @@ import type { Logger } from '@ahal/observability';
 import { createWorker, QUEUE_NAMES, type QueueName, type Redis, type Worker } from '@ahal/queues';
 
 import { processAnalyzePr } from './jobs/analyze-pr.js';
-import { processBackfillRepo } from './jobs/backfill-repo.js';
+import { backfillHistoryProcessor, processBackfillRepo } from './jobs/backfill-repo.js';
+import type { HistoryDeps } from './jobs/history.js';
 import { processIndexCommit } from './jobs/index-commit.js';
 import { processIngestCi } from './jobs/ingest-ci.js';
-import { processMineHistory } from './jobs/mine-history.js';
+import { mineHistoryProcessor, processMineHistory } from './jobs/mine-history.js';
 import { processTrackOutcomes } from './jobs/track-outcomes.js';
 
 const PROCESSORS = {
@@ -27,10 +28,21 @@ export async function startWorkers(options: {
   connection: Redis;
   concurrency: number;
   logger: Logger;
+  /** History mining (B3) needs a database and a checkout provider; without them those queues stay stubs. */
+  history?: HistoryDeps;
 }): Promise<WorkerPool> {
-  const { connection, concurrency, logger } = options;
+  const { connection, concurrency, logger, history } = options;
+  const processors = {
+    ...PROCESSORS,
+    ...(history
+      ? {
+          'mine-history': mineHistoryProcessor(history),
+          'backfill-repo': backfillHistoryProcessor(history),
+        }
+      : {}),
+  };
   const workers = QUEUE_NAMES.map((name) => {
-    const processor = PROCESSORS[name](logger) as Parameters<typeof createWorker>[1];
+    const processor = processors[name](logger) as Parameters<typeof createWorker>[1];
     const worker = createWorker(name, processor, { connection, concurrency });
     worker.on('failed', (job, err) =>
       logger.error({ queue: name, jobId: job?.id, err: err.message }, 'job failed'),
