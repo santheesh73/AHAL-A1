@@ -4,6 +4,7 @@ import type { UnresolvedReason } from '@ahal/contracts';
 import type { ClassifiedSite, SiteResolution } from '../src/classify.js';
 import { compareStrings } from '../src/order.js';
 import type { FileSites } from '../src/sites.js';
+import { isTestPath } from '../src/test-path.js';
 
 export const UNRESOLVED_REASONS: readonly UnresolvedReason[] = [
   'dynamic_import',
@@ -44,9 +45,7 @@ export interface ResolutionMetrics {
   byFileClass: { source: ResolutionCounts; test: ResolutionCounts };
 }
 
-/** Test-file rule shared with B2's node classification: `*.test.*`, `*.spec.*` or a `__tests__/` folder. */
-export const isTestPath = (path: string) =>
-  /(^|\/)__tests__\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path);
+export { isTestPath };
 
 const pathOfSymbol = (id: string) => {
   const hash = id.indexOf('#');

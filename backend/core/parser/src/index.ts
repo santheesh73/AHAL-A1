@@ -7,3 +7,5 @@ export * from './sites.js';
 export * from './modules.js';
 export * from './scip.js';
 export * from './classify.js';
+export * from './test-path.js';
+export * from './fragment.js';

@@ -694,6 +694,9 @@ importers:
       '@ahal/contracts':
         specifier: workspace:*
         version: link:../../../shared/contracts
+      '@ahal/core-graph':
+        specifier: workspace:*
+        version: link:../graph
       '@bufbuild/protobuf':
         specifier: 2.17.0
         version: 2.17.0

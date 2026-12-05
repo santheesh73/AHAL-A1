@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@ahal/contracts": "workspace:*",
+    "@ahal/core-graph": "workspace:*",
     "@bufbuild/protobuf": "2.17.0",
     "@scip-code/scip": "0.10.0",
     "web-tree-sitter": "0.27.2"

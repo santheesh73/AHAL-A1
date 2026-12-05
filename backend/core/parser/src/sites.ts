@@ -27,6 +27,13 @@ export interface Declaration {
   span: Span;
   /** For classes: the root identifier of the `extends` clause (`Base` in `extends Base`, `React` in `extends React.Component`). */
   heritage: string | null;
+  /**
+   * Root identifiers of the types a class `implements` or an interface `extends` (`Repo` in `Repo<User>`);
+   * sorted by position. Used for interface dispatch edges.
+   */
+  implements: string[];
+  /** For properties (class fields and constructor parameter properties): root identifier of the type annotation. */
+  typeName: string | null;
 }
 
 export interface ImportBinding {
@@ -35,6 +42,8 @@ export interface ImportBinding {
   imported: string;
   specifier: string;
   typeOnly: boolean;
+  /** Start of the import statement (or `require` call). */
+  at: Pos;
 }
 
 export interface ExportBinding {
@@ -81,6 +90,11 @@ export interface CallSite {
   rootAt: Pos | null;
   /** True when the chain passes through a call (`a().b()`), so the receiver type comes from a return value. */
   throughCall: boolean;
+  /**
+   * Property names between the root and `name` for plain member chains (`['svc']` for `this.svc.m()`); empty for
+   * `a()` and `a.m()`. Only set for `member` shapes without computed segments.
+   */
+  chain: string[];
   /** What `this` refers to here: the enclosing class, a rebinding `function`, or nothing. */
   thisContext: 'class' | 'rebound' | 'none';
   /** For dynamic-import roots (`import('x').then`): the literal specifier, if any. */
@@ -96,11 +110,24 @@ export interface DynamicImport {
   at: Pos;
 }
 
+/** An identifier passed to a route registration (`list` in `app.get('/x', list)`, `ctl` + `list` for `ctl.list`). */
+export interface RouteHandlerRef {
+  /** Root identifier (`ctl` in `ctl.list`). */
+  root: string;
+  /** Final name segment (`list`); equals `root` for a plain identifier. */
+  name: string;
+  at: Pos;
+}
+
 export interface RouteRegistration {
   method: string;
   path: string;
   framework: 'express-like' | 'fastify-route' | 'next-app' | 'next-pages';
   at: Pos;
+  /** Extent of the registration (the call expression); for file-convention routes, the line 0 origin. */
+  span: Span;
+  /** Identifier / member arguments after the path (handlers and middleware), in argument order. */
+  handlers: RouteHandlerRef[];
 }
 
 export interface FileSites {
@@ -215,6 +242,24 @@ function findRoot(start: Node | null): RootInfo {
   }
 }
 
+/** Property names between a member chain's root and its last segment (`a.b.c` → ['b']), root first. */
+function chainOf(object: Node | null): string[] {
+  const out: string[] = [];
+  let n = unwrap(object);
+  while (n?.type === 'member_expression') {
+    const prop = n.childForFieldName('property');
+    if (prop) out.push(prop.text);
+    n = unwrap(n.childForFieldName('object'));
+  }
+  return out.reverse();
+}
+
+/** Root identifier of a type annotation node (`: Repo<User>` → `Repo`). */
+function annotationType(annotation: Node | null): string | null {
+  const t = annotation?.namedChild(0);
+  return t ? typeRoot(t) : null;
+}
+
 /** Identifiers bound by a parameter or destructuring pattern. */
 function patternNames(n: Node | null): string[] {
   if (!n) return [];
@@ -278,6 +323,8 @@ interface PendingDecl {
   span: Span;
   isSignature: boolean;
   heritage: string | null;
+  implements: string[];
+  typeName: string | null;
   scope: Span | null;
 }
 
@@ -293,6 +340,37 @@ function exportFlags(n: Node): { exported: boolean; isDefault: boolean } {
   const p = n.parent;
   if (p?.type !== 'export_statement') return { exported: false, isDefault: false };
   return { exported: true, isDefault: p.children.some((c) => c.type === 'default') };
+}
+
+function typeRoot(n: Node): string | null {
+  if (n.type === 'type_identifier' || n.type === 'identifier') return n.text;
+  if (n.type === 'generic_type') {
+    const name = n.childForFieldName('name') ?? n.namedChild(0);
+    return name ? typeRoot(name) : null;
+  }
+  if (n.type === 'nested_type_identifier') {
+    const mod = n.childForFieldName('module') ?? n.namedChild(0);
+    return mod ? typeRoot(mod) : null;
+  }
+  return null;
+}
+
+/** Types named by `implements` (class) or `extends` (interface); other node kinds yield none. */
+function implementsOf(node: Node): string[] {
+  const out: string[] = [];
+  const collect = (clause: Node | undefined) => {
+    for (const t of clause?.namedChildren ?? []) {
+      const r = typeRoot(t);
+      if (r) out.push(r);
+    }
+  };
+  if (node.type === 'interface_declaration') {
+    collect(node.namedChildren.find((c) => c.type === 'extends_type_clause'));
+  } else {
+    const heritage = node.namedChildren.find((c) => c.type === 'class_heritage');
+    collect(heritage?.namedChildren.find((c) => c.type === 'implements_clause'));
+  }
+  return out;
 }
 
 function heritageOf(cls: Node): string | null {
@@ -352,6 +430,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
       isSignature?: boolean;
       exportNode?: Node;
       heritage?: string | null;
+      implementsTypes?: string[];
+      typeName?: string | null;
       bind?: Binding['kind'];
     },
   ) => {
@@ -369,6 +449,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
       span: span(node),
       isSignature: opts.isSignature ?? false,
       heritage: opts.heritage ?? null,
+      implements: opts.implementsTypes ?? [],
+      typeName: opts.typeName ?? null,
       scope,
     });
     if (flags.exported && ctx.length === 0)
@@ -384,6 +466,35 @@ export function extractSites(path: string, tree: Tree): FileSites {
       });
   };
 
+  /** `constructor(private svc: Svc)` declares a property `Class.svc` typed `Svc`. */
+  const declareParameterProperties = (ctor: Node) => {
+    const cls = ctx[ctx.length - 2];
+    if (!cls?.isClass) return;
+    for (const param of ctor.childForFieldName('parameters')?.namedChildren ?? []) {
+      if (param.type !== 'required_parameter' && param.type !== 'optional_parameter') continue;
+      const isProperty =
+        param.namedChildren.some(
+          (c) => c.type === 'accessibility_modifier' || c.type === 'override_modifier',
+        ) || param.children.some((c) => c.type === 'readonly');
+      const pattern = param.childForFieldName('pattern');
+      if (!isProperty || pattern?.type !== 'identifier') continue;
+      pending.push({
+        name: pattern.text,
+        qualifiedName: `${cls.qualifiedName}.${pattern.text}`,
+        kind: 'property',
+        exported: false,
+        isDefault: false,
+        nameAt: pos(pattern.startPosition),
+        span: span(param),
+        isSignature: false,
+        heritage: null,
+        implements: [],
+        typeName: annotationType(param.childForFieldName('type')),
+        scope: currentScope(),
+      });
+    }
+  };
+
   const handleImport = (n: Node) => {
     const requireClause = n.namedChildren.find((c) => c.type === 'import_require_clause');
     if (requireClause) {
@@ -395,7 +506,13 @@ export function extractSites(path: string, tree: Tree): FileSites {
           null,
       );
       if (id && spec !== null)
-        imports.push({ local: id.text, imported: '*', specifier: spec, typeOnly: false });
+        imports.push({
+          local: id.text,
+          imported: '*',
+          specifier: spec,
+          typeOnly: false,
+          at: pos(n.startPosition),
+        });
       return;
     }
     const specifier = stringValue(n.childForFieldName('source'));
@@ -405,10 +522,23 @@ export function extractSites(path: string, tree: Tree): FileSites {
     if (!clause) return;
     for (const part of clause.namedChildren) {
       if (part.type === 'identifier')
-        imports.push({ local: part.text, imported: 'default', specifier, typeOnly });
+        imports.push({
+          local: part.text,
+          imported: 'default',
+          specifier,
+          typeOnly,
+          at: pos(n.startPosition),
+        });
       else if (part.type === 'namespace_import') {
         const id = part.namedChildren.find((c) => c.type === 'identifier');
-        if (id) imports.push({ local: id.text, imported: '*', specifier, typeOnly });
+        if (id)
+          imports.push({
+            local: id.text,
+            imported: '*',
+            specifier,
+            typeOnly,
+            at: pos(n.startPosition),
+          });
       } else if (part.type === 'named_imports') {
         for (const spec of part.namedChildren) {
           if (spec.type !== 'import_specifier') continue;
@@ -421,6 +551,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
             imported: name.text,
             specifier,
             typeOnly: specTypeOnly,
+            at: pos(n.startPosition),
           });
         }
       }
@@ -468,10 +599,22 @@ export function extractSites(path: string, tree: Tree): FileSites {
       const spec = stringValue(value.childForFieldName('arguments')?.namedChild(0) ?? null);
       if (spec !== null && scopes.length === 0) {
         if (nameNode.type === 'identifier')
-          imports.push({ local: nameNode.text, imported: '*', specifier: spec, typeOnly: false });
+          imports.push({
+            local: nameNode.text,
+            imported: '*',
+            specifier: spec,
+            typeOnly: false,
+            at: pos(n.startPosition),
+          });
         else if (nameNode.type === 'object_pattern')
           for (const [imported, local] of destructuredPairs(nameNode))
-            imports.push({ local, imported, specifier: spec, typeOnly: false });
+            imports.push({
+              local,
+              imported,
+              specifier: spec,
+              typeOnly: false,
+              at: pos(n.startPosition),
+            });
         return;
       }
     }
@@ -522,10 +665,29 @@ export function extractSites(path: string, tree: Tree): FileSites {
     }
   };
 
+  const handlerRef = (n: Node | null): RouteHandlerRef | null => {
+    const v = unwrap(n);
+    if (!v) return null;
+    if (v.type === 'identifier') return { root: v.text, name: v.text, at: pos(v.startPosition) };
+    if (v.type === 'member_expression') {
+      const r = findRoot(v);
+      const prop = v.childForFieldName('property');
+      if (r.kind === 'identifier' && r.node && prop && !r.throughCall)
+        return { root: r.node.text, name: prop.text, at: pos(prop.startPosition) };
+    }
+    return null;
+  };
+  const handlerRefs = (args: Node | null | undefined, from: number): RouteHandlerRef[] =>
+    (args?.namedChildren ?? [])
+      .slice(from)
+      .map((a) => handlerRef(a))
+      .filter((h): h is RouteHandlerRef => h !== null);
+
   const handleRoute = (call: Node, fn: Node) => {
     if (fn.type !== 'member_expression') return;
     const prop = fn.childForFieldName('property')?.text ?? '';
-    const first = call.childForFieldName('arguments')?.namedChild(0) ?? null;
+    const args = call.childForFieldName('arguments');
+    const first = args?.namedChild(0) ?? null;
     if (HTTP_METHODS.has(prop)) {
       const p = stringValue(first);
       if (p?.startsWith('/'))
@@ -534,16 +696,23 @@ export function extractSites(path: string, tree: Tree): FileSites {
           path: p,
           framework: 'express-like',
           at: pos(call.startPosition),
+          span: span(call),
+          handlers: handlerRefs(args, 1),
         });
     } else if (prop === 'route' && first?.type === 'object') {
       let method: string | null = null;
       let url: string | null = null;
+      const handlers: RouteHandlerRef[] = [];
       for (const pair of first.namedChildren) {
         if (pair.type !== 'pair') continue;
         const key = pair.childForFieldName('key')?.text.replace(/['"]/g, '');
         const v = stringValue(pair.childForFieldName('value'));
         if (key === 'method') method = v;
         if (key === 'url' || key === 'path') url = v;
+        if (key === 'handler' || key === 'preHandler' || key === 'onRequest') {
+          const h = handlerRef(pair.childForFieldName('value'));
+          if (h) handlers.push(h);
+        }
       }
       if (url?.startsWith('/'))
         routes.push({
@@ -551,6 +720,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
           path: url,
           framework: 'fastify-route',
           at: pos(call.startPosition),
+          span: span(call),
+          handlers,
         });
     }
   };
@@ -564,6 +735,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
       enclosingIndex: enclosingIndex(),
       inError: node.hasError,
       thisContext: thisContext(),
+      chain: [] as string[],
     };
     const rootOf = (r: RootInfo) => ({
       rootKind: r.kind,
@@ -599,6 +771,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
         if (!property) return;
         sites.push({
           ...base,
+          chain: r.computed ? [] : chainOf(object),
           shape: r.computed ? 'computed' : 'member',
           callee: normalise(fn.text),
           nameAt: pos(property.startPosition),
@@ -706,6 +879,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
               span: span(decl),
               isSignature: false,
               heritage: isClass ? heritageOf(decl) : null,
+              implements: isClass ? implementsOf(decl) : [],
+              typeName: null,
               scope: currentScope(),
             });
             ctx.push({
@@ -738,13 +913,15 @@ export function extractSites(path: string, tree: Tree): FileSites {
             push: true,
             isClass: true,
             heritage: heritageOf(n),
+            implementsTypes: implementsOf(n),
             bind: 'class',
           });
         return;
       }
       case 'interface_declaration': {
         const name = n.childForFieldName('name');
-        if (name) declare(n, name, 'interface', depth, { push: true });
+        if (name)
+          declare(n, name, 'interface', depth, { push: true, implementsTypes: implementsOf(n) });
         return;
       }
       case 'type_alias_declaration': {
@@ -772,6 +949,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
             push: n.type === 'method_definition',
             isSignature: n.type !== 'method_definition' && n.type !== 'abstract_method_signature',
           });
+        if (name?.text === 'constructor' && n.type === 'method_definition')
+          declareParameterProperties(n);
         break;
       }
       case 'public_field_definition':
@@ -782,6 +961,7 @@ export function extractSites(path: string, tree: Tree): FileSites {
         if (name)
           declare(n, name, isFn ? 'method' : 'property', depth, {
             push: n.type === 'public_field_definition',
+            typeName: isFn ? null : annotationType(n.childForFieldName('type')),
           });
         return;
       }
@@ -902,6 +1082,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
     nameAt: d.nameAt,
     span: d.span,
     heritage: d.heritage,
+    implements: d.implements,
+    typeName: d.typeName,
   }));
 
   // Next.js file-system routes.
@@ -918,6 +1100,10 @@ export function extractSites(path: string, tree: Tree): FileSites {
           path: routePath,
           framework: 'next-app',
           at: { line: 0, col: 0 },
+          span: { start: { line: 0, col: 0 }, end: { line: 0, col: 0 } },
+          handlers: [
+            { root: e.local ?? e.exported, name: e.local ?? e.exported, at: { line: 0, col: 0 } },
+          ],
         });
   }
   const pages = /(?:^|\/)pages\/(api\/.*?)(?:\/index)?\.[jt]sx?$/.exec(path);
@@ -927,6 +1113,8 @@ export function extractSites(path: string, tree: Tree): FileSites {
       path: `/${pages[1]}`,
       framework: 'next-pages',
       at: { line: 0, col: 0 },
+      span: { start: { line: 0, col: 0 }, end: { line: 0, col: 0 } },
+      handlers: [{ root: 'default', name: 'default', at: { line: 0, col: 0 } }],
     });
   routes.sort((a, b) => comparePos(a.at, b.at) || compareStrings(a.method, b.method));
 

@@ -249,7 +249,7 @@ export function resolveExport(
   return null;
 }
 
-function resolveImport(
+export function resolveImport(
   ctx: ClassifyContext,
   fromPath: string,
   binding: ImportBinding,
@@ -333,6 +333,7 @@ function bindIdentifier(
   site: CallSite,
   root: string,
   member: string | null,
+  deep = false,
 ): ClassifiedSite {
   const binding = lookupBinding(file, root, site.rootAt ?? site.nameAt);
   if (binding && 'imported' in binding) {
@@ -347,6 +348,7 @@ function bindIdentifier(
         : resolveImport(ctx, file.path, binding);
     if (owner?.kind === 'external') return external(site, 'import');
     if (!owner) return unresolved(site, 'unsupported_syntax');
+    if (deep) return unresolved(site, 'untyped_any');
     if (member === null || binding.imported === '*') {
       return CALLABLE.has(owner.decl.kind)
         ? resolved(site, 'SYNTACTIC', owner.decl.id, 'import')
@@ -364,7 +366,7 @@ function bindIdentifier(
         const res = ctx.modules.resolve(binding.specifier, file.path);
         if (res.kind === 'external') return external(site, 'import');
         const r =
-          res.path && member !== null && !site.throughCall
+          res.path && member !== null && !site.throughCall && !deep
             ? resolveExport(ctx, res.path, member)
             : null;
         return r?.kind === 'decl' && CALLABLE.has(r.decl.kind)
@@ -373,7 +375,7 @@ function bindIdentifier(
       }
       case 'function':
       case 'class': {
-        if (site.throughCall) return unresolved(site, 'untyped_any');
+        if (site.throughCall || deep) return unresolved(site, 'untyped_any');
         if (member === null)
           return binding.declId
             ? resolved(site, 'SYNTACTIC', binding.declId, 'local')
@@ -386,6 +388,7 @@ function bindIdentifier(
       }
       case 'value': {
         if (member === null) return unresolved(site, 'computed_call');
+        if (deep) return unresolved(site, 'untyped_any');
         // Module-level object/namespace with declared members (`const api = { list() {} }; api.list()`).
         const decl =
           binding.scope === null
@@ -405,6 +408,46 @@ function bindIdentifier(
   }
   if (KNOWN_GLOBALS.has(root)) return external(site, 'global');
   return unresolved(site, 'untyped_any');
+}
+
+/** Declaration a type name refers to from `file`: a local class/interface, or an imported one. */
+export function resolveTypeName(
+  ctx: ClassifyContext,
+  file: FileSites,
+  typeName: string,
+): ExportResolution {
+  const local = file.declarations.find(
+    (d) => d.qualifiedName === typeName && (d.kind === 'class' || d.kind === 'interface'),
+  );
+  if (local) return { kind: 'decl', decl: local, path: file.path };
+  const imp = file.imports.find((i) => i.local === typeName);
+  return imp ? resolveImport(ctx, file.path, imp) : null;
+}
+
+/**
+ * `this.svc.m()` where `svc` is a class field or constructor parameter property with a named type annotation:
+ * resolves `m` on that type (interface members included, so dispatch edges carry the call to implementers).
+ * Anything else is untyped: nothing is guessed.
+ */
+function viaTypedReceiver(
+  ctx: ClassifyContext,
+  file: FileSites,
+  site: CallSite,
+  cls: Declaration,
+): ClassifiedSite {
+  const field =
+    site.chain.length === 1
+      ? file.declarations.find(
+          (d) =>
+            d.kind === 'property' && d.qualifiedName === `${cls.qualifiedName}.${site.chain[0]}`,
+        )
+      : undefined;
+  if (!field?.typeName) return unresolved(site, 'untyped_any');
+  const owner = resolveTypeName(ctx, file, field.typeName);
+  if (owner?.kind === 'external') return external(site, 'import');
+  if (!owner) return unresolved(site, 'untyped_any');
+  const target = memberOf(ctx, owner.path, owner.decl.qualifiedName, site.name ?? '');
+  return target ? resolved(site, 'SYNTACTIC', target.id, 'this') : unresolved(site, 'untyped_any');
 }
 
 /** Syntactic tier only (no SCIP): also used for changed files at PR time (hybrid strategy). */
@@ -438,6 +481,7 @@ export function classifySyntactic(
     if (site.rootKind === 'super' || site.throughCall || site.thisContext !== 'class')
       return unresolved(site, 'untyped_any');
     const cls = enclosingClass(file, site);
+    if (cls && site.chain.length > 0) return viaTypedReceiver(ctx, file, site, cls);
     const target = cls ? memberOf(ctx, file.path, cls.qualifiedName, site.name ?? '') : null;
     return target
       ? resolved(site, 'SYNTACTIC', target.id, 'this')
@@ -450,7 +494,8 @@ export function classifySyntactic(
       file,
       site,
       site.rootName,
-      site.shape === 'member' ? site.name : null,
+      site.shape === 'member' ? (site.chain[0] ?? site.name) : null,
+      site.chain.length > 0,
     );
   }
   return unresolved(site, site.throughCall && !site.inError ? 'untyped_any' : 'unsupported_syntax');

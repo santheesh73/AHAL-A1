@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { languageFor, lookupBinding } from '../src/index.js';
+import { languageFor, lookupBinding, type ImportBinding } from '../src/index.js';
 import { getParser, sitesOf } from './helpers.js';
 
 const SRC = `
@@ -35,6 +35,14 @@ z.string().min(1);
 namespace NS { export function inner() {} }
 `;
 
+const withoutPositions = (imports: readonly ImportBinding[]) =>
+  imports.map((i) => ({
+    local: i.local,
+    imported: i.imported,
+    specifier: i.specifier,
+    typeOnly: i.typeOnly,
+  }));
+
 describe('extractSites', () => {
   it('extracts declarations with stable, line-free IDs', async () => {
     const s = await sitesOf('src/app.tsx', SRC);
@@ -63,31 +71,31 @@ describe('extractSites', () => {
 
   it('records ES and CommonJS imports, exports and re-exports', async () => {
     const s = await sitesOf('src/app.tsx', SRC);
-    expect(s.imports).toContainEqual({
+    expect(withoutPositions(s.imports)).toContainEqual({
       local: 'bee',
       imported: 'b',
       specifier: './util',
       typeOnly: false,
     });
-    expect(s.imports).toContainEqual({
+    expect(withoutPositions(s.imports)).toContainEqual({
       local: 'T',
       imported: 'T',
       specifier: './util',
       typeOnly: true,
     });
-    expect(s.imports).toContainEqual({
+    expect(withoutPositions(s.imports)).toContainEqual({
       local: 'ns',
       imported: '*',
       specifier: '../lib/ns',
       typeOnly: false,
     });
-    expect(s.imports).toContainEqual({
+    expect(withoutPositions(s.imports)).toContainEqual({
       local: 'fs',
       imported: '*',
       specifier: 'fs',
       typeOnly: false,
     });
-    expect(s.imports).toContainEqual({
+    expect(withoutPositions(s.imports)).toContainEqual({
       local: 'join',
       imported: 'join',
       specifier: 'path',
@@ -268,7 +276,7 @@ export class K extends Base.Inner {
       'src/cjs.ts',
       "const { a: b, c } = require('m');\nimport fs = require('fs');\n",
     );
-    expect(s.imports).toEqual([
+    expect(withoutPositions(s.imports)).toEqual([
       { local: 'b', imported: 'a', specifier: 'm', typeOnly: false },
       { local: 'c', imported: 'c', specifier: 'm', typeOnly: false },
       { local: 'fs', imported: '*', specifier: 'fs', typeOnly: false },
