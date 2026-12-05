@@ -5,8 +5,8 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createParser } from '@ahal/core-parser';
 import { fixtureCases, renderFixture } from '@ahal/core-impact';
+import { createParser } from '@ahal/core-parser';
 
 import { loadGrammarBytes } from '../src/files.js';
 
@@ -35,7 +35,11 @@ for (const c of cases) {
   } else console.error(`differs: ${c.name}`);
 }
 if (!update && stale > 0) {
-  console.error(`${stale} fixture(s) differ; run pnpm fixtures:update and explain why in the commit`);
+  console.error(
+    `${stale} fixture(s) differ; run pnpm fixtures:update and explain why in the commit`,
+  );
   process.exit(1);
 }
-console.log(update ? `${stale} updated, ${cases.length - stale} unchanged` : `${cases.length} fixtures match`);
+console.log(
+  update ? `${stale} updated, ${cases.length - stale} unchanged` : `${cases.length} fixtures match`,
+);
