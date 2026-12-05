@@ -149,3 +149,21 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
 
 const entryFiles = (repo: IndexedRepo): Set<string> =>
   new Set(repo.layout.workspacePackages.flatMap((p) => [...(p.entries ?? [])]));
+
+/** `ahal index`: the full snapshot of one commit of a local repository, built in a throwaway worktree. */
+export async function indexCommit(
+  repo: string,
+  rev: string,
+  options: Partial<Omit<IndexOptions, 'commitSha'>> = {},
+): Promise<IndexedRepo> {
+  const commitSha = await resolveSha(repo, rev);
+  return withJobDir(async (dir) => {
+    const tree = join(dir, 'tree');
+    await addWorktree(repo, tree, commitSha);
+    try {
+      return await indexRepo(tree, { ...options, commitSha });
+    } finally {
+      await removeWorktree(repo, tree).catch(() => undefined);
+    }
+  }, 'ahal-index-');
+}

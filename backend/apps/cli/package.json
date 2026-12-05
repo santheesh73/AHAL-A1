@@ -25,6 +25,9 @@
     "ahal": "./dist/bin.js"
   },
   "dependencies": {
+    "@ahal/core-graph": "workspace:*",
+    "@ahal/core-impact": "workspace:*",
+    "@ahal/indexer": "workspace:*",
     "commander": "15.1.0"
   },
   "devDependencies": {

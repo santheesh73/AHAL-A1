@@ -19,5 +19,6 @@ try {
   await program.parseAsync(process.argv);
 } catch (e) {
   if (e instanceof CommanderError) process.exit(e.exitCode);
-  throw e;
+  console.error(`error: ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
 }

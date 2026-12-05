@@ -1,7 +1,20 @@
-// The `ahal` CLI. Every command is a stub until its milestone; stubs exit with code 2.
+// The `ahal` CLI. `analyze` and `index` are real (B2); `backtest` stays a stub until B5 and exits with code 2.
+import { writeFile } from 'node:fs/promises';
+
 import { Command } from 'commander';
 
+import { canonicalJson } from '@ahal/core-graph';
+import type {
+  AnalyzeRepoOptions,
+  AnalyzeRepoResult,
+  IndexedRepo,
+  IndexOptions,
+} from '@ahal/indexer';
+
+import { reportJson, reportText, timingsText } from './report.js';
+
 export const NOT_IMPLEMENTED_EXIT_CODE = 2;
+export const FAILURE_EXIT_CODE = 1;
 
 export interface Io {
   out: (line: string) => void;
@@ -9,36 +22,128 @@ export interface Io {
   exit: (code: number) => never;
 }
 
-const COMMANDS = [
-  {
-    name: 'analyze',
-    summary: 'Analyse a diff against a local repo and print the prediction report',
-    milestone: 'B2',
-  },
-  {
-    name: 'backtest',
-    summary: 'Replay a benchmark repo with a time cutoff and print recall@k',
-    milestone: 'B5',
-  },
-  { name: 'index', summary: 'Index a commit into a graph snapshot', milestone: 'B2' },
-] as const;
+/** The I/O the commands need; tests inject fakes, bin.ts loads the real indexer on first use. */
+export interface Deps {
+  analyzeRepo: (options: AnalyzeRepoOptions) => Promise<AnalyzeRepoResult>;
+  indexCommit: (
+    repo: string,
+    commit: string,
+    options: Partial<IndexOptions>,
+  ) => Promise<IndexedRepo>;
+  writeFile: (path: string, data: string) => Promise<void>;
+}
 
-export function buildProgram(version: string, io: Io): Command {
+/** Loads the indexer lazily so `ahal --help` does not pay for the wasm runtime and git tooling. */
+export const defaultDeps: Deps = {
+  analyzeRepo: async (o) => (await import('@ahal/indexer')).analyzeRepo(o),
+  indexCommit: async (repo, commit, options) => {
+    const indexer = await import('@ahal/indexer');
+    return indexer.indexCommit(repo, commit, options);
+  },
+  writeFile: (path, data) => writeFile(path, data),
+};
+
+const INSTALL_WARNING =
+  'warning: --install runs the repository package manager (and its scripts and plugins) on this machine. ' +
+  'Only use it on code you trust.';
+
+interface AnalyzeFlags {
+  repo: string;
+  base: string;
+  head: string;
+  json?: boolean;
+  install?: boolean;
+  scip?: boolean;
+  maxDepth?: string;
+}
+
+interface IndexFlags {
+  repo: string;
+  commit: string;
+  out?: string;
+  install?: boolean;
+  scip?: boolean;
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps): Command {
   const program = new Command('ahal')
     .description('AHAL — predict what a pull request will break')
     .version(version, '-v, --version')
     .configureOutput({ writeOut: (s) => io.out(s.trimEnd()), writeErr: (s) => io.err(s.trimEnd()) })
     .exitOverride();
-  for (const c of COMMANDS) {
-    program
-      .command(c.name)
-      .description(`${c.summary} (milestone ${c.milestone})`)
-      .allowUnknownOption()
-      .allowExcessArguments()
-      .action(() => {
-        io.err(`Not implemented yet (milestone ${c.milestone})`);
-        io.exit(NOT_IMPLEMENTED_EXIT_CODE);
-      });
-  }
+
+  program
+    .command('analyze')
+    .description('Compute the structural blast radius of a diff in a local git repository')
+    .requiredOption('--repo <path>', 'path of a local git repository (not modified)')
+    .requiredOption('--base <rev>', 'base revision (sha, branch or tag)')
+    .requiredOption('--head <rev>', 'head revision')
+    .option('--json', 'print the canonical JSON report instead of text')
+    .option('--install', 'install dependencies first (executes the repo package manager)')
+    .option('--no-scip', 'skip the type-aware (scip-typescript) base index')
+    .option('--max-depth <n>', 'traversal depth cap, 1..6', '6')
+    .action(async (flags: AnalyzeFlags) => {
+      const maxDepth = Number(flags.maxDepth);
+      if (!Number.isInteger(maxDepth) || maxDepth < 1 || maxDepth > 6) {
+        io.err('error: --max-depth must be an integer from 1 to 6');
+        return io.exit(FAILURE_EXIT_CODE);
+      }
+      if (flags.install) io.err(INSTALL_WARNING);
+      try {
+        const result = await deps.analyzeRepo({
+          repo: flags.repo,
+          base: flags.base,
+          head: flags.head,
+          maxDepth,
+          ...(flags.install ? { install: true } : {}),
+          ...(flags.scip === false ? { scip: false } : {}),
+        });
+        io.out(flags.json ? reportJson(result) : reportText(result));
+        io.err(timingsText(result.timings));
+      } catch (e) {
+        io.err(`error: ${message(e)}`);
+        return io.exit(FAILURE_EXIT_CODE);
+      }
+    });
+
+  program
+    .command('index')
+    .description('Index one commit of a local git repository into a graph snapshot')
+    .requiredOption('--repo <path>', 'path of a local git repository (not modified)')
+    .requiredOption('--commit <rev>', 'revision to index')
+    .option('--out <file>', 'write the canonical snapshot JSON here')
+    .option('--install', 'install dependencies first (executes the repo package manager)')
+    .option('--no-scip', 'skip scip-typescript (syntactic tier only)')
+    .action(async (flags: IndexFlags) => {
+      if (flags.install) io.err(INSTALL_WARNING);
+      try {
+        const indexed = await deps.indexCommit(flags.repo, flags.commit, {
+          ...(flags.install ? { install: true } : {}),
+          ...(flags.scip === false ? { scip: false } : {}),
+        });
+        if (flags.out) await deps.writeFile(flags.out, canonicalJson(indexed.snapshot));
+        const s = indexed.stats;
+        io.out(
+          `indexed ${indexed.snapshot.commitSha.slice(0, 12)}: ${s.sourceFiles} files, ${s.symbols} symbols, ` +
+            `${s.edges} edges (${s.unresolvedEdges} unresolved), type-aware: ${s.scipRan && s.scipOk ? 'yes' : 'no'}`,
+        );
+        io.err(`timings: total ${indexed.timings.totalMs.toFixed(0)} ms`);
+      } catch (e) {
+        io.err(`error: ${message(e)}`);
+        return io.exit(FAILURE_EXIT_CODE);
+      }
+    });
+
+  program
+    .command('backtest')
+    .description('Replay a benchmark repo with a time cutoff and print recall@k (milestone B5)')
+    .allowUnknownOption()
+    .allowExcessArguments()
+    .action(() => {
+      io.err('Not implemented yet (milestone B5)');
+      io.exit(NOT_IMPLEMENTED_EXIT_CODE);
+    });
   return program;
 }

@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { buildProgram, NOT_IMPLEMENTED_EXIT_CODE } from './program.js';
+import type { AnalyzeRepoResult, IndexedRepo } from '@ahal/indexer';
+
+import {
+  buildProgram,
+  FAILURE_EXIT_CODE,
+  NOT_IMPLEMENTED_EXIT_CODE,
+  type Deps,
+} from './program.js';
+import { reportJson, reportText, timingsText } from './report.js';
 
 class Exit extends Error {
   constructor(readonly code: number) {
@@ -8,37 +16,256 @@ class Exit extends Error {
   }
 }
 
-function run(args: string[]) {
+const indexTimings = { layoutMs: 1, installMs: 0, scipMs: 2, readMs: 3, parseMs: 4, totalMs: 10 };
+const indexStats = {
+  sourceFiles: 2,
+  tooLarge: 0,
+  scipRan: true,
+  scipOk: true,
+  scipDocuments: 2,
+  symbols: 5,
+  edges: 3,
+  unresolvedEdges: 1,
+};
+const loc = (symbol: string, line: number) => ({ symbol, file: symbol.split('#')[0]!, line });
+
+const result: AnalyzeRepoResult = {
+  baseSha: 'a'.repeat(40),
+  headSha: 'b'.repeat(40),
+  diff: [],
+  impact: {
+    changed: [
+      {
+        symbolId: 'src/util.ts#helper',
+        name: 'helper',
+        kind: 'function',
+        file: 'src/util.ts',
+        line: 1,
+        depth: 0,
+        isChanged: true,
+        change: 'modified',
+        isPublicSurface: true,
+        isTest: false,
+        evidence: [],
+      },
+    ],
+    affected: [
+      {
+        symbolId: 'src/main.ts#main',
+        name: 'main',
+        kind: 'function',
+        file: 'src/main.ts',
+        line: 2,
+        depth: 1,
+        isChanged: false,
+        change: null,
+        isPublicSurface: false,
+        isTest: false,
+        evidence: [
+          {
+            edgeKind: 'call',
+            resolution: 'SEMANTIC',
+            from: loc('src/main.ts#main', 2),
+            to: loc('src/util.ts#helper', 1),
+          },
+        ],
+      },
+    ],
+    unresolved: {
+      count: 1,
+      byReason: {
+        computed_call: 1,
+        dynamic_import: 0,
+        eval: 0,
+        parse_timeout: 0,
+        unsupported_syntax: 0,
+        untyped_any: 0,
+      },
+      samples: [{ ...loc('src/main.ts#main', 3), reason: 'computed_call' }],
+    },
+    stats: {
+      changedFiles: 1,
+      binaryFiles: 0,
+      changedSymbols: 1,
+      affectedSymbols: 1,
+      maxDepthReached: 1,
+      maxDepth: 6,
+    },
+  },
+  timings: {
+    resolveMs: 1,
+    checkoutMs: 2,
+    baseIndex: indexTimings,
+    diffMs: 3,
+    headIndex: indexTimings,
+    impactMs: 4,
+    totalMs: 50,
+  },
+  stats: { base: indexStats, head: { ...indexStats, scipRan: false }, diffFiles: 1 },
+};
+
+const indexed = {
+  snapshot: { commitSha: 'c'.repeat(40), symbols: [], edges: [] },
+  stats: indexStats,
+  timings: indexTimings,
+  layout: { files: [], workspacePackages: [], aliases: [] },
+} satisfies IndexedRepo;
+
+function run(args: string[], overrides: Partial<Deps> = {}) {
   const out: string[] = [];
   const err: string[] = [];
-  const program = buildProgram('0.0.0', {
-    out: (l) => out.push(l),
-    err: (l) => err.push(l),
-    exit: (code) => {
-      throw new Exit(code);
+  const deps: Deps = {
+    analyzeRepo: vi.fn(() => Promise.resolve(result)),
+    indexCommit: vi.fn(() => Promise.resolve(indexed)),
+    writeFile: vi.fn(() => Promise.resolve()),
+    ...overrides,
+  };
+  const program = buildProgram(
+    '0.0.0',
+    {
+      out: (l) => out.push(l),
+      err: (l) => err.push(l),
+      exit: (code) => {
+        throw new Exit(code);
+      },
     },
-  });
-  let code = 0;
-  try {
-    program.parse(['node', 'ahal', ...args]);
-  } catch (e) {
-    code = e instanceof Exit ? e.code : (e as { exitCode: number }).exitCode;
-  }
-  return { out, err, code };
+    deps,
+  );
+  return program.parseAsync(['node', 'ahal', ...args]).then(
+    () => ({ out, err, code: 0, deps }),
+    (e: unknown) => ({
+      out,
+      err,
+      code: e instanceof Exit ? e.code : (e as { exitCode: number }).exitCode,
+      deps,
+    }),
+  );
 }
 
 describe('ahal CLI', () => {
-  it('prints its version', () => {
-    expect(run(['--version'])).toMatchObject({ out: ['0.0.0'], code: 0 });
+  it('prints its version', async () => {
+    expect(await run(['--version'])).toMatchObject({ out: ['0.0.0'], code: 0 });
   });
 
-  it.each([
-    ['analyze', 'B2'],
-    ['backtest', 'B5'],
-    ['index', 'B2'],
-  ])('%s is a stub that exits 2', (cmd, milestone) => {
-    const r = run([cmd, '--repo', 'x']);
+  it('backtest is a stub that exits 2', async () => {
+    const r = await run(['backtest', '--repo', 'x']);
     expect(r.code).toBe(NOT_IMPLEMENTED_EXIT_CODE);
-    expect(r.err).toEqual([`Not implemented yet (milestone ${milestone})`]);
+    expect(r.err).toEqual(['Not implemented yet (milestone B5)']);
+  });
+
+  it('analyze prints the text report and the timings', async () => {
+    const r = await run(['analyze', '--repo', '/r', '--base', 'main', '--head', 'feat']);
+    expect(r.code).toBe(0);
+    expect(r.deps.analyzeRepo).toHaveBeenCalledWith({
+      repo: '/r',
+      base: 'main',
+      head: 'feat',
+      maxDepth: 6,
+    });
+    expect(r.out[0]).toContain('src/main.ts#main');
+    expect(r.out[0]).toContain(
+      'src/main.ts#main → src/util.ts#helper (call, SEMANTIC, src/main.ts:2)',
+    );
+    expect(r.out[0]).toContain('computed_call: 1');
+    expect(r.err.join('\n')).toContain('timings: total 50 ms');
+  });
+
+  it('analyze --json prints the canonical report without timings, byte for byte reproducible', async () => {
+    const a = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y', '--json']);
+    const b = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y', '--json']);
+    expect(a.out).toEqual(b.out);
+    const parsed = JSON.parse(a.out[0]!) as Record<string, unknown>;
+    expect(Object.keys(parsed)).toEqual(['baseSha', 'headSha', 'impact', 'stats']);
+    expect(a.out[0]).not.toContain('Ms');
+    expect(reportJson(result)).toBe(a.out[0]);
+  });
+
+  it('analyze forwards --install with a warning, and --no-scip', async () => {
+    const r = await run([
+      'analyze',
+      '--repo',
+      '/r',
+      '--base',
+      'x',
+      '--head',
+      'y',
+      '--install',
+      '--no-scip',
+      '--max-depth',
+      '3',
+    ]);
+    expect(r.deps.analyzeRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ install: true, scip: false, maxDepth: 3 }),
+    );
+    expect(r.err[0]).toMatch(/runs the repository package manager/);
+  });
+
+  it('analyze rejects a bad depth and reports failures without a stack', async () => {
+    const bad = await run([
+      'analyze',
+      '--repo',
+      '/r',
+      '--base',
+      'x',
+      '--head',
+      'y',
+      '--max-depth',
+      '9',
+    ]);
+    expect(bad.code).toBe(FAILURE_EXIT_CODE);
+    expect(bad.err).toEqual(['error: --max-depth must be an integer from 1 to 6']);
+    const failed = await run(['analyze', '--repo', '/r', '--base', 'x', '--head', 'y'], {
+      analyzeRepo: () => Promise.reject(new Error('git rev-parse failed')),
+    });
+    expect(failed.code).toBe(FAILURE_EXIT_CODE);
+    expect(failed.err).toEqual(['error: git rev-parse failed']);
+  });
+
+  it('analyze requires --repo, --base and --head', async () => {
+    const r = await run(['analyze', '--repo', '/r']);
+    expect(r.code).not.toBe(0);
+    expect(r.deps.analyzeRepo).not.toHaveBeenCalled();
+  });
+
+  it('index prints a summary and writes the snapshot when asked', async () => {
+    const r = await run(['index', '--repo', '/r', '--commit', 'HEAD', '--out', '/tmp/s.json']);
+    expect(r.code).toBe(0);
+    expect(r.out[0]).toContain('5 symbols');
+    expect(r.out[0]).toContain('type-aware: yes');
+    expect(r.deps.writeFile).toHaveBeenCalledWith(
+      '/tmp/s.json',
+      `{"commitSha":"${'c'.repeat(40)}","edges":[],"symbols":[]}`,
+    );
+  });
+
+  it('index reports failures with exit code 1', async () => {
+    const r = await run(['index', '--repo', '/r', '--commit', 'nope'], {
+      indexCommit: () => Promise.reject(new Error('bad revision')),
+    });
+    expect(r.code).toBe(FAILURE_EXIT_CODE);
+    expect(r.err).toEqual(['error: bad revision']);
+  });
+});
+
+describe('report rendering', () => {
+  it('text lists changed, affected with evidence and the unresolved frontier', () => {
+    const text = reportText(result);
+    expect(text).toContain('1 changed symbol(s), 1 affected (max depth 1/6)');
+    expect(text).toContain('src/util.ts#helper  [function]  src/util.ts:1  (modified, public)');
+    expect(text).toContain('d1  src/main.ts#main');
+    expect(text).toContain('computed_call  src/main.ts:3  in src/main.ts#main');
+  });
+
+  it('renders (none) when nothing changed', () => {
+    const empty = {
+      ...result,
+      impact: { ...result.impact, changed: [], affected: [] },
+    } satisfies AnalyzeRepoResult;
+    const text = reportText(empty);
+    expect(text.match(/\(none\)/g)).toHaveLength(2);
+  });
+
+  it('timings text names every stage', () => {
+    expect(timingsText(result.timings)).toMatch(/base index: .*head refresh: /s);
   });
 });
