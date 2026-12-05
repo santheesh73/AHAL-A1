@@ -7,7 +7,7 @@ Spec: docs/prd.md. Plan: docs/implementation-plan.md. API: shared/contracts/Cont
 ## Repo map
 frontend/              Antigravity owns this. Never edit.
 backend/apps/          api (Fastify), worker (BullMQ), cli
-backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/)
+backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/: golden cases, `pnpm fixtures:update`)
 backend/adapters/      db, github, history, indexer, outcomes, llm — the only I/O code
 backend/lib/           config, errors, observability, queues (shared server utilities)
 backend/calibration/   Python (uv) weight fitting
@@ -28,6 +28,8 @@ pnpm i | pnpm be:dev | pnpm test | pnpm test:int | pnpm lint | pnpm typecheck | 
 pnpm contracts:build | pnpm fixtures:update | pnpm bench --repo <name>
 docker compose -f infra/docker-compose.yml up -d
 pnpm --filter @ahal/indexer spike --repo <name> --mode no-deps|with-deps   (B1 resolver spike; --report re-renders)
+node backend/apps/cli/dist/bin.js analyze --repo <path> --base <rev> --head <rev> [--json] [--no-scip] [--install]   (B2; build first; --install runs the repo's package manager)
+node backend/apps/cli/dist/bin.js index --repo <path> --commit <rev> [--out snapshot.json]
 
 ## Definition of done
-Tests added; golden fixtures updated only with a reason in the PR; CI green; ADR written for any architecture change.
+Tests added; golden fixtures (backend/core/fixtures) updated only with a reason in the PR/commit message; CI green; ADR written for any architecture change.
