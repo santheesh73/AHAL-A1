@@ -21,7 +21,8 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@ahal/contracts": "workspace:*"
+    "@ahal/contracts": "workspace:*",
+    "@ahal/core-graph": "workspace:*"
   },
   "devDependencies": {
     "@ahal/eslint-config": "workspace:*",
@@ -29,6 +30,7 @@
     "@ahal/vitest-config": "workspace:*",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
+    "fast-check": "4.11.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.2"

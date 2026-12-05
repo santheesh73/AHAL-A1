@@ -663,6 +663,9 @@ importers:
       '@ahal/contracts':
         specifier: workspace:*
         version: link:../../../shared/contracts
+      '@ahal/core-graph':
+        specifier: workspace:*
+        version: link:../graph
     devDependencies:
       '@ahal/eslint-config':
         specifier: workspace:*
@@ -679,6 +682,9 @@ importers:
       eslint:
         specifier: 10.16.0
         version: 10.16.0(supports-color@10.2.2)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       tsx:
         specifier: 4.23.15
         version: 4.23.15
