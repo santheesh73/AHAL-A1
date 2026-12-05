@@ -10,3 +10,6 @@ export * from './harness/run.js';
 export * from './harness/report.js';
 export * from './baselines/index.js';
 export * from './mutation/types.js';
+export * from './mutation/report.js';
+export * from './mutation/runner.js';
+export * from './mutation/exec.js';

@@ -1008,6 +1008,9 @@ importers:
       '@ahal/contracts':
         specifier: workspace:*
         version: link:../shared/contracts
+      '@ahal/core-graph':
+        specifier: workspace:*
+        version: link:../backend/core/graph
       '@ahal/history':
         specifier: workspace:*
         version: link:../backend/adapters/history

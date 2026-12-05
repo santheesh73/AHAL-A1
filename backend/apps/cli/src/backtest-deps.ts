@@ -1,5 +1,7 @@
 // Real dependencies of `ahal backtest`, loaded on first use (the indexer's wasm runtime, Postgres only with --store).
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import type { BacktestDeps, MutationRunner } from './backtest.js';
@@ -21,8 +23,24 @@ export function loadBacktestDeps(): Promise<BacktestDeps> {
     mkdir: async (path) => {
       await mkdir(path, { recursive: true });
     },
-    mutation: (): Promise<MutationRunner> =>
-      Promise.reject(new Error('the Stryker T1 runner is not wired yet')),
+    // T1: installs and runs the benchmark repository's test suite in a throwaway worktree (ADR 0015).
+    mutation: async (): Promise<MutationRunner> => {
+      const bench = await import('@ahal/bench');
+      const workRoot = await mkdtemp(join(process.env.AHAL_T1_WORKDIR ?? tmpdir(), 'ahal-t1-'));
+      return ({ clone, pr, result }) =>
+        bench.runT1(
+          {
+            clone,
+            sha: pr.sha,
+            changed: result.impact.changed,
+            head: result.headSnapshot,
+            workRoot,
+          },
+          bench.nodeExec,
+          bench.nodeFs,
+          () => performance.now(),
+        );
+    },
     store: async ({ repo, backtest, run }) => {
       const url = process.env.DATABASE_URL;
       const installation = process.env.AHAL_BENCH_INSTALLATION;

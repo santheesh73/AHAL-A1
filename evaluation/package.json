@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@ahal/contracts": "workspace:*",
+    "@ahal/core-graph": "workspace:*",
     "@ahal/history": "workspace:*"
   },
   "devDependencies": {
