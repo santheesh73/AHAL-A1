@@ -38,6 +38,8 @@ export interface PrOutcome {
 }
 
 export interface RunConfig {
+  /** `evaluation` for results; `fit` only to diagnose an iteration (never tuned on the evaluation window). */
+  split: 'evaluation' | 'fit';
   sampleSize: number;
   window: WindowConfig;
   scip: boolean;

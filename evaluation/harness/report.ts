@@ -82,12 +82,19 @@ export function renderMarkdown(run: BacktestRun, notes: readonly string[] = []):
     '',
     `Run \`${run.runId}\` · repository ${meta.url} pinned at \`${meta.pin}\` · history mined to \`${meta.minedHead}\`.`,
     '',
+    ...(meta.config.split === 'fit'
+      ? [
+          '> **Fit-window diagnostic.** PRs from the first ' +
+            `${Math.round(meta.config.window.fitShare * 100)} % of the line, used only to diagnose an iteration; not an evaluation result.`,
+          '',
+        ]
+      : []),
     '## Setup',
     '',
     '| | |',
     '| --- | --- |',
     `| Line | ${meta.window.lineLength} first-parent commits; evaluation window from position ${meta.window.evalStartSeq} (last ${Math.round((1 - meta.config.window.fitShare) * 100)} %) to ${iso(meta.window.maturityCutoff)} (${meta.config.window.maturityDays} days before the pin, ${iso(meta.window.pinCommittedAt)}) |`,
-    `| PRs | ${meta.sample.eligible} code-changing PRs in the window, ${meta.sample.labelled} with T2/T3 labels, ${meta.sample.sampled} sampled (FNV order), ${s.scored} scored, ${s.failed} failed |`,
+    `| PRs | ${meta.sample.eligible} code-changing PRs in the ${meta.config.split} window, ${meta.sample.labelled} with T2/T3 labels, ${meta.sample.sampled} sampled (FNV order), ${s.scored} scored, ${s.failed} failed |`,
     `| Indexing | SCIP ${meta.config.scip ? 'on' : 'off'}, dependencies ${meta.config.install ? 'installed' : 'not installed'} |`,
     `| Labels | T2 (SZZ fixes) ∪ T3 (reverts / hotfixes ≤ 14 days); file level; CI failures not available offline |`,
     `| T1 | ${t1.length} PRs sampled for mutation (${t1.filter((p) => p.t1!.status === 'ok').length} completed) |`,

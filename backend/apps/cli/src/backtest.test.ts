@@ -234,6 +234,25 @@ describe('runBacktest', () => {
       expect(a.written.get(`${ra.dir}/${f}`)).toBe(b.written.get(`${rb.dir}/${f}`));
   });
 
+  it('samples the fit window with --split fit and labels the run as a diagnostic', async () => {
+    const { deps, written } = setup(baseFiles);
+    const { run, dir } = await runBacktest({ ...flags, split: 'fit' }, deps, () => undefined);
+    expect(run.meta.config.split).toBe('fit');
+    expect(run.prs.every((p) => p.seq < 28)).toBe(true);
+    expect(dir).toBe(`ev/reports/demo-exploratory-fit-${run.runId}`);
+    expect(written.get(`${dir}/report.md`)).toContain('**Fit-window diagnostic.**');
+    await expect(
+      runBacktest(
+        { ...flags, split: 'fit', official: true },
+        setup(baseFiles).deps,
+        () => undefined,
+      ),
+    ).rejects.toThrow(/official run uses the evaluation split/);
+    await expect(
+      runBacktest({ ...flags, split: 'dev' }, setup(baseFiles).deps, () => undefined),
+    ).rejects.toThrow(/--split must be/);
+  });
+
   it('records a failed replay per PR instead of stopping', async () => {
     const { deps } = setup(baseFiles, {
       analyzeRepo: (o) =>

@@ -327,6 +327,7 @@ describe('run assembly and reports', () => {
     official: false,
     preregistrationHash: sha256('draft'),
     config: {
+      split: 'evaluation',
       sampleSize: 100,
       window: { fitShare: 0.7, maturityDays: 60 },
       scip: true,

@@ -195,6 +195,7 @@ export interface BacktestFlags {
   out?: string;
   prs: string;
   mutation: string;
+  split?: string;
   official?: boolean;
   store?: boolean;
   scip?: boolean;
@@ -229,6 +230,11 @@ export async function runBacktest(
   const mutationSample = int(flags.mutation, '--mutation', 0);
   const scip = flags.scip !== false;
   const install = flags.install === true;
+  const split = flags.split ?? 'evaluation';
+  if (split !== 'evaluation' && split !== 'fit')
+    throw new Error('--split must be evaluation or fit');
+  if (flags.official && split !== 'evaluation')
+    throw new Error('an official run uses the evaluation split');
   const repos = parseReposYaml(await deps.readFile(join(flags.evaluation, 'repos.yaml')));
   const repo = repos.find((r) => r.name === flags.repo);
   if (!repo)
@@ -253,9 +259,16 @@ export async function runBacktest(
       `${flags.mined} was mined to ${mined.head.slice(0, 12)}, but ${repo.name} is pinned at ${repo.commit.slice(0, 12)}: mine with --head ${repo.commit}`,
     );
 
-  const config: RunConfig = { sampleSize, window: DEFAULT_WINDOW, scip, install, mutationSample };
+  const config: RunConfig = {
+    split,
+    sampleSize,
+    window: DEFAULT_WINDOW,
+    scip,
+    install,
+    mutationSample,
+  };
   const windows = splitWindows(mined, config.window);
-  const sample = samplePrs(mined, windows.evaluation, sampleSize);
+  const sample = samplePrs(mined, split === 'fit' ? windows.fit : windows.evaluation, sampleSize);
   const meta: RunMeta = {
     repo: repo.name,
     url: repo.url,
@@ -273,7 +286,7 @@ export async function runBacktest(
     sample: { eligible: sample.eligible, labelled: sample.labelled, sampled: sample.prs.length },
   };
   log(
-    `${repo.name}: ${sample.eligible} PRs in the evaluation window, ${sample.labelled} labelled, replaying ${sample.prs.length} ` +
+    `${repo.name}: ${sample.eligible} PRs in the ${split} window, ${sample.labelled} labelled, replaying ${sample.prs.length} ` +
       `(${meta.official ? 'official' : `exploratory: ${prereg.reason ?? 'not frozen'}`})`,
   );
 
@@ -348,10 +361,10 @@ export async function runBacktest(
   const backtest = toBacktest(run, deps.now().toISOString());
   const dir = join(
     flags.out ?? join(flags.evaluation, 'reports'),
-    `${repo.name}-${meta.official ? 'official' : 'exploratory'}-${run.runId}`,
+    `${repo.name}-${meta.official ? 'official' : 'exploratory'}${split === 'fit' ? '-fit' : ''}-${run.runId}`,
   );
   const notes = [
-    `Replayed with \`ahal backtest --repo ${repo.name} --prs ${sampleSize}${mutationSample ? ` --mutation ${mutationSample}` : ''}${scip ? '' : ' --no-scip'}${install ? ' --install' : ''}\`.`,
+    `Replayed with \`ahal backtest --repo ${repo.name} --prs ${sampleSize}${split === 'fit' ? ' --split fit' : ''}${mutationSample ? ` --mutation ${mutationSample}` : ''}${scip ? '' : ' --no-scip'}${install ? ' --install' : ''}\`.`,
   ];
   await deps.mkdir(dir);
   await deps.writeFile(join(dir, 'report.md'), renderMarkdown(run, notes));
@@ -390,6 +403,11 @@ export function addBacktestCommand(
     )
     .option('--out <dir>', 'where the run folder is written (default <evaluation>/reports)')
     .option('--prs <n>', 'PRs to sample from the evaluation window', '100')
+    .option(
+      '--split <window>',
+      'evaluation (results) or fit (diagnosing an iteration)',
+      'evaluation',
+    )
     .option(
       '--mutation <n>',
       'PRs to run Stryker on for T1 labels (installs and runs the repo test suite)',
