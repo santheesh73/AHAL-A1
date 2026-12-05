@@ -217,6 +217,7 @@ describe('runT1', () => {
 
   it('installs, times the suite, mutates the changed symbols and labels from the report', async () => {
     const h = harness({
+      [`${wt}/node_modules/vitest/package.json`]: '{}',
       [`${wt}/pnpm-lock.yaml`]: '',
       [`${wt}/pnpm-workspace.yaml`]: '',
       suite: suiteJson,
@@ -278,7 +279,11 @@ describe('runT1', () => {
     });
 
     const slow = harness(
-      { [`${wt}/package-lock.json`]: '', suite: suiteJson },
+      {
+        [`${wt}/node_modules/vitest/package.json`]: '{}',
+        [`${wt}/package-lock.json`]: '',
+        suite: suiteJson,
+      },
       { 'stryker run': { timedOut: true, code: null } },
     );
     expect(await slow.run()).toMatchObject({
@@ -289,12 +294,35 @@ describe('runT1', () => {
     expect(slow.calls).toContain('npx --no-install stryker run .ahal-stryker.config.json');
 
     const empty = harness({
+      [`${wt}/node_modules/vitest/package.json`]: '{}',
       [`${wt}/yarn.lock`]: '',
       [`${wt}/package.json`]: '{}',
       mutation: '{"files":{}}',
     });
     expect(await empty.run()).toMatchObject({ status: 'no_mutants', durations: null });
     expect(empty.calls[1]).toBe('corepack yarn install --frozen-lockfile --ignore-scripts');
+
+    const jest = harness({ [`${wt}/package-lock.json`]: '' });
+    expect(await jest.run()).toMatchObject({
+      status: 'failed',
+      error: 'the test suite does not use vitest (T1 runs Stryker with its vitest runner only)',
+    });
+    expect(jest.calls.some((c) => c.includes('stryker'))).toBe(false);
+
+    const crash = harness(
+      { [`${wt}/node_modules/vitest/package.json`]: '{}', [`${wt}/package-lock.json`]: '' },
+      {
+        'stryker run': {
+          code: 1,
+          stderr: 'Arguments: run x\nOutput:',
+          stdout: 'INFO starting\nERROR Stryker could not load vitest.config.ts\nINFO done',
+        },
+      },
+    );
+    expect(await crash.run()).toMatchObject({
+      status: 'failed',
+      error: 'stryker: exit 1: ERROR Stryker could not load vitest.config.ts',
+    });
   });
 
   it('builds the package-manager command lines', () => {

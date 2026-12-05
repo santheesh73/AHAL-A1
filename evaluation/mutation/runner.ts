@@ -89,7 +89,15 @@ const NO_MUTANTS: MutantCounts = {
   timeout: 0,
   other: 0,
 };
-const tail = (s: string) => s.trim().split('\n').slice(-3).join(' | ').slice(0, 400);
+/** The error lines of a failed step (Stryker logs to stdout), else its last lines. */
+export function tail(stderr: string, stdout = ''): string {
+  const lines = `${stderr}\n${stdout}`
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  const errors = lines.filter((l) => /\berror\b/i.test(l));
+  return (errors.length > 0 ? errors.slice(0, 3) : lines.slice(-3)).join(' | ').slice(0, 600);
+}
 
 export const MUTATION_REPORT = '.ahal-mutation.json';
 export const SUITE_REPORT = '.ahal-vitest.json';
@@ -157,12 +165,18 @@ export async function runT1(
     const step = async (name: string, [c, args]: [string, string[]], timeoutMs: number) => {
       const r = await exec(c, args, { cwd: wt, timeoutMs, env });
       if (r.timedOut) return `${name}: timed out after ${Math.round(timeoutMs / 60_000)} min`;
-      return r.code === 0 ? null : `${name}: exit ${r.code}: ${tail(r.stderr || r.stdout)}`;
+      return r.code === 0 ? null : `${name}: exit ${r.code}: ${tail(r.stderr, r.stdout)}`;
     };
-    const installError =
-      (await step('install', cmd.install, t.installMs)) ??
-      (await step('add stryker', cmd.addStryker, t.installMs));
+    const installError = await step('install', cmd.install, t.installMs);
     if (installError) return outcome({ status: 'failed', error: installError });
+    // Stryker runs through its vitest runner: a suite on another runner (older Jest commits) gives no T1 labels.
+    if (!(await fs.exists(`${wt}/node_modules/vitest/package.json`)))
+      return outcome({
+        status: 'failed',
+        error: 'the test suite does not use vitest (T1 runs Stryker with its vitest runner only)',
+      });
+    const strykerInstall = await step('add stryker', cmd.addStryker, t.installMs);
+    if (strykerInstall) return outcome({ status: 'failed', error: strykerInstall });
 
     // One plain run for per-file durations (failing tests are fine; a missing report means unknown durations).
     await exec(...cmd.vitest(`${wt}/${SUITE_REPORT}`), { cwd: wt, timeoutMs: t.suiteMs, env });

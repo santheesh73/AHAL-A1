@@ -92,9 +92,14 @@ export interface BacktestRun {
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-/** `bt_` + 26 Crockford characters of sha256 over the run's identity: same inputs → same ID. */
-export function runIdOf(meta: RunMeta, prShas: readonly string[]): string {
-  const digest = createHash('sha256').update(JSON.stringify({ meta, prShas }), 'utf8').digest();
+/**
+ * `bt_` + 26 Crockford characters of sha256 over the run's identity: its setup and every PR's prediction (status,
+ * inputHash, rankings). Same inputs and engine → same ID; an engine change that moves any ranking → a new ID.
+ * T1 outcomes are left out (wall times vary between identical runs).
+ */
+export function runIdOf(meta: RunMeta, outcomes: readonly PrOutcome[]): string {
+  const prs = outcomes.map((o) => [o.sha, o.status, o.inputHash, o.rankings]);
+  const digest = createHash('sha256').update(JSON.stringify({ meta, prs }), 'utf8').digest();
   let bits = '';
   for (const byte of digest) bits += byte.toString(2).padStart(8, '0');
   let out = '';
@@ -138,10 +143,7 @@ export function assembleRun(meta: RunMeta, outcomes: readonly PrOutcome[]): Back
     stopRule: stopRule(primary),
   };
   return {
-    runId: runIdOf(
-      meta,
-      outcomes.map((o) => o.sha),
-    ),
+    runId: runIdOf(meta, outcomes),
     meta,
     prs,
     summary,

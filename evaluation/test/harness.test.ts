@@ -382,6 +382,11 @@ describe('run assembly and reports', () => {
     expect(run.runId).toMatch(/^bt_[0-9A-HJKMNP-TV-Z]{26}$/);
     expect(assembleRun(meta, [ok, failed]).runId).toBe(run.runId);
     expect(assembleRun({ ...meta, official: true }, [ok, failed]).runId).not.toBe(run.runId);
+    // A different engine result for the same PRs is a different run; T1 wall time is not part of the identity.
+    const moved = { ...ok, rankings: { ...ok.rankings!, ahal: [...ok.rankings!.ahal].reverse() } };
+    expect(assembleRun(meta, [moved, failed]).runId).not.toBe(run.runId);
+    const slower = { ...ok, t1: ok.t1 && { ...ok.t1, wallMs: ok.t1.wallMs + 1 } };
+    expect(assembleRun(meta, [slower, failed]).runId).toBe(run.runId);
     expect(run.summary).toMatchObject({ scored: 1, failed: 1 });
     expect(run.summary.stopRule).toMatchObject({ ahal: 0.5, cochange: 1, triggered: true });
     expect(run.summary.testSelection).toEqual({ prs: 1, recall: 0.5, ciTimeSaved: 0.75 });
