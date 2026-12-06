@@ -66,6 +66,13 @@ head graph (the base graph for deleted symbols). Items are sorted by risk descen
   a statically affected item, the first one (by depth, ID) becomes `BOTH` instead of adding a duplicate, and its
   evidence lists the static path followed by the co-change link. A partner that is a changed file, or already an
   item, is never added again (item and node IDs stay unique).
+- **Weak partners (amendment, B5 iteration 2; ADR 0015).** `HistoryInput.partners` is optional. It holds every
+  co-change partner of the changed files at the base that the change does not touch, with no support or confidence
+  floor. Each one not already an entry is appended **after** every risk-ranked entry, by confidence, support and
+  path, as a `HISTORY` file entry with risk 0. They extend only the E11 graph ranking: the relevance filter is now
+  `isChanged || (risk > 0 && risk ≥ floor)`, so they are never listed items, and `itemsTotal` counts changed or
+  risk > 0 entries. The score is unchanged. `inputHash` includes `partners` only when they are supplied, so every
+  B4 golden keeps its bytes.
 
 ### Test selection (FR-16–18)
 

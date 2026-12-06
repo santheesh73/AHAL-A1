@@ -46,8 +46,13 @@ lives behind the indexer adapter, while `evaluation/` may import only core, `@ah
   - PRs within 60 days of the pin are excluded (label maturity).
 - **Eligible PRs.** A PR is eligible if it has a counted TS/JS file and at least one T2/T3 label.
 - **Sample.** The first N in FNV-1a(sha) order.
-- **Run ID.** `runId = bt_` + 26 Crockford characters of sha256 over (meta, sampled SHAs). The same inputs give
-  the same ID.
+- **Run ID.** `runId = bt_` + 26 Crockford characters of sha256 over the run meta (repository, pin, mined head,
+  preregistration hash, config, split) and, per sampled PR, its SHA, status, B4 `inputHash` and every method's
+  ranking. T1 outcomes are excluded. The same inputs give the same ID; a different engine version gives a different
+  one, even on the same sample.
+- **Split flag.** `--split fit` replays the fit window instead (for diagnosis). Such runs are exploratory, their
+  folder names carry `-fit`, and the report opens with a banner saying they are not evaluation results.
+  `--official` requires the evaluation split.
 
 ### Labels (file level)
 
@@ -105,7 +110,12 @@ lives behind the indexer adapter, while `evaluation/` may import only core, `@ah
   - Stryker `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` **10.1.1** (published 2026-10-23) are
     added to that checkout only.
   - Nothing is added to our workspace, and the worktree is always removed.
-  - Settings: `coverageAnalysis: perTest`, JSON reporter, `disableTypeChecks`.
+  - Settings: `coverageAnalysis: perTest`, JSON reporter, `disableTypeChecks`, concurrency 4, 60 s per test,
+    `vitest.pool: forks` (suites that pass Node flags, such as trpc's `--expose-gc`, cannot start worker threads),
+    and `inPlace` (the throwaway worktree is mutated directly; copying a monorepo sandbox breaks its workspace
+    links).
+  - The runner checks that the install provided `vitest`; a suite on another runner (older Jest commits) is a T1
+    failure with that reason.
   - Caps: 30 minutes for Stryker, 15 for install and the plain suite run.
 - **What is mutated.** The PR's changed, non-test, still-existing functions, methods, classes, components,
   routes and jobs (outermost line ranges from the head snapshot).
@@ -127,6 +137,21 @@ lives behind the indexer adapter, while `evaluation/` may import only core, `@ah
   The database enforces `completed_at` iff completed.
 - **API.** `saveBacktestRun` upserts by run ID. `latestBacktestRun` returns the newest completed run, official
   only unless asked. Both validate with `BacktestSchema`.
+
+### Iterations under the stop rule
+
+The stop rule (kickoff §6) allows two iterations, each diagnosed on the fit window only.
+
+- **Iteration 1** is B4 as shipped.
+  - Diagnosis on the fit window (`--split fit`, 3 × 50 PRs): AHAL's ranked list is short. In most PRs it has fewer
+    than 25 files, because the history term keeps only partners above its support and confidence thresholds and
+    the relevance floor cuts the rest. Co-change keeps ranking past that point.
+- **Iteration 2** appends weak co-change partners after every risk-ranked node (ADR 0014 amendment).
+  - `historyInputOf` in `evaluation/harness/history.ts` builds the B4 history input from `historyAtBase`, which
+    is the leakage-tested reader. `ahal analyze --history` and the backtest share that one reader.
+  - On the fit window it moved AHAL from below co-change to +0.2 to +2.5 points at recall@25. That is still under
+    the +5 the rule needs.
+  - The evaluation window was not used to choose it.
 
 ## Consequences
 
