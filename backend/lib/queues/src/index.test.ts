@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_JOB_OPTIONS, JOB_PAYLOADS, QUEUE_MILESTONES, QUEUE_NAMES } from './index.js';
+import {
+  analyzePrJobId,
+  DEFAULT_JOB_OPTIONS,
+  JOB_PAYLOADS,
+  latestHeadKey,
+  QUEUE_MILESTONES,
+  QUEUE_NAMES,
+} from './index.js';
 
 describe('@ahal/queues', () => {
-  it('defines the six queues from the plan, each with a payload schema and a milestone', () => {
+  it('defines the queues from the plan plus github-sync (B6), each with a payload schema and a milestone', () => {
     expect(QUEUE_NAMES).toEqual([
       'analyze-pr',
       'backfill-repo',
@@ -11,6 +18,7 @@ describe('@ahal/queues', () => {
       'index-commit',
       'ingest-ci',
       'track-outcomes',
+      'github-sync',
     ]);
     for (const q of QUEUE_NAMES) {
       expect(JOB_PAYLOADS[q]).toBeDefined();
@@ -24,9 +32,34 @@ describe('@ahal/queues', () => {
       installationId: 1,
       prNumber: 482,
       headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      repo: { githubRepoId: 7, fullName: 'acme/web' },
+      receivedAt: 0,
     };
     expect(JOB_PAYLOADS['analyze-pr'].safeParse(ok).success).toBe(true);
     expect(JOB_PAYLOADS['analyze-pr'].safeParse({ ...ok, headSha: 'short' }).success).toBe(false);
+    const sync = {
+      deliveryId: 'd-1',
+      event: {
+        kind: 'installation',
+        action: 'created',
+        installationId: 9,
+        accountLogin: 'acme',
+        repos: [],
+      },
+    };
+    expect(JOB_PAYLOADS['github-sync'].safeParse(sync).success).toBe(true);
+    expect(
+      JOB_PAYLOADS['github-sync'].safeParse({ ...sync, event: { ...sync.event, kind: 'nope' } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('names one analyze-pr job per head without ":" (BullMQ forbids it in custom IDs)', () => {
+    const id = analyzePrJobId('repo_0000017HWD', 12, 'c'.repeat(40));
+    expect(id).toBe(`repo_0000017HWD.12.${'c'.repeat(40)}`);
+    expect(id).not.toContain(':');
+    expect(latestHeadKey('repo_0000017HWD', 12)).toBe('ahal:latest:repo_0000017HWD:12');
   });
 
   it('retries 5 times with exponential backoff', () => {

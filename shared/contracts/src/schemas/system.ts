@@ -52,7 +52,7 @@ export const HANDLED_WEBHOOK_EVENTS: Record<string, readonly string[] | null> = 
   installation_repositories: ['added', 'removed'],
   pull_request: ['opened', 'synchronize', 'reopened', 'ready_for_review', 'closed'],
   push: null,
-  check_run: ['rerequested'],
+  check_run: ['rerequested', 'requested_action'],
   workflow_run: ['completed'],
   deployment_status: null,
 };

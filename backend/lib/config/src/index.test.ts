@@ -52,6 +52,17 @@ describe('loadApiConfig', () => {
 describe('loadWorkerConfig', () => {
   it('defaults concurrency to 4 and bounds it', () => {
     expect(loadWorkerConfig({ REDIS_URL: 'redis://localhost:6379' }).WORKER_CONCURRENCY).toBe(4);
+    expect(loadWorkerConfig({ REDIS_URL: 'redis://x' }).GITHUB_API_URL).toBe(
+      'https://api.github.com',
+    );
+    const app = {
+      REDIS_URL: 'redis://x',
+      DATABASE_URL: 'postgres://a@b/c',
+      GITHUB_APP_ID: '123',
+      GITHUB_APP_PRIVATE_KEY_PATH: '/k.pem',
+    };
+    expect(loadWorkerConfig(app).GITHUB_APP_ID).toBe('123');
+    expect(() => loadWorkerConfig({ ...app, GITHUB_APP_ID: '' })).toThrow(/must be set together/);
     expect(() => loadWorkerConfig({ REDIS_URL: 'redis://x', WORKER_CONCURRENCY: '0' })).toThrow(
       ConfigError,
     );

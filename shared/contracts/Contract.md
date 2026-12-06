@@ -927,6 +927,7 @@ Not used by the web app. Documented so both agents share one picture.
 | `pull_request` | `closed` | Record merge/close; start the 14-day outcome window if merged |
 | `push` | default branch only | Enqueue `index-commit` and `mine-history` (incremental) |
 | `check_run` | `rerequested` (AHAL check only) | Re-enqueue `analyze-pr` |
+| `check_run` | `requested_action` (AHAL check only, `identifier: acknowledge`) | `required_high` mode: an admin acknowledged a High-risk check; it completes as `neutral` and the acknowledgement is written to the audit log |
 | `workflow_run` | `completed` | Enqueue `ingest-ci` |
 | `deployment_status` | any | Stored only (Stage 2 data collection) |
 
@@ -998,7 +999,7 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | E12–E13 | ☑ | ☐ | B7 / B8 |
 | E14 | ☑ | ☐ | B7 (needs B5 data) |
 | E15–E16 | ☑ | ☐ | B7 |
-| S01–S04 | n/a | ☐ | B6 |
+| S01–S04 | n/a | ☐ (S01 complete and tested locally, B6) | B6 |
 
 ---
 
@@ -1017,3 +1018,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.0 | 2026-11-29 | Initial contract: E01–E16, S01–S04 |
 | 1.1 | 2026-11-29 | Paths updated for the `frontend/` · `backend/` · `shared/` repo layout; no API changes |
 | 1.2 | 2026-11-29 | Fixture envelope documented; 501 not_implemented added; all mocks ready |
+| 1.3 | 2026-12-06 | S01 handles `check_run.requested_action` (Acknowledge in `required_high` mode); additive, no schema change |

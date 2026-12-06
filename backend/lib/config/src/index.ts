@@ -83,14 +83,38 @@ export const ApiEnvSchema = z
   });
 export type ApiConfig = z.infer<typeof ApiEnvSchema>;
 
-export const WorkerEnvSchema = z.object({
-  ...base,
-  ...RedisEnvSchema.shape,
-  WORKER_CONCURRENCY: z.preprocess(
-    (v) => (v === '' || v === undefined ? 4 : v),
-    z.coerce.number().int().min(1).max(64),
-  ),
-});
+export const WorkerEnvSchema = z
+  .object({
+    ...base,
+    ...RedisEnvSchema.shape,
+    WORKER_CONCURRENCY: z.preprocess(
+      (v) => (v === '' || v === undefined ? 4 : v),
+      z.coerce.number().int().min(1).max(64),
+    ),
+    /** B6: the GitHub App pipeline runs only when the database and the App credentials are all set. */
+    DATABASE_URL: optional(z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// URL')),
+    GITHUB_APP_ID: optional(z.string().regex(/^\d+$/, 'must be numeric')),
+    GITHUB_APP_PRIVATE_KEY_PATH: optional(z.string()),
+    /** REST base URL (GitHub Enterprise Server, or a local fake in tests). */
+    GITHUB_API_URL: z.preprocess(
+      (v) => (v === '' || v === undefined ? 'https://api.github.com' : v),
+      z.url(),
+    ),
+    /** Where repository mirrors and job checkouts live (default: the OS temp directory). */
+    AHAL_WORKDIR: optional(z.string()),
+  })
+  .superRefine((env, ctx) => {
+    const set = [env.DATABASE_URL, env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY_PATH].filter(
+      (v) => v !== undefined,
+    ).length;
+    if (set !== 0 && set !== 3)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GITHUB_APP_ID'],
+        message:
+          'DATABASE_URL, GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_PATH must be set together (GitHub App pipeline)',
+      });
+  });
 export type WorkerConfig = z.infer<typeof WorkerEnvSchema>;
 
 export class ConfigError extends Error {
