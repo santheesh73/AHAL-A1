@@ -34,7 +34,7 @@ node backend/apps/cli/dist/bin.js history backfill --repo <full clone> [--out mi
 node backend/apps/cli/dist/bin.js history view --in mined.json --as-of <sha> [--file <path>...]   (reads only history before --as-of)
 node backend/apps/cli/dist/bin.js history audit export --in mined.json --out audit.csv [--repo-url <url>] | history audit score --in audit.csv
 pnpm --filter @ahal/history bench:backfill --repo <full clone>   (end-to-end backfill timing on a throwaway Postgres)
-node backend/apps/cli/dist/bin.js backtest --repo <name> --clone <full clone> --mined mined.json [--prs 100] [--mutation N] [--split evaluation|fit] [--out dir] [--official] [--store] [--no-scip] [--install]   (B5; = pnpm bench …; names from evaluation/repos.yaml; --official needs a FROZEN preregistration; --mutation runs Stryker on the first N PRs, workdir AHAL_T1_WORKDIR; --store needs DATABASE_URL)
+node backend/apps/cli/dist/bin.js backtest --repo <name> --clone <full clone> --mined mined.json [--prs 100] [--mutation N] [--split evaluation|fit] [--out dir] [--official] [--store] [--no-scip] [--install]   (B5; = pnpm bench …; names from evaluation/repos.yaml; --official needs a FROZEN preregistration; --mutation runs Stryker on the first N PRs, workdir AHAL_T1_WORKDIR; --store needs DATABASE_URL; T1 behind a proxy that blocks repo.yarnpkg.com: COREPACK_NPM_REGISTRY=https://registry.npmjs.org)
 
 ## Definition of done
 Tests added; golden fixtures (backend/core/fixtures) updated only with a reason in the PR/commit message; CI green; ADR written for any architecture change.

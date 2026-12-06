@@ -106,6 +106,11 @@ lives behind the indexer adapter, while `evaluation/` may import only core, `@ah
     - pnpm: `--frozen-lockfile --ignore-scripts`;
     - Yarn Berry: `--immutable --mode=skip-build`;
     - npm: `ci --ignore-scripts`.
+  - Corepack downloads Yarn from `repo.yarnpkg.com` by default. Where the network does not allow that host,
+    `COREPACK_NPM_REGISTRY=https://registry.npmjs.org` makes it fetch the same release from the npm registry; the
+    runner passes the caller's environment through to every step.
+  - Step errors keep the lines that say why the step failed (warning lines are dropped first), without colour
+    codes, and with the worktree path replaced by `<worktree>`, so reports hold no local paths.
 - **Stryker.**
   - Stryker `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` **10.1.1** (published 2026-10-23) are
     added to that checkout only.
