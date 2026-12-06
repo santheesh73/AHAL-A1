@@ -1,0 +1,265 @@
+// B6 end to end, locally: install → backfill → PR pushes → one check per head and one comment, edited in place.
+// Real API, workers, Postgres, Redis and git; a fake GitHub REST API; a small generated repository (no SCIP, for speed).
+// The measured 20-push run on a real repository is `pnpm --filter @ahal/worker e2e` (test/e2e/run.ts).
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { pullRequestIdOf } from '@ahal/contracts';
+import { withTenant } from '@ahal/db';
+
+import {
+  checkRunPayload,
+  git,
+  pullRequestPayload,
+  startHarness,
+  updatedAt,
+  type Harness,
+  type HarnessRepo,
+} from './e2e/harness.js';
+
+const PR = 7;
+const LOW_PR = 8;
+const WAIT = 60_000;
+
+/** A small TypeScript repository with history, and a PR branch of five pushes. */
+function makeRepo(root: string) {
+  const work = join(root, 'work');
+  mkdirSync(join(work, 'src'), { recursive: true });
+  mkdirSync(join(work, 'test'), { recursive: true });
+  const run = (...args: string[]) => git(work, ...args);
+  run('init', '--quiet', '--initial-branch=main');
+  run('config', 'user.email', 'e2e@example.test');
+  run('config', 'user.name', 'E2E');
+  const write = (file: string, text: string) => writeFileSync(join(work, file), text);
+  const commit = (message: string, at: number) => {
+    run('add', '-A');
+    execCommit(work, message, at);
+    return run('rev-parse', 'HEAD');
+  };
+  write('package.json', JSON.stringify({ name: 'widgets', scripts: { test: 'vitest run' } }));
+  write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true } }));
+  write('src/core.ts', 'export function add(a: number, b: number) {\n  return a + b;\n}\n');
+  write(
+    'src/api.ts',
+    "import { add } from './core';\nexport const total = (xs: number[]) => xs.reduce(add, 0);\n",
+  );
+  write(
+    'src/cli.ts',
+    "import { total } from './api';\nexport function main() {\n  return total([1, 2]);\n}\n",
+  );
+  write('test/core.test.ts', "import { add } from '../src/core';\nexport const t = add(1, 2);\n");
+  write('README.md', '# widgets\n');
+  let t = 1_764_000_000;
+  commit('initial commit', t);
+  // History on main: the API and core change together.
+  for (let i = 0; i < 12; i++) {
+    write(
+      'src/core.ts',
+      `export function add(a: number, b: number) {\n  return a + b + ${i} - ${i};\n}\n`,
+    );
+    if (i % 2 === 0)
+      write(
+        'src/api.ts',
+        `import { add } from './core';\nexport const total = (xs: number[]) => xs.reduce(add, ${i} - ${i});\n`,
+      );
+    commit(`fix: adjust add (#${100 + i})`, (t += 3600));
+  }
+  const base = run('rev-parse', 'HEAD');
+  // PR branch: five pushes changing the core function.
+  run('checkout', '--quiet', '-b', 'feature');
+  const heads: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    write(
+      'src/core.ts',
+      `export function add(a: number, b: number) {\n  return a + b + ${i * 0};\n}\nexport const version${i} = ${i};\n`,
+    );
+    heads.push(commit(`feat: push ${i}`, (t += 600)));
+  }
+  // A docs-only PR.
+  run('checkout', '--quiet', '-b', 'docs', base);
+  write('README.md', '# widgets\n\nUsage notes.\n');
+  const docsHead = commit('docs: usage', t + 600);
+  run('checkout', '--quiet', 'main');
+
+  const upstream = join(root, 'upstream.git');
+  git(root, 'clone', '--quiet', '--bare', work, upstream);
+  return { upstream, base, heads, docsHead };
+}
+
+function execCommit(cwd: string, message: string, at: number) {
+  const date = `${at} +0000`;
+  git(cwd, '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', message, '--date', date);
+  // Committer date too, so history is deterministic.
+  git(
+    cwd,
+    '-c',
+    'commit.gpgsign=false',
+    'commit',
+    '--quiet',
+    '--amend',
+    '--no-edit',
+    '--date',
+    date,
+    '--reset-author',
+  );
+}
+
+const setPrHead = (upstream: string, pr: number, sha: string) =>
+  git(upstream, 'update-ref', `refs/pull/${pr}/head`, sha);
+
+describe('GitHub App end to end (local)', () => {
+  let root: string;
+  let h: Harness;
+  let repo: HarnessRepo;
+  let r: ReturnType<typeof makeRepo>;
+
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'ahal-e2e-repo-'));
+    r = makeRepo(root);
+    repo = {
+      upstream: r.upstream,
+      fullName: 'acme/widgets',
+      githubRepoId: 5_550_001,
+      defaultBranch: 'main',
+    };
+    h = await startHarness({ repo, scip: false });
+    await h.installAndBackfill(WAIT);
+  }, 180_000);
+
+  afterAll(async () => {
+    await h?.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const push = async (pr: number, i: number, head: string, action: 'opened' | 'synchronize') => {
+    setPrHead(r.upstream, pr, head);
+    return h.deliver(
+      'pull_request',
+      pullRequestPayload(repo, {
+        action,
+        number: pr,
+        headSha: head,
+        baseSha: r.base,
+        updatedAt: updatedAt(i),
+      }),
+    );
+  };
+  const commentsOf = (pr: number) => h.gh.comments.filter((c) => c.prNumber === pr);
+  const commentPosts = (pr: number) =>
+    h.gh.calls.filter((c) => c.method === 'POST' && c.path.endsWith(`/issues/${pr}/comments`));
+
+  it('a low-risk PR gets a completed neutral check and no comment', async () => {
+    await h.setSettings({ commentThreshold: 100 });
+    expect(await push(LOW_PR, 0, r.docsHead, 'opened')).toBe(202);
+    const check = await h.gh.waitForCompletedCheck(r.docsHead, WAIT);
+    expect(check.conclusion).toBe('neutral');
+    expect(check.title).toMatch(/risk · \d+\/100/);
+    expect(commentsOf(LOW_PR)).toHaveLength(0);
+  });
+
+  it('pushes get a check each and one comment, edited in place', async () => {
+    await h.setSettings({ commentThreshold: 0 });
+    expect(await push(PR, 1, r.heads[0]!, 'opened')).toBe(202);
+    const first = await h.gh.waitForCompletedCheck(r.heads[0]!, WAIT);
+    expect(first.conclusion).toBe('neutral');
+    expect(first.summary).toContain('### AHAL');
+    await h.drain('analyze-pr', WAIT);
+    expect(commentsOf(PR)).toHaveLength(1);
+
+    expect(await push(PR, 2, r.heads[1]!, 'synchronize')).toBe(202);
+    await h.gh.waitForCompletedCheck(r.heads[1]!, WAIT);
+    await h.drain('analyze-pr', WAIT);
+    expect(commentsOf(PR)).toHaveLength(1);
+    expect(commentPosts(PR)).toHaveLength(1);
+    const comment = commentsOf(PR)[0]!;
+    expect(comment.history).toHaveLength(2);
+    expect(comment.body).toContain(r.heads[1]!.slice(0, 7));
+  });
+
+  it('rapid pushes: only the newest head is reported; superseded heads never post', async () => {
+    const [h3, h4, h5] = [r.heads[2]!, r.heads[3]!, r.heads[4]!];
+    for (const [i, head] of [h3, h4, h5].entries())
+      expect(await push(PR, 3 + i, head, 'synchronize')).toBe(202);
+    const last = await h.gh.waitForCompletedCheck(h5, WAIT);
+    expect(last.conclusion).toBe('neutral');
+    await h.drain('analyze-pr', WAIT);
+    for (const old of [h3, h4]) {
+      for (const run of h.gh.checkRuns.filter((c) => c.headSha === old))
+        expect(run.conclusion).toBe('skipped');
+      for (const body of commentsOf(PR).flatMap((c) => c.history))
+        expect(body).not.toContain(old.slice(0, 7));
+    }
+    expect(commentsOf(PR)).toHaveLength(1);
+    expect(commentsOf(PR)[0]!.body).toContain(h5.slice(0, 7));
+    // An out-of-order delivery of an older head afterwards changes nothing.
+    const writes = h.gh.calls.length;
+    expect(await push(PR, 0, r.heads[0]!, 'synchronize')).toBe(202);
+    await h.drain('analyze-pr', WAIT);
+    expect(h.gh.calls.length).toBe(writes);
+  });
+
+  it('re-running the check analyses the same inputs to the same prediction (no new row)', async () => {
+    const h5 = r.heads[4]!;
+    const prId = pullRequestIdOf(repo.githubRepoId, PR);
+    const before = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query<{ id: string }>('SELECT id FROM predictions WHERE pr_id = $1 AND head_sha = $2', [
+        prId,
+        h5,
+      ]),
+    );
+    expect(before.rows).toHaveLength(1);
+    const check = h.gh.checkRuns.find((c) => c.headSha === h5 && c.conclusion === 'neutral')!;
+    expect(
+      await h.deliver(
+        'check_run',
+        checkRunPayload(repo, {
+          action: 'rerequested',
+          checkRunId: check.id,
+          headSha: h5,
+          prNumber: PR,
+          baseSha: r.base,
+        }),
+      ),
+    ).toBe(202);
+    await h.drain('analyze-pr', WAIT);
+    const runs = h.gh.checkRuns.filter((c) => c.headSha === h5 && c.status === 'completed');
+    expect(runs.length).toBe(2);
+    // Same report; only the link to its own check run differs.
+    const withoutRunLink = (s: string | null) => s?.replace(/runs\/\d+/g, 'runs/N');
+    expect(withoutRunLink(runs[1]!.summary)).toBe(withoutRunLink(runs[0]!.summary));
+    const after = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query<{ id: string }>('SELECT id FROM predictions WHERE pr_id = $1 AND head_sha = $2', [
+        prId,
+        h5,
+      ]),
+    );
+    expect(after.rows).toEqual(before.rows);
+  });
+
+  it('Acknowledge turns the check neutral and writes the audit log', async () => {
+    const h5 = r.heads[4]!;
+    const check = h.gh.checkRuns.filter((c) => c.headSha === h5).at(-1)!;
+    expect(
+      await h.deliver(
+        'check_run',
+        checkRunPayload(repo, {
+          action: 'requested_action',
+          checkRunId: check.id,
+          headSha: h5,
+          prNumber: PR,
+          baseSha: r.base,
+        }),
+      ),
+    ).toBe(202);
+    await h.drain('github-sync', WAIT);
+    expect(check.title).toBe('High risk · acknowledged by e2e-reviewer');
+    expect(check.summary).toContain('Acknowledged by `e2e-reviewer`');
+    const audit = await h.db.pool.query<{ actor: string; action: string }>(
+      "SELECT actor, action FROM audit_log WHERE action = 'check.acknowledge'",
+    );
+    expect(audit.rows).toEqual([{ actor: 'github:e2e-reviewer', action: 'check.acknowledge' }]);
+  });
+});

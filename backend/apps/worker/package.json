@@ -21,7 +21,8 @@
     "test": "vitest run",
     "test:int": "vitest run --config vitest.int.config.ts",
     "dev": "tsx watch --conditions=@ahal/source --env-file-if-exists=../../../.env src/main.ts",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "e2e": "tsx --conditions=@ahal/source test/e2e/run.ts"
   },
   "dependencies": {
     "@ahal/config": "workspace:*",
@@ -36,9 +37,12 @@
     "ioredis": "6.1.0"
   },
   "devDependencies": {
+    "@ahal/api": "workspace:*",
     "@ahal/eslint-config": "workspace:*",
     "@ahal/tsconfig": "workspace:*",
     "@ahal/vitest-config": "workspace:*",
+    "@octokit/webhooks-methods": "6.0.0",
+    "@testcontainers/postgresql": "12.2.2",
     "@testcontainers/redis": "12.2.2",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",

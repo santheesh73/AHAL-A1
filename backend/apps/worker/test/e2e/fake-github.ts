@@ -1,0 +1,258 @@
+// A fake GitHub REST API (node:http) for the local end-to-end harness (B6). It implements just the calls AHAL makes:
+// installation tokens (the App JWT is verified with the App's public key), check runs, and issue comments. It checks
+// every call's auth and records it with a timestamp, so tests can assert what was written and when.
+import { createPublicKey, createVerify, type KeyObject } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export interface RecordedCall {
+  at: number;
+  method: string;
+  path: string;
+  body: unknown;
+  status: number;
+}
+
+export interface FakeCheckRun {
+  id: number;
+  owner: string;
+  repo: string;
+  headSha: string;
+  status: 'in_progress' | 'completed';
+  conclusion: string | null;
+  title: string | null;
+  summary: string | null;
+  createdAt: number;
+  completedAt: number | null;
+}
+
+export interface FakeComment {
+  id: number;
+  owner: string;
+  repo: string;
+  prNumber: number;
+  body: string;
+  /** Every body this comment had, in order. */
+  history: string[];
+}
+
+export interface FakeGitHub {
+  url: string;
+  calls: RecordedCall[];
+  checkRuns: FakeCheckRun[];
+  comments: FakeComment[];
+  /** Resolves when a check run for `headSha` is completed (or rejects after `timeoutMs`). */
+  waitForCompletedCheck(headSha: string, timeoutMs: number): Promise<FakeCheckRun>;
+  close(): Promise<void>;
+}
+
+function verifyJwt(jwt: string, key: KeyObject, appId: string, nowS: number): boolean {
+  const [head, body, sig] = jwt.split('.');
+  if (!head || !body || !sig) return false;
+  const v = createVerify('RSA-SHA256');
+  v.update(`${head}.${body}`);
+  if (!v.verify(key, Buffer.from(sig, 'base64url'))) return false;
+  const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as {
+    iss?: string;
+    iat?: number;
+    exp?: number;
+  };
+  return (
+    claims.iss === appId &&
+    typeof claims.iat === 'number' &&
+    typeof claims.exp === 'number' &&
+    claims.iat <= nowS &&
+    claims.exp > nowS &&
+    claims.exp - claims.iat <= 600
+  );
+}
+
+const readBody = (req: IncomingMessage): Promise<unknown> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8');
+      try {
+        resolve(text ? JSON.parse(text) : undefined);
+      } catch (e) {
+        reject(e instanceof Error ? e : new Error(String(e)));
+      }
+    });
+    req.on('error', reject);
+  });
+
+export async function startFakeGitHub(options: {
+  appId: string;
+  /** PEM of the App's private key (its public half verifies the JWT). */
+  privateKey: string;
+}): Promise<FakeGitHub> {
+  const publicKey = createPublicKey(options.privateKey);
+  const tokens = new Set<string>();
+  const calls: RecordedCall[] = [];
+  const checkRuns: FakeCheckRun[] = [];
+  const comments: FakeComment[] = [];
+  const waiters: { sha: string; resolve: (c: FakeCheckRun) => void }[] = [];
+  let nextId = 1000;
+  let tokenSeq = 0;
+
+  const send = (res: ServerResponse, status: number, body?: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(body === undefined ? '' : JSON.stringify(body));
+    return status;
+  };
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? '/', 'http://fake');
+    const method = req.method ?? 'GET';
+    const body = await readBody(req);
+    const auth = req.headers.authorization ?? '';
+    const record = (status: number) =>
+      calls.push({ at: Date.now(), method, path: url.pathname + url.search, body, status });
+
+    let m = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(url.pathname);
+    if (m && method === 'POST') {
+      const jwt = auth.replace(/^Bearer /, '');
+      if (!verifyJwt(jwt, publicKey, options.appId, Math.floor(Date.now() / 1000)))
+        return void record(send(res, 401, { message: 'A JSON web token could not be decoded' }));
+      const token = `ghs_fake${++tokenSeq}`;
+      tokens.add(token);
+      return void record(
+        send(res, 201, { token, expires_at: new Date(Date.now() + 3_600_000).toISOString() }),
+      );
+    }
+
+    if (!tokens.has(auth.replace(/^token /, '')))
+      return void record(send(res, 401, { message: 'Bad credentials' }));
+
+    m = /^\/repos\/([^/]+)\/([^/]+)\/check-runs$/.exec(url.pathname);
+    if (m && method === 'POST') {
+      const b = body as { name: string; head_sha: string; status: 'in_progress' };
+      const run: FakeCheckRun = {
+        id: ++nextId,
+        owner: m[1]!,
+        repo: m[2]!,
+        headSha: b.head_sha,
+        status: b.status,
+        conclusion: null,
+        title: null,
+        summary: null,
+        createdAt: Date.now(),
+        completedAt: null,
+      };
+      checkRuns.push(run);
+      return void record(
+        send(res, 201, {
+          id: run.id,
+          html_url: `https://github.test/${run.owner}/${run.repo}/runs/${run.id}`,
+        }),
+      );
+    }
+
+    m = /^\/repos\/([^/]+)\/([^/]+)\/check-runs\/(\d+)$/.exec(url.pathname);
+    if (m) {
+      const run = checkRuns.find((r) => r.id === Number(m![3]));
+      if (!run) return void record(send(res, 404, { message: 'Not Found' }));
+      if (method === 'GET')
+        return void record(send(res, 200, { id: run.id, output: { summary: run.summary } }));
+      if (method === 'PATCH') {
+        const b = body as {
+          status: 'completed';
+          conclusion: string;
+          output: { title: string; summary: string };
+        };
+        Object.assign(run, {
+          status: b.status,
+          conclusion: b.conclusion,
+          title: b.output.title,
+          summary: b.output.summary,
+          completedAt: Date.now(),
+        });
+        for (const w of waiters.splice(0))
+          if (w.sha === run.headSha && run.status === 'completed') w.resolve(run);
+          else waiters.push(w);
+        return void record(send(res, 200, { id: run.id }));
+      }
+    }
+
+    m = /^\/repos\/([^/]+)\/([^/]+)\/issues\/(\d+)\/comments$/.exec(url.pathname);
+    if (m) {
+      const [owner, repo, pr] = [m[1]!, m[2]!, Number(m[3])];
+      const mine = comments.filter(
+        (c) => c.owner === owner && c.repo === repo && c.prNumber === pr,
+      );
+      if (method === 'GET') {
+        const perPage = Number(url.searchParams.get('per_page') ?? 30);
+        const page = Number(url.searchParams.get('page') ?? 1);
+        const slice = mine.slice((page - 1) * perPage, page * perPage);
+        return void record(
+          send(
+            res,
+            200,
+            slice.map((c) => ({ id: c.id, body: c.body, html_url: commentUrl(c) })),
+          ),
+        );
+      }
+      if (method === 'POST') {
+        const c: FakeComment = {
+          id: ++nextId,
+          owner,
+          repo,
+          prNumber: pr,
+          body: (body as { body: string }).body,
+          history: [],
+        };
+        c.history.push(c.body);
+        comments.push(c);
+        return void record(send(res, 201, { id: c.id, body: c.body, html_url: commentUrl(c) }));
+      }
+    }
+
+    m = /^\/repos\/([^/]+)\/([^/]+)\/issues\/comments\/(\d+)$/.exec(url.pathname);
+    if (m && method === 'PATCH') {
+      const c = comments.find((x) => x.id === Number(m[3]));
+      if (!c) return void record(send(res, 404, { message: 'Not Found' }));
+      c.body = (body as { body: string }).body;
+      c.history.push(c.body);
+      return void record(send(res, 200, { id: c.id, body: c.body, html_url: commentUrl(c) }));
+    }
+
+    record(send(res, 404, { message: `fake GitHub has no route for ${method} ${url.pathname}` }));
+  }
+
+  const commentUrl = (c: FakeComment) =>
+    `https://github.test/${c.owner}/${c.repo}/pull/${c.prNumber}#issuecomment-${c.id}`;
+
+  const server: Server = createServer((req, res) => {
+    handle(req, res).catch((e: unknown) => {
+      if (!res.headersSent) send(res, 500, { message: String(e) });
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+
+  return {
+    url: `http://127.0.0.1:${port}`,
+    calls,
+    checkRuns,
+    comments,
+    waitForCompletedCheck(headSha, timeoutMs) {
+      const done = checkRuns.find((r) => r.headSha === headSha && r.status === 'completed');
+      if (done) return Promise.resolve(done);
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error(`no completed check for ${headSha} within ${timeoutMs} ms`)),
+          timeoutMs,
+        );
+        waiters.push({
+          sha: headSha,
+          resolve: (c) => {
+            clearTimeout(timer);
+            resolve(c);
+          },
+        });
+      });
+    },
+    close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
+  };
+}

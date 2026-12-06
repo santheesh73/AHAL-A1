@@ -220,12 +220,13 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const scip = scipEnabled && !overBudget;
       const cacheKey = `${repoId}@${base}@${scip ? 'scip' : 'structural'}`;
 
+      const cachedBase = baseCache.get(cacheKey);
       const result = await analyzeRepo({
         repo: path,
         base,
         head: headSha,
         scip,
-        ...(baseCache.get(cacheKey) ? { baseIndexed: baseCache.get(cacheKey) } : {}),
+        ...(cachedBase ? { baseIndexed: cachedBase } : {}),
         report: {
           repoFullName: data.repo.fullName,
           prNumber,
@@ -266,7 +267,8 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const analyzeMs = Math.round(performance.now() - started);
       const timings = {
         fetchMs: Math.round(fetchMs),
-        baseIndexMs: Math.round(result.timings.baseIndex.totalMs),
+        // 0 when the base index came from this process's cache.
+        baseIndexMs: cachedBase ? 0 : Math.round(result.timings.baseIndex.totalMs),
         headIndexMs: Math.round(result.timings.headIndex.totalMs),
         impactMs: Math.round(result.timings.impactMs),
         reportMs: Math.round(result.timings.reportMs),
