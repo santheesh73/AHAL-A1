@@ -14,11 +14,12 @@ describe('@ahal/github', () => {
     expect(await verifyWebhookSignature('secret', body, 'sha1=abc')).toBe(false);
   });
 
-  it('stubs the B6/B7 operations', async () => {
-    const gh = createGitHubAdapter();
-    await expect(
-      gh.createCheckRun({ installationId: 1, owner: 'o', repo: 'r', headSha: 'a' }),
-    ).rejects.toThrow(/B6/);
-    await expect(gh.exchangeOAuthCode('code')).rejects.toThrow(/B7/);
+  it('keeps OAuth for B7', async () => {
+    const client = {
+      baseUrl: 'x',
+      installationToken: () => Promise.resolve('t'),
+      request: () => Promise.reject(new Error('no')),
+    };
+    await expect(createGitHubAdapter(client).exchangeOAuthCode('code')).rejects.toThrow(/B7/);
   });
 });

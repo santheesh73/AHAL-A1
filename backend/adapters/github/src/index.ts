@@ -1,9 +1,6 @@
-// @ahal/github — GitHub App adapter. B0 ships webhook signature verification; everything else is a
-// typed stub implemented in B6 (checks + single comment) and B7 (OAuth).
+// @ahal/github — GitHub App adapter: webhook signature verification (B0), check runs, the single PR comment and the
+// pure renderers (B6). OAuth is B7.
 import { verify } from '@octokit/webhooks-methods';
-
-import type { PredictionReport } from '@ahal/contracts';
-import { NotImplementedError } from '@ahal/errors';
 
 export * from './issues.js';
 
@@ -21,40 +18,7 @@ export async function verifyWebhookSignature(
   }
 }
 
-export interface CheckRunRef {
-  owner: string;
-  repo: string;
-  checkRunId: number;
-}
-
-export interface GitHubAdapter {
-  /** Creates the neutral AHAL check run for a head SHA (B6). */
-  createCheckRun(input: {
-    installationId: number;
-    owner: string;
-    repo: string;
-    headSha: string;
-  }): Promise<CheckRunRef>;
-  /** Completes the check run with the rendered report (B6). */
-  completeCheckRun(ref: CheckRunRef, report: PredictionReport): Promise<void>;
-  /** Creates or edits the single AHAL PR comment in place — never duplicates (B6). */
-  upsertPullRequestComment(input: {
-    installationId: number;
-    owner: string;
-    repo: string;
-    prNumber: number;
-    report: PredictionReport;
-  }): Promise<{ commentUrl: string }>;
-  /** Exchanges an OAuth code for a user token (B7). */
-  exchangeOAuthCode(code: string): Promise<{ accessToken: string }>;
-}
-
-export function createGitHubAdapter(): GitHubAdapter {
-  return {
-    createCheckRun: () => Promise.reject(new NotImplementedError('B6', 'createCheckRun')),
-    completeCheckRun: () => Promise.reject(new NotImplementedError('B6', 'completeCheckRun')),
-    upsertPullRequestComment: () =>
-      Promise.reject(new NotImplementedError('B6', 'upsertPullRequestComment')),
-    exchangeOAuthCode: () => Promise.reject(new NotImplementedError('B7', 'exchangeOAuthCode')),
-  };
-}
+export * from './client.js';
+export * from './render/index.js';
+export { createGitHubAdapter } from './adapter.js';
+export type { CheckRunRef, GitHubAdapter } from './adapter.js';
