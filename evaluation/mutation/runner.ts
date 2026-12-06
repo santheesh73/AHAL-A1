@@ -141,11 +141,14 @@ export async function runT1(
     ...o,
     wallMs: Math.round(clock() - started),
   });
-  const { mutate } = mutateRanges(input.changed, input.head);
+  const { mutate, skipped } = mutateRanges(input.changed, input.head);
   if (mutate.length === 0)
     return outcome({
       status: 'no_mutants',
-      error: 'no changed non-test function, method or class',
+      error:
+        skipped.length > 0
+          ? `changed code only in paths Stryker reads as globs: ${skipped.join(', ')}`
+          : 'no changed non-test function, method or class',
     });
 
   const wt = `${input.workRoot.replace(/\/$/, '')}/t1-${input.sha.slice(0, 12)}`;

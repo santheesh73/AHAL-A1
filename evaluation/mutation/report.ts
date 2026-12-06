@@ -18,17 +18,25 @@ export interface ChangedSymbol {
 const MUTABLE_KINDS = new Set(['function', 'method', 'class', 'component', 'route', 'job']);
 
 /** Stryker `mutate` entries (`file:start-end`) for the PR's changed, non-test, still-existing code symbols. */
+const GLOB_CHARS = /[*?[\]{}()!]/;
+
 export function mutateRanges(
   changed: readonly ChangedSymbol[],
   head: GraphSnapshot,
-): { mutate: string[]; symbols: string[] } {
+): { mutate: string[]; symbols: string[]; skipped: string[] } {
   const byId = new Map(head.symbols.map((s) => [s.id, s]));
-  const picked = changed
+  const candidates = changed
     .filter(
       (c) => !c.isTest && c.change !== 'deleted' && MUTABLE_KINDS.has(c.kind) && isCodeFile(c.file),
     )
     .map((c) => byId.get(c.symbolId))
     .filter((s): s is NonNullable<typeof s> => s !== undefined && !s.isTest);
+  // Stryker reads a path with glob characters (`routes/[postId]/+page.ts`) as a glob, which it cannot combine with a
+  // line range: such files are left out and reported, not mutated whole.
+  const skipped = [
+    ...new Set(candidates.filter((s) => GLOB_CHARS.test(s.file)).map((s) => s.file)),
+  ].sort(cmp);
+  const picked = candidates.filter((s) => !GLOB_CHARS.test(s.file));
   // Nested symbols (a method inside a changed class) would be mutated twice: keep only outermost ranges per file.
   const sorted = [...picked].sort(
     (a, b) => cmp(a.file, b.file) || a.lineStart - b.lineStart || b.lineEnd - a.lineEnd,
@@ -43,6 +51,7 @@ export function mutateRanges(
   return {
     mutate: ranges.map((r) => `${r.file}:${r.start}-${r.end}`),
     symbols: picked.map((s) => s.id).sort(cmp),
+    skipped,
   };
 }
 

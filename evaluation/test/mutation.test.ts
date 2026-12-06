@@ -90,6 +90,17 @@ describe('mutation report parsing', () => {
     ).toEqual({
       mutate: ['src/b.ts:1-20', 'src/c.ts:1-3'],
       symbols: ['src/b.ts#B', 'src/b.ts#B.m', 'src/c.ts#c'],
+      skipped: [],
+    });
+  });
+
+  it('leaves out files whose paths Stryker would read as globs, and reports them', () => {
+    const globbed = 'routes/[postId]/+page.ts#load';
+    const withGlob: GraphSnapshot = { ...head, symbols: [...head.symbols, sym(globbed, 5, 18)] };
+    expect(mutateRanges([changed(globbed), changed('src/c.ts#c')], withGlob)).toEqual({
+      mutate: ['src/c.ts:1-3'],
+      symbols: ['src/c.ts#c'],
+      skipped: ['routes/[postId]/+page.ts'],
     });
   });
 
@@ -255,6 +266,14 @@ describe('runT1', () => {
       changed: [changed('test/a.test.ts#t', { isTest: true })],
     });
     expect(noMutants).toMatchObject({ status: 'no_mutants', killingTests: [] });
+    const globOnly = await harness({}).run({
+      changed: [changed('src/[id].ts#f')],
+      head: { ...head, symbols: [...head.symbols, sym('src/[id].ts#f', 1, 4)] },
+    });
+    expect(globOnly).toMatchObject({
+      status: 'no_mutants',
+      error: 'changed code only in paths Stryker reads as globs: src/[id].ts',
+    });
 
     const worktree = await harness(
       {},
