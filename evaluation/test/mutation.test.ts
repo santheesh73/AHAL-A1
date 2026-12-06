@@ -17,7 +17,9 @@ import {
 import {
   MUTATION_REPORT,
   pmCommands,
+  redact,
   runT1,
+  tail,
   STRYKER_CONFIG,
   SUITE_REPORT,
   type Exec,
@@ -399,5 +401,38 @@ describe('real process and file system', () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+});
+
+describe('tail', () => {
+  it('keeps the error line, not the warnings around it', () => {
+    const out = [
+      '05:04:29 (1) WARN DisableTypeChecksPreprocessor Unable to disable type checking ParseError: Parse error in x.html',
+      'Error: Something went wrong in the initial test run',
+      'Error: Cannot find module .prisma/client',
+    ].join('\n');
+    expect(tail('', out)).toBe(
+      'Error: Something went wrong in the initial test run | Error: Cannot find module .prisma/client',
+    );
+  });
+
+  it('drops yarn peer-dependency warnings and falls back to the last lines', () => {
+    const err = [
+      '➤ YN0002: │ @calcom/ee@workspace doesn’t provide react, requested by @hookform/error-message',
+      '➤ YN0028: │ The lockfile would have been modified by this install, which is explicitly forbidden.',
+      '➤ YN0000: · Failed with errors in 3s',
+    ].join('\n');
+    expect(tail(err)).toBe(
+      '➤ YN0028: │ The lockfile would have been modified by this install, which is explicitly forbidden. | ➤ YN0000: · Failed with errors in 3s',
+    );
+  });
+});
+
+describe('redact', () => {
+  it('replaces the checkout paths and strips colour codes', () => {
+    const msg = tail('', '\u001b[91mERROR\u001b[39m Failed to load /w/root/t1-abc/src/a.test.ts');
+    expect(redact(msg, ['/w/root/t1-abc', '/w/root'])).toBe(
+      'ERROR Failed to load <worktree>/src/a.test.ts',
+    );
   });
 });

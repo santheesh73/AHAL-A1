@@ -9,6 +9,8 @@ docs
 backend/calibration
 backend/core/fixtures/*/repo
 backend/core/fixtures/*/expected-report.json
+# backtest run folders are tool output, kept byte-identical to what `ahal backtest` writes (determinism)
+evaluation/reports/b5-*/
 shared/contracts/openapi.yaml
 shared/contracts/generated
 shared/contracts/mocks

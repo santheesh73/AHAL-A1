@@ -89,12 +89,23 @@ const NO_MUTANTS: MutantCounts = {
   timeout: 0,
   other: 0,
 };
-/** The error lines of a failed step (Stryker logs to stdout), else its last lines. */
+// eslint-disable-next-line no-control-regex -- terminal colour codes are what this strips
+const ANSI = /\u001b\[[0-9;]*m/g;
+/** A step's message with the throwaway checkout's path replaced, so reports hold no local paths. */
+export function redact(message: string, paths: readonly string[]): string {
+  return paths.reduce((m, p) => (p.length > 0 ? m.split(p).join('<worktree>') : m), message);
+}
+/** Warning-level lines (Stryker `WARN`, Yarn peer-dependency and similar notices) that can mention "error". */
+const WARNING = /\bWARN(ING)?\b|\bYN00(02|60|86)\b/i;
+/**
+ * The error lines of a failed step (Stryker logs to stdout), else its last lines. Warning-level lines are
+ * left out first, so a run of warnings cannot hide the line that says why the step failed.
+ */
 export function tail(stderr: string, stdout = ''): string {
   const lines = `${stderr}\n${stdout}`
     .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+    .map((l) => l.replace(ANSI, '').trim())
+    .filter((l) => l.length > 0 && !WARNING.test(l));
   const errors = lines.filter((l) => /\berror\b/i.test(l));
   return (errors.length > 0 ? errors.slice(0, 3) : lines.slice(-3)).join(' | ').slice(0, 600);
 }
@@ -155,7 +166,8 @@ export async function runT1(
   const git = (args: string[]) =>
     exec('git', ['-C', input.clone, ...args], { cwd: input.clone, timeoutMs: 120_000 });
   const add = await git(['worktree', 'add', '--detach', '--force', wt, input.sha]);
-  if (add.code !== 0) return outcome({ status: 'failed', error: `worktree: ${tail(add.stderr)}` });
+  if (add.code !== 0)
+    return outcome({ status: 'failed', error: `worktree: ${redact(tail(add.stderr), [wt])}` });
   try {
     const found = await packageManager(wt, fs);
     if (!found)
@@ -172,7 +184,9 @@ export async function runT1(
     const step = async (name: string, [c, args]: [string, string[]], timeoutMs: number) => {
       const r = await exec(c, args, { cwd: wt, timeoutMs, env });
       if (r.timedOut) return `${name}: timed out after ${Math.round(timeoutMs / 60_000)} min`;
-      return r.code === 0 ? null : `${name}: exit ${r.code}: ${tail(r.stderr, r.stdout)}`;
+      return r.code === 0
+        ? null
+        : `${name}: exit ${r.code}: ${redact(tail(r.stderr, r.stdout), [wt, input.workRoot.replace(/\/$/, '')])}`;
     };
     const installError = await step('install', cmd.install, t.installMs);
     if (installError) return outcome({ status: 'failed', error: installError });

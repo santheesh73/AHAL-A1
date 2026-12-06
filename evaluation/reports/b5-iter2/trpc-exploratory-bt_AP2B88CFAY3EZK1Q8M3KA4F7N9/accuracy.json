@@ -1,0 +1,181 @@
+{
+  "completedAt": "2026-12-05T22:17:20.817Z",
+  "labelTiers": [
+    "T1",
+    "T2",
+    "T3"
+  ],
+  "methods": [
+    {
+      "method": "ahal",
+      "precisionAt10": 0.14,
+      "precisionAt25": 0.0936,
+      "recallAt10": 0.2918,
+      "recallAt25": 0.3914
+    },
+    {
+      "method": "changed_files",
+      "precisionAt10": 0.178,
+      "precisionAt25": 0.0852,
+      "recallAt10": 0.3243,
+      "recallAt25": 0.3495
+    },
+    {
+      "method": "directory",
+      "precisionAt10": 0.196,
+      "precisionAt25": 0.1052,
+      "recallAt10": 0.361,
+      "recallAt25": 0.4251
+    },
+    {
+      "method": "cochange",
+      "precisionAt10": 0.203,
+      "precisionAt25": 0.1148,
+      "recallAt10": 0.3632,
+      "recallAt25": 0.45
+    },
+    {
+      "method": "static",
+      "precisionAt10": 0.193,
+      "precisionAt25": 0.0976,
+      "recallAt10": 0.3487,
+      "recallAt25": 0.3861
+    }
+  ],
+  "prCount": 100,
+  "preregistrationHash": "sha256:bf625a6b0c653f588365ec10a14a5f2015a14f8cb613c6c2d027b0077975b2e0",
+  "recallCurve": [
+    {
+      "method": "ahal",
+      "points": [
+        {
+          "k": 5,
+          "recall": 0.2253
+        },
+        {
+          "k": 10,
+          "recall": 0.2918
+        },
+        {
+          "k": 25,
+          "recall": 0.3914
+        },
+        {
+          "k": 50,
+          "recall": 0.4583
+        },
+        {
+          "k": 100,
+          "recall": 0.53
+        }
+      ]
+    },
+    {
+      "method": "changed_files",
+      "points": [
+        {
+          "k": 5,
+          "recall": 0.2901
+        },
+        {
+          "k": 10,
+          "recall": 0.3243
+        },
+        {
+          "k": 25,
+          "recall": 0.3495
+        },
+        {
+          "k": 50,
+          "recall": 0.3523
+        },
+        {
+          "k": 100,
+          "recall": 0.3535
+        }
+      ]
+    },
+    {
+      "method": "directory",
+      "points": [
+        {
+          "k": 5,
+          "recall": 0.3153
+        },
+        {
+          "k": 10,
+          "recall": 0.361
+        },
+        {
+          "k": 25,
+          "recall": 0.4251
+        },
+        {
+          "k": 50,
+          "recall": 0.4797
+        },
+        {
+          "k": 100,
+          "recall": 0.5358
+        }
+      ]
+    },
+    {
+      "method": "cochange",
+      "points": [
+        {
+          "k": 5,
+          "recall": 0.3109
+        },
+        {
+          "k": 10,
+          "recall": 0.3632
+        },
+        {
+          "k": 25,
+          "recall": 0.45
+        },
+        {
+          "k": 50,
+          "recall": 0.505
+        },
+        {
+          "k": 100,
+          "recall": 0.555
+        }
+      ]
+    },
+    {
+      "method": "static",
+      "points": [
+        {
+          "k": 5,
+          "recall": 0.301
+        },
+        {
+          "k": 10,
+          "recall": 0.3487
+        },
+        {
+          "k": 25,
+          "recall": 0.3861
+        },
+        {
+          "k": 50,
+          "recall": 0.3991
+        },
+        {
+          "k": 100,
+          "recall": 0.4229
+        }
+      ]
+    }
+  ],
+  "reportUrl": null,
+  "runId": "bt_AP2B88CFAY3EZK1Q8M3KA4F7N9",
+  "status": "completed",
+  "testSelection": {
+    "ciTimeSavedPercent": 0.7153,
+    "recall": 0.75
+  }
+}
