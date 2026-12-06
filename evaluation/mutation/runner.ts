@@ -1,7 +1,8 @@
 // T1 runner (kickoff §B5, ADR 0015): for one PR, check the head out into a throwaway worktree, install with the
 // repository's own package manager (lifecycle scripts off), add Stryker 10.1.1 to that checkout only, time one plain
 // vitest run, mutate the PR's changed symbols with per-test coverage, and turn Stryker's JSON report into T1 labels.
-// Process execution and the file system are injected; every failure becomes an outcome, never an exception.
+// Process execution and the file system are injected. A failed step becomes an outcome; a malformed package.json
+// or Stryker report throws, and the CLI records that PR as failed.
 import type { GraphSnapshot } from '@ahal/core-graph';
 
 import {

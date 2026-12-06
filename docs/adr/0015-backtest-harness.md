@@ -84,7 +84,8 @@ lives behind the indexer adapter, while `evaluation/` may import only core, `@ah
   prediction. Its `asOf` is the base, and its `cutoffSeq` (C's position − 1) also excludes later commits whose
   clocks are skewed. `analyzeRepo` receives that view through its history callback.
 - **Unit test.** A fast-check property appends random commits (including skewed clocks) and random links after
-  the base. `historyAtBase` and every ranking must stay unchanged.
+  the base. `historyAtBase` and every baseline ranking must stay unchanged; AHAL's own ranking needs the indexer,
+  so the property uses a stand-in for it and the integration test below covers the real one.
 - **Integration test.** In `backend/apps/cli/test/backtest.int.test.ts`, real git, the real miner and the real
   indexer replay a PR. The test then adds the future: a fix SZZ-blaming C, new co-changes and a commit clocked
   before the base. It re-mines and replays. Every ranking and the B4 `inputHash` stay byte-identical while the
@@ -162,11 +163,19 @@ The stop rule (kickoff §6) allows two iterations, each diagnosed on the fit win
 
 - **Determinism.** Same mined file, clone, flags and preregistration give byte-identical `prs.json`, `prs.csv`,
   `report.md` and `accuracy.json`, apart from `completedAt` in `accuracy.json`. Per-run timings go to
-  `timings.json`.
+  `timings.json`. With `--mutation`, the T1 part of `prs.json` is not deterministic: it holds the step's wall
+  time, and Stryker's timeout counts can vary. T1 is not part of the run ID.
+- **Run ID scope.** The ID hashes the meta (repository, pin, mined head, preregistration hash, config) and each
+  PR's prediction and rankings, not its labels. Re-mining the same pin with another tier (for example with a
+  GitHub token) changes the labels under the same ID; the mining tier has to be fixed in the preregistration.
+- **Shared history reader.** `ahal analyze --history` imports `historyAtBase` / `historyInputOf` from
+  `@ahal/bench`, so the CLI and the backtest read history the same way. B6's worker must not import evaluation
+  code: these two functions move to `@ahal/history` then (follow-up).
 - **Cost of a run.** About 15–30 s per PR without SCIP install (two indexes plus the report). T1 costs an install
   and a full Stryker run per PR, so it is sampled.
 - **T1 risk.** T1 executes third-party install and test code in the container. It is limited to pinned public
-  repositories at pinned commits with scripts off where the package manager allows.
+  repositories at pinned commits with scripts off where the package manager allows (install and the Stryker add
+  step), and steps get an allowlisted environment, so no credential of the operator reaches that code.
 - **Known weaknesses:**
   - Keyword-tier SZZ labels are noisy: the B3 audit is pending.
   - Fix files can include unrelated edits.
