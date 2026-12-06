@@ -4,11 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createDb, type DbClient } from '@ahal/db';
-import { createGitHubAdapter, createGitHubAppClient, type GitHubAdapter } from '@ahal/github';
+import {
+  createGitHubAdapter,
+  createGitHubAppClient,
+  type GitHubAdapter,
+  type GitHubAppClient,
+} from '@ahal/github';
 import { createQueue, type Redis } from '@ahal/queues';
 
 import { mirrorCheckout } from './github/checkout.js';
-import { createMirrors, gitRemoteFor, type Mirrors } from './github/mirror.js';
+import { createMirrors, gitRemoteFor, type MirrorRepo, type Mirrors } from './github/mirror.js';
 import type { AnalyzePrDeps } from './jobs/analyze-pr.js';
 import type { HistoryDeps } from './jobs/history.js';
 import type { AppDeps } from './workers.js';
@@ -34,6 +39,8 @@ export interface GithubApp {
   history: HistoryDeps;
   db: DbClient;
   github: GitHubAdapter;
+  /** The App client (the redelivery sweep calls App endpoints). */
+  client: GitHubAppClient;
   mirrors: Mirrors;
   close(): Promise<void>;
 }
@@ -50,7 +57,9 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
   const mirrors = createMirrors({
     workdir: options.workdir ?? join(tmpdir(), 'ahal'),
     remoteUrl: options.remoteUrl ?? gitRemoteFor(options.apiUrl),
-    ...(options.remoteUrl ? {} : { token: (id: number) => github.installationToken(id) }),
+    ...(options.remoteUrl
+      ? {}
+      : { token: (r: MirrorRepo) => github.gitToken(r.installationId, r.fullName) }),
   });
   const backfill = createQueue('backfill-repo', options.connection);
   const history: HistoryDeps = { db, checkout: mirrorCheckout(db, mirrors) };
@@ -59,6 +68,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
     githubSync: {
       db,
       github,
+      mirrors,
       async enqueueBackfill({ repoId, installationId, deliveryId }) {
         await backfill.add(
           'backfill-repo',
@@ -73,6 +83,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
     history,
     db,
     github,
+    client,
     mirrors,
     async close() {
       await backfill.close();

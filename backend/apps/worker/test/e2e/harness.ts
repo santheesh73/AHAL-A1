@@ -230,7 +230,7 @@ export async function startHarness(options: {
 export function pullRequestPayload(
   repo: HarnessRepo,
   input: {
-    action: 'opened' | 'synchronize' | 'reopened';
+    action: 'opened' | 'synchronize' | 'reopened' | 'closed';
     number: number;
     headSha: string;
     baseSha: string;
@@ -248,7 +248,7 @@ export function pullRequestPayload(
     number: input.number,
     pull_request: {
       number: input.number,
-      state: 'open',
+      state: input.action === 'closed' ? 'closed' : 'open',
       draft: false,
       updated_at: input.updatedAt,
       merged: false,

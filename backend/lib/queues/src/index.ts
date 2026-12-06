@@ -45,6 +45,8 @@ export const GithubSyncSchema = z.discriminatedUnion('kind', [
     headSha: Sha,
     merged: z.boolean(),
     mergedAt: z.string().nullable(),
+    /** `pull_request.updated_at`: stored PR state only moves forward in GitHub's time. */
+    updatedAt: z.string().min(1),
   }),
   z.object({
     kind: z.literal('acknowledge'),
@@ -73,6 +75,8 @@ export const JOB_PAYLOADS = {
     repo: RepoName,
     /** When the webhook arrived (epoch ms): webhook-to-check latency is measured from here. */
     receivedAt: z.number().int().nonnegative(),
+    /** `pull_request.updated_at` of the event (absent for a check re-run, which carries no PR timestamp). */
+    prUpdatedAt: z.string().min(1).optional(),
   }),
   /** B6 — installation flow: clone + backfill history for a newly added repo. */
   'backfill-repo': z.object({ ...RepoRef }),
@@ -108,14 +112,23 @@ export const QUEUE_MILESTONES: Record<QueueName, string> = {
 export const analyzePrJobId = (repoId: string, prNumber: number, headSha: string): string =>
   `${repoId}.${prNumber}.${headSha}`;
 
-/** Redis key holding the newest head of a PR (`{ sha, updatedAt }`); a running job aborts when it moves on (FR-02). */
+/** Redis key holding the newest head of a PR (`{ sha, updatedAt, ts, ambiguous }`); a running job aborts when it moves on (FR-02). */
 export const latestHeadKey = (repoId: string, prNumber: number): string =>
   `ahal:latest:${repoId}:${prNumber}`;
 
+/** The latest "head" of a closed PR: no job's head matches it, so nothing more is posted until it is reopened. */
+export const CLOSED_HEAD = 'closed';
+
 export interface LatestHead {
+  /** A head SHA, or `CLOSED_HEAD`. */
   sha: string;
   /** `pull_request.updated_at` of the delivery that set it (ISO 8601). */
   updatedAt: string;
+  /**
+   * Two different heads arrived with the same `updated_at` (GitHub's timestamps have one-second precision), so the
+   * order of the deliveries cannot say which is newer. A job then asks GitHub for the PR's current head.
+   */
+  ambiguous?: boolean;
 }
 
 /** The newest head recorded for a PR, or null. */
@@ -129,27 +142,43 @@ export async function readLatestHead(
   try {
     const v = JSON.parse(raw) as Partial<LatestHead>;
     return typeof v.sha === 'string' && typeof v.updatedAt === 'string'
-      ? { sha: v.sha, updatedAt: v.updatedAt }
+      ? { sha: v.sha, updatedAt: v.updatedAt, ...(v.ambiguous === true ? { ambiguous: true } : {}) }
       : null;
   } catch {
     return null;
   }
 }
 
-// Compare-and-set: advance only when the new delivery is not older than the stored one, so an out-of-order
-// delivery can never roll the PR back. Returns the previous head SHA (or "") when it advanced, "=" when the head is
-// already the stored one, nil when the delivery is older.
+// Compare-and-set on the delivery's `updated_at` as epoch milliseconds (ARGV[2]), so formats and precisions cannot
+// mis-order it. Returns:
+//   nil           an older delivery: dropped;
+//   '='           the stored head already (a newer timestamp refreshes it and clears an ambiguity);
+//   '~' .. prev   the same timestamp as a different stored head: stored, marked ambiguous;
+//   prev or ''    advanced, replacing `prev` (or nothing).
 const ADVANCE_LATEST = `
+local ts = tonumber(ARGV[2])
+local function put(amb)
+  redis.call('SET', KEYS[1], cjson.encode({ sha = ARGV[1], updatedAt = ARGV[4], ts = ts, ambiguous = amb }), 'EX', ARGV[3])
+end
 local cur = redis.call('GET', KEYS[1])
 if cur then
   local ok, v = pcall(cjson.decode, cur)
-  if ok and type(v) == 'table' and v.updatedAt and v.updatedAt > ARGV[2] then return nil end
-  if ok and type(v) == 'table' and v.sha == ARGV[1] then return '=' end
-  redis.call('SET', KEYS[1], cjson.encode({ sha = ARGV[1], updatedAt = ARGV[2] }), 'EX', ARGV[3])
-  if ok and type(v) == 'table' and v.sha then return v.sha end
-  return ''
+  if ok and type(v) == 'table' then
+    local vts = tonumber(v.ts)
+    if vts and vts > ts then return nil end
+    if v.sha == ARGV[1] then
+      if vts == nil or vts < ts then put(false) end
+      return '='
+    end
+    if vts and vts == ts then
+      put(true)
+      return '~' .. tostring(v.sha or '')
+    end
+    put(false)
+    return tostring(v.sha or '')
+  end
 end
-redis.call('SET', KEYS[1], cjson.encode({ sha = ARGV[1], updatedAt = ARGV[2] }), 'EX', ARGV[3])
+put(false)
 return ''
 `;
 
@@ -157,32 +186,37 @@ return ''
 const LATEST_TTL_S = 30 * 24 * 3600;
 
 export type AdvanceResult =
-  { advanced: false; reason: 'stale' | 'current' } | { advanced: true; previous: string | null };
+  | { advanced: false; reason: 'stale' | 'current' }
+  /** `tie`: same `updated_at` as `previous`, a different head; neither delivery can be called newer. */
+  | { advanced: true; previous: string | null; tie: boolean };
 
 /**
  * Records `head` as the PR's newest head unless a newer delivery already did. Returns `{ advanced: false }` with
  * `stale` (an older delivery: drop it) or `current` (this head is already the newest: enqueueing again is safe, the
- * job ID dedupes), else the head it replaced (null if none).
- * `updatedAt` must be ISO 8601 UTC with the same precision for every delivery (GitHub sends `…Z` seconds), so the
- * string comparison is chronological.
+ * job ID dedupes), else the head it replaced (null if none). Timestamps are compared as epoch milliseconds.
  */
 export async function advanceLatestHead(
   redis: Redis,
   repoId: string,
   prNumber: number,
-  head: LatestHead,
+  head: Pick<LatestHead, 'sha' | 'updatedAt'>,
 ): Promise<AdvanceResult> {
+  const ts = Date.parse(head.updatedAt);
+  if (!Number.isFinite(ts)) throw new Error(`updated_at is not a timestamp: ${head.updatedAt}`);
   const r = (await redis.eval(
     ADVANCE_LATEST,
     1,
     latestHeadKey(repoId, prNumber),
     head.sha,
-    head.updatedAt,
+    ts,
     LATEST_TTL_S,
+    head.updatedAt,
   )) as string | null;
   if (r === null) return { advanced: false, reason: 'stale' };
   if (r === '=') return { advanced: false, reason: 'current' };
-  return { advanced: true, previous: r === '' ? null : r };
+  const tie = r.startsWith('~');
+  const previous = tie ? r.slice(1) : r;
+  return { advanced: true, previous: previous === '' ? null : previous, tie };
 }
 
 /** Shared retry defaults: 5 attempts with exponential backoff. */

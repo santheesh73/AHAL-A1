@@ -4,7 +4,8 @@
 // head exists, this job writes no report anywhere: a check it already created is closed as `skipped`, and the comment
 // is never touched. Never fail the customer's build: the check is `neutral` (or `action_required` in `required_high`
 // mode for High risk), and an internal error completes it `neutral` with a short note.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Job } from 'bullmq';
 
@@ -24,6 +25,7 @@ import {
   repoState,
   savePrediction,
   setAnalysis,
+  setCheckConclusion,
   setCommentId,
   upsertPullRequest,
   withTenant,
@@ -36,6 +38,7 @@ import {
   renderFailedCheck,
   renderNowLow,
   renderSupersededCheck,
+  type CheckOutput,
   type CheckRunRef,
   type GitHubAdapter,
 } from '@ahal/github';
@@ -47,7 +50,13 @@ import {
 } from '@ahal/history';
 import { analyzeRepo, type IndexedRepo } from '@ahal/indexer';
 import type { Logger } from '@ahal/observability';
-import { JOB_PAYLOADS, readLatestHead, type JobPayload, type Redis } from '@ahal/queues';
+import {
+  JOB_PAYLOADS,
+  readLatestHead,
+  type JobPayload,
+  type LatestHead,
+  type Redis,
+} from '@ahal/queues';
 
 import type { Mirrors } from '../github/mirror.js';
 import { stubProcessor } from './stub.js';
@@ -75,7 +84,7 @@ export type AnalyzePrResult =
       predictionId: string;
       score: number;
       newPrediction: boolean;
-      comment: 'created_or_updated' | 'now_low' | 'none';
+      comment: 'created_or_updated' | 'now_low' | 'none' | 'failed';
       /** Webhook receipt → check completed. */
       latencyMs: number;
       timings: Record<string, number>;
@@ -140,6 +149,50 @@ const OVER_BUDGET_WARNING: PredictionWarning = {
     "This repository's monthly analysis budget is spent: structural analysis only until it resets",
 };
 
+/**
+ * Whether `headSha` is the PR's current head. The latest-head key decides, except when two heads arrived with the same
+ * `updated_at` (ambiguous): then GitHub is asked, and a closed PR has no current head.
+ */
+export async function isCurrentHead(
+  latest: LatestHead | null,
+  headSha: string,
+  pullRequest: () => Promise<{ headSha: string; open: boolean }>,
+): Promise<boolean> {
+  if (latest === null) return true;
+  if (!latest.ambiguous) return latest.sha === headSha;
+  const pr = await pullRequest();
+  return pr.open && pr.headSha === headSha;
+}
+
+/**
+ * Runs `fn` holding a per-key Redis lock (SET NX PX with a random token, released only by its holder). Used so two
+ * jobs of one PR (a push and a re-run) cannot both create the PR's comment.
+ */
+export async function withRedisLock<T>(
+  redis: Redis,
+  key: string,
+  fn: () => Promise<T>,
+  options: { ttlMs?: number; waitMs?: number } = {},
+): Promise<T> {
+  const ttlMs = options.ttlMs ?? 60_000;
+  const deadline = Date.now() + (options.waitMs ?? 60_000);
+  const token = randomUUID();
+  while ((await redis.set(key, token, 'PX', ttlMs, 'NX')) !== 'OK') {
+    if (Date.now() > deadline) throw new Error(`lock ${key} not acquired`);
+    await sleep(100);
+  }
+  try {
+    return await fn();
+  } finally {
+    await redis.eval(
+      "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0",
+      1,
+      key,
+      token,
+    );
+  }
+}
+
 /** An error note safe to show on GitHub: no paths, tokens or stack. */
 const publicNote = (e: unknown) =>
   e instanceof Error && e.name === 'GitHubApiError'
@@ -159,9 +212,16 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
     const [owner = '', name = ''] = data.repo.fullName.split('/');
     const { db, github } = deps;
 
-    const isLatest = async () => {
-      const latest = await readLatestHead(deps.redis, repoId, prNumber);
-      return latest === null || latest.sha === headSha;
+    const isLatest = async () =>
+      isCurrentHead(await readLatestHead(deps.redis, repoId, prNumber), headSha, () =>
+        github.pullRequest({ installationId, owner, repo: name, prNumber }),
+      );
+    const prRecord = {
+      id: prId,
+      repoId,
+      number: prNumber,
+      headSha,
+      updatedAt: data.prUpdatedAt ?? null,
     };
 
     const tenant = await installationIdFor(db, installationId);
@@ -176,48 +236,73 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
     const markSuperseded = () =>
       withTenant(db, tenant, (tx) => setAnalysis(tx, { prId, headSha, status: 'superseded' }));
     if (!(await isLatest())) {
-      await withTenant(db, tenant, (tx) =>
-        upsertPullRequest(tx, { id: prId, repoId, number: prNumber, headSha }),
-      );
+      await withTenant(db, tenant, (tx) => upsertPullRequest(tx, prRecord));
       await markSuperseded();
       log.info('superseded before start');
       return { status: 'superseded', reason: 'a newer head was pushed' };
     }
 
-    // A retry reuses the check run its first attempt created.
     const previous = await withTenant(db, tenant, async (tx) => {
-      await upsertPullRequest(tx, { id: prId, repoId, number: prNumber, headSha });
+      await upsertPullRequest(tx, prRecord);
       const a = await analysisOf(tx, prId, headSha);
       await setAnalysis(tx, { prId, headSha, status: 'running' });
       return a;
     });
-    let check: CheckRunRef & { url: string | null };
-    if (previous?.checkRunId && job.attemptsMade > 0) {
-      check = {
-        installationId,
-        owner,
-        repo: name,
-        checkRunId: previous.checkRunId,
-        url: null,
-      };
-    } else {
-      const created = await github.createCheckRun({ installationId, owner, repo: name, headSha });
-      check = created;
+
+    // The check run, once created; it is never left in_progress (see the catch block).
+    let check: (CheckRunRef & { url: string | null }) | null = null;
+    let checkDone = false;
+    const complete = async (output: CheckOutput) => {
+      await github.completeCheckRun(check!, output);
+      checkDone = true;
       await withTenant(db, tenant, (tx) =>
-        setAnalysis(tx, { prId, headSha, status: 'running', checkRunId: created.checkRunId }),
+        setCheckConclusion(tx, {
+          prId,
+          headSha,
+          checkRunId: check!.checkRunId,
+          conclusion: output.conclusion,
+        }),
       );
-    }
+    };
 
     const supersede = async (stage: string): Promise<AnalyzePrResult> => {
       await markSuperseded();
-      await github.completeCheckRun(check, renderSupersededCheck());
+      await complete(renderSupersededCheck());
       log.info({ stage }, 'superseded by a newer head');
       return { status: 'superseded', reason: `a newer head was pushed (${stage})` };
     };
 
     const started = performance.now();
-    let stage = 'fetch';
+    let stage = 'check';
     try {
+      // A retry of this job, or a stalled job's restart, reuses the check run this job created.
+      if (previous?.checkRunId && previous.jobId === job.id) {
+        check = {
+          installationId,
+          owner,
+          repo: name,
+          checkRunId: previous.checkRunId,
+          url: null,
+        };
+      } else {
+        const created = await github.createCheckRun({
+          installationId,
+          owner,
+          repo: name,
+          headSha,
+        });
+        check = created;
+        await withTenant(db, tenant, (tx) =>
+          setAnalysis(tx, {
+            prId,
+            headSha,
+            status: 'running',
+            checkRun: { id: created.checkRunId, jobId: job.id ?? '' },
+          }),
+        );
+      }
+
+      stage = 'fetch';
       const path = await deps.mirrors.sync(
         { repoId, installationId, fullName: data.repo.fullName },
         { pr: prNumber, need: [headSha, data.baseSha] },
@@ -313,31 +398,39 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
 
       if (!(await isLatest())) return await supersede('analysis');
       const dashboardUrl = deps.dashboardUrl?.(repoId, prNumber) ?? null;
-      await github.completeCheckRun(
-        check,
-        renderCheck(report, { mode: state.settings.mode, dashboardUrl }),
-      );
+      stage = 'check';
+      await complete(renderCheck(report, { mode: state.settings.mode, dashboardUrl }));
       const latencyMs = Date.now() - data.receivedAt;
 
-      // One comment per PR, edited in place. Below the threshold: no comment, but an earlier one is updated.
-      let comment: 'created_or_updated' | 'now_low' | 'none' = 'none';
-      const commentId = await withTenant(db, tenant, (tx) => commentIdOf(tx, prId));
+      // One comment per PR, edited in place. Below the threshold none is created, but an earlier one (found by its
+      // stored ID or by the App's marker) is replaced by a short note. A per-PR lock keeps a push and a re-run of the
+      // same PR from both creating one. The analysis is complete at this point: a comment failure is retried while
+      // attempts remain (the check is reused), otherwise logged.
+      stage = 'comment';
+      let comment: 'created_or_updated' | 'now_low' | 'none' | 'failed' = 'none';
       const above = report.risk.score >= state.settings.commentThreshold;
-      if ((above || commentId !== null) && (await isLatest())) {
-        const posted = await github.upsertComment({
-          installationId,
-          owner,
-          repo: name,
-          prNumber,
-          body: above ? renderComment(report, { dashboardUrl }) : renderNowLow(report),
-          commentId,
-          createIfMissing: above,
-        });
-        if (posted) {
-          comment = above ? 'created_or_updated' : 'now_low';
+      try {
+        comment = await withRedisLock(deps.redis, `ahal:lock:comment:${prId}`, async () => {
+          if (!(await isLatest())) return 'none';
+          const commentId = await withTenant(db, tenant, (tx) => commentIdOf(tx, prId));
+          const posted = await github.upsertComment({
+            installationId,
+            owner,
+            repo: name,
+            prNumber,
+            body: above ? renderComment(report, { dashboardUrl }) : renderNowLow(report),
+            commentId,
+            createIfMissing: above,
+          });
+          if (!posted) return 'none';
           if (posted.commentId !== commentId)
             await withTenant(db, tenant, (tx) => setCommentId(tx, prId, posted.commentId));
-        }
+          return above ? 'created_or_updated' : 'now_low';
+        });
+      } catch (e) {
+        if (isRetryable(e) && job.attemptsMade + 1 < (job.opts.attempts ?? 1)) throw e;
+        comment = 'failed';
+        log.error({ err: e instanceof Error ? e.message : String(e) }, 'comment update failed');
       }
 
       log.info(
@@ -363,22 +456,34 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       };
     } catch (e) {
       const attempts = job.opts.attempts ?? 1;
-      // A GitHub 5xx / rate limit or a failed fetch is retried (BullMQ backoff; the same check run is reused).
+      // A GitHub 5xx / rate limit or a failed fetch is retried (BullMQ backoff; this job's check run is reused).
       if ((isRetryable(e) || stage === 'fetch') && job.attemptsMade + 1 < attempts) throw e;
       const error = e instanceof Error ? e.message : String(e);
-      log.error({ err: error }, 'analysis failed');
+      log.error({ err: error, stage }, 'analysis failed');
+      // The check first, on its own: a check left in_progress would sit on the commit for good. A head that is no
+      // longer current gets `skipped`, never a failure report.
+      if (check && !checkDone) {
+        try {
+          const current = await isLatest().catch(() => true);
+          await github.completeCheckRun(
+            check,
+            current ? renderFailedCheck(publicNote(e)) : renderSupersededCheck(),
+          );
+        } catch (err) {
+          log.error(
+            { err: err instanceof Error ? err.message : String(err) },
+            'check update failed',
+          );
+        }
+      }
       await withTenant(db, tenant, (tx) =>
         setAnalysis(tx, { prId, headSha, status: 'failed', error: error.slice(0, 500) }),
+      ).catch((err: unknown) =>
+        log.error(
+          { err: err instanceof Error ? err.message : String(err) },
+          'analysis row update failed',
+        ),
       );
-      if (await isLatest())
-        await github
-          .completeCheckRun(check, renderFailedCheck(publicNote(e)))
-          .catch((err: unknown) =>
-            log.error(
-              { err: err instanceof Error ? err.message : String(err) },
-              'check update failed',
-            ),
-          );
       return { status: 'failed', error: publicNote(e) };
     }
   };

@@ -7,6 +7,7 @@ import { pullRequestIdOf, repoIdOf } from '@ahal/contracts';
 import { ACKNOWLEDGE_ACTION } from '@ahal/github';
 import {
   analyzePrJobId,
+  CLOSED_HEAD,
   JOB_PAYLOADS,
   type JobPayload,
   type LatestHead,
@@ -87,14 +88,17 @@ const InstallationReposEvent = z.looseObject({
   repositories_removed: z.array(RepoEntry).default([]),
 });
 
-/** One job to enqueue. `analyze-pr` jobs carry the head that must become the PR's latest first (supersede). */
+/** One job to enqueue. A push's `analyze-pr` and a PR close carry the head that must become the PR's latest first. */
 export type PlannedJob = {
   [N in QueueName]: {
     queue: N;
     jobId: string;
     payload: JobPayload<N>;
-    /** analyze-pr from a push: advance the latest head (compare-and-set) before enqueueing. */
-    latest?: { repoId: string; prNumber: number; head: LatestHead };
+    /**
+     * Advance the PR's latest head (compare-and-set) before enqueueing; an older delivery is dropped. A push sets its
+     * head SHA, a close sets `CLOSED_HEAD`.
+     */
+    latest?: { repoId: string; prNumber: number; head: Pick<LatestHead, 'sha' | 'updatedAt'> };
     /** analyze-pr from a re-run: enqueue only while this head is still the latest (or none is recorded). */
     onlyIfLatest?: { repoId: string; prNumber: number; sha: string };
   };
@@ -145,21 +149,32 @@ export function planWebhook(
       const repoId = repoIdOf(p.repository.id);
       const repo = repoName(p.repository);
       if (p.action === 'closed') {
+        // The latest head becomes CLOSED_HEAD: waiting and running analyses of the PR stop posting. A reopen (newer
+        // updated_at) moves it back to the head.
+        const close = job('github-sync', `sync.${deliveryId}`, {
+          deliveryId,
+          event: {
+            kind: 'pr_closed',
+            installationId: p.installation.id,
+            repo,
+            prNumber: pr.number,
+            headSha: pr.head.sha,
+            merged: pr.merged === true,
+            mergedAt: pr.merged_at ?? null,
+            updatedAt: pr.updated_at,
+          },
+        });
         return {
           kind: 'enqueue',
           jobs: [
-            job('github-sync', `sync.${deliveryId}`, {
-              deliveryId,
-              event: {
-                kind: 'pr_closed',
-                installationId: p.installation.id,
-                repo,
+            {
+              ...close,
+              latest: {
+                repoId,
                 prNumber: pr.number,
-                headSha: pr.head.sha,
-                merged: pr.merged === true,
-                mergedAt: pr.merged_at ?? null,
+                head: { sha: CLOSED_HEAD, updatedAt: pr.updated_at },
               },
-            }),
+            },
           ],
         };
       }
@@ -173,6 +188,7 @@ export function planWebhook(
         repo,
         deliveryId,
         receivedAt,
+        prUpdatedAt: pr.updated_at,
       });
       return {
         kind: 'enqueue',

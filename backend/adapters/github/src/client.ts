@@ -31,8 +31,37 @@ export function appJwt(appId: string, key: KeyObject | string, nowMs: number): s
 /** Installation tokens are reused until 5 minutes before they expire. */
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
+export type PermissionLevel = 'read' | 'write';
+
+/**
+ * The App's repository permissions (docs/github-app.md §1): least privilege for what AHAL does. Check runs are written;
+ * the one PR comment needs `pull_requests: write` (PR comments are issue comments, which GitHub allows with either
+ * `issues: write` or `pull_requests: write`). Everything else is read-only. The local fake GitHub enforces these.
+ */
+export const APP_PERMISSIONS = {
+  checks: 'write',
+  pull_requests: 'write',
+  contents: 'read',
+  metadata: 'read',
+  issues: 'read',
+  actions: 'read',
+} as const satisfies Record<string, PermissionLevel>;
+
+/** Narrows an installation token to some repositories (by name) and permissions (GitHub's access_tokens body). */
+export interface TokenScope {
+  repositories?: readonly string[];
+  permissions?: Readonly<Record<string, PermissionLevel>>;
+}
+
 export interface GitHubAppClient {
-  installationToken(installationId: number): Promise<string>;
+  /** The App's ID (to recognise the App's own comments). */
+  readonly appId: string;
+  /** An installation token, optionally narrowed (`scope`); each scope is cached separately. */
+  installationToken(installationId: number, scope?: TokenScope): Promise<string>;
+  /** A REST call authenticated as the App itself (JWT), e.g. webhook deliveries. */
+  appRequest<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T>;
+  /** A GET as the App returning one page and the next page's path (Link header), or null. */
+  appPage<T>(path: string): Promise<{ body: T; next: string | null }>;
   /** A REST call authenticated as the installation; returns the parsed JSON body (null for 204). */
   request<T>(
     installationId: number,
@@ -54,9 +83,19 @@ export function createGitHubAppClient(options: GitHubAppOptions): GitHubAppClien
     // Never echo the key material.
     throw new Error('GitHub App private key is not a valid PEM key');
   }
-  const tokens = new Map<number, { token: string; expiresAt: number }>();
+  const tokens = new Map<string, { token: string; expiresAt: number }>();
 
   async function call<T>(method: string, path: string, auth: string, body: unknown): Promise<T> {
+    return (await callPage<T>(method, path, auth, body)).body;
+  }
+
+  /** The body and the `rel="next"` link (cursor pagination), relative to the base URL. */
+  async function callPage<T>(
+    method: string,
+    path: string,
+    auth: string,
+    body: unknown,
+  ): Promise<{ body: T; next: string | null }> {
     const res = await doFetch(`${baseUrl}${path}`, {
       method,
       headers: {
@@ -80,26 +119,43 @@ export function createGitHubAppClient(options: GitHubAppOptions): GitHubAppClien
         limited ? Number(reset ?? Math.floor(now() / 1000) + Number(retryAfter ?? 60)) : null,
       );
     }
-    return (res.status === 204 ? null : await res.json()) as T;
+    const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') ?? '')?.[1] ?? null;
+    return {
+      body: (res.status === 204 ? null : await res.json()) as T,
+      next: next?.startsWith(baseUrl) ? next.slice(baseUrl.length) : null,
+    };
   }
 
-  async function installationToken(installationId: number): Promise<string> {
-    const cached = tokens.get(installationId);
+  async function installationToken(installationId: number, scope?: TokenScope): Promise<string> {
+    const body =
+      scope && (scope.repositories || scope.permissions)
+        ? {
+            ...(scope.repositories ? { repositories: [...scope.repositories] } : {}),
+            ...(scope.permissions ? { permissions: { ...scope.permissions } } : {}),
+          }
+        : undefined;
+    const cacheKey = `${installationId}\0${body ? JSON.stringify(body) : ''}`;
+    const cached = tokens.get(cacheKey);
     if (cached && cached.expiresAt - TOKEN_MARGIN_MS > now()) return cached.token;
     const jwt = appJwt(options.appId, key, now());
     const r = await call<{ token: string; expires_at: string }>(
       'POST',
       `/app/installations/${installationId}/access_tokens`,
       `Bearer ${jwt}`,
-      undefined,
+      body,
     );
-    tokens.set(installationId, { token: r.token, expiresAt: Date.parse(r.expires_at) });
+    tokens.set(cacheKey, { token: r.token, expiresAt: Date.parse(r.expires_at) });
     return r.token;
   }
 
   return {
     baseUrl,
+    appId: options.appId,
     installationToken,
+    appRequest: (method, path, body) =>
+      call(method, path, `Bearer ${appJwt(options.appId, key, now())}`, body),
+    appPage: (path) =>
+      callPage('GET', path, `Bearer ${appJwt(options.appId, key, now())}`, undefined),
     async request(installationId, method, path, body) {
       const token = await installationToken(installationId);
       return call(method, path, `token ${token}`, body);

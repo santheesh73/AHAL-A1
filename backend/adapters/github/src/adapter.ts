@@ -38,8 +38,13 @@ export interface GitHubAdapter {
       createIfMissing: boolean;
     },
   ): Promise<{ commentId: number; url: string } | null>;
-  /** A short-lived installation token (for the git fetch); never log it. */
-  installationToken(installationId: number): Promise<string>;
+  /**
+   * A short-lived token for fetching one repository with git: narrowed to that repository and `contents: read`.
+   * Never log it.
+   */
+  gitToken(installationId: number, fullName: string): Promise<string>;
+  /** The PR's current head and state on GitHub (when the latest-head key cannot decide). */
+  pullRequest(input: RepoRef & { prNumber: number }): Promise<{ headSha: string; open: boolean }>;
   /** Exchanges an OAuth code for a user token (B7). */
   exchangeOAuthCode(code: string): Promise<{ accessToken: string }>;
 }
@@ -51,6 +56,7 @@ interface CommentBody {
   id: number;
   body?: string;
   html_url: string;
+  /** Set on comments an App wrote; only this App's own comment may be edited. */
   performed_via_github_app?: { id: number } | null;
 }
 
@@ -59,6 +65,7 @@ const MAX_COMMENT_PAGES = 10;
 
 export function createGitHubAdapter(client: GitHubAppClient): GitHubAdapter {
   const notFound = (e: unknown) => e instanceof GitHubApiError && e.status === 404;
+  const appId = Number(client.appId);
 
   async function findMarked(r: RepoRef, prNumber: number): Promise<number | null> {
     for (let page = 1; page <= MAX_COMMENT_PAGES; page++) {
@@ -67,7 +74,10 @@ export function createGitHubAdapter(client: GitHubAppClient): GitHubAdapter {
         'GET',
         `${path(r.owner, r.repo)}/issues/${prNumber}/comments?per_page=100&page=${page}`,
       );
-      const hit = comments.find((c) => c.body?.startsWith(COMMENT_MARKER));
+      // Anyone can paste the marker into a comment; only a comment this App wrote is AHAL's.
+      const hit = comments.find(
+        (c) => c.performed_via_github_app?.id === appId && c.body?.startsWith(COMMENT_MARKER),
+      );
       if (hit) return hit.id;
       if (comments.length < 100) return null;
     }
@@ -146,7 +156,21 @@ export function createGitHubAdapter(client: GitHubAppClient): GitHubAdapter {
       return { commentId: c.id, url: c.html_url };
     },
 
-    installationToken: (id) => client.installationToken(id),
+    gitToken: (id, fullName) =>
+      client.installationToken(id, {
+        repositories: [fullName.slice(fullName.indexOf('/') + 1)],
+        permissions: { contents: 'read' },
+      }),
+
+    async pullRequest({ installationId, owner, repo, prNumber }) {
+      const pr = await client.request<{ state: string; head: { sha: string } }>(
+        installationId,
+        'GET',
+        `${path(owner, repo)}/pulls/${prNumber}`,
+      );
+      return { headSha: pr.head.sha, open: pr.state === 'open' };
+    },
+
     exchangeOAuthCode: () => Promise.reject(new NotImplementedError('B7', 'exchangeOAuthCode')),
   };
 }

@@ -5,9 +5,10 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { ApiConfig } from '@ahal/config';
 import { endpointById, HANDLED_WEBHOOK_EVENTS } from '@ahal/contracts';
 import { verifyWebhookSignature } from '@ahal/github';
+import { analyzePrJobId, CLOSED_HEAD } from '@ahal/queues';
 
 import { sendProblem } from '../problem.js';
-import { planWebhook, prIdOfJob, WebhookPayloadError, type PlannedJob } from '../webhooks/plan.js';
+import { planWebhook, WebhookPayloadError, type PlannedJob } from '../webhooks/plan.js';
 import type { WebhookSink } from '../webhooks/sink.js';
 
 const MAX_PAYLOAD_BYTES = 25 * 1024 * 1024; // GitHub caps webhook payloads at 25 MB.
@@ -44,9 +45,10 @@ export interface WebhookDeps {
 type EnqueueOutcome = { queue: string; jobId: string; result: 'enqueued' | 'stale' };
 
 /**
- * Enqueue one planned job. A push's analyze-pr first advances the PR's latest head (compare-and-set on
- * `pull_request.updated_at`): an out-of-order older delivery is dropped, and a newer head removes the older head's
- * waiting job. A re-run is enqueued only while its head is still the latest.
+ * Enqueue one planned job. A push's analyze-pr (or a PR close) first advances the PR's latest head (compare-and-set
+ * on `pull_request.updated_at`): an out-of-order older delivery is dropped, and a newer head removes the older head's
+ * waiting job. On a timestamp tie neither job is removed: both run and ask GitHub which head is current. A re-run is
+ * enqueued only while its head is still the latest (or the latest is ambiguous).
  */
 async function enqueueJob(
   sink: WebhookSink,
@@ -59,17 +61,19 @@ async function enqueueJob(
     const r = await sink.advanceLatest(repoId, prNumber, head);
     if (!r.advanced && r.reason === 'stale') return { ...out, result: 'stale' };
     await sink.enqueue(job);
-    if (r.advanced && r.previous && r.previous !== head.sha) {
-      const previousJob = job.jobId.replace(head.sha, r.previous);
-      const removed = await sink.removeWaiting(job.queue, previousJob);
-      log.info({ pr: prIdOfJob(job), superseded: r.previous, removed }, 'older head superseded');
+    if (r.advanced && r.previous && r.previous !== CLOSED_HEAD && !r.tie) {
+      const previousJob = analyzePrJobId(repoId, prNumber, r.previous);
+      const removed = await sink.removeWaiting('analyze-pr', previousJob);
+      log.info({ repoId, prNumber, superseded: r.previous, removed }, 'older head superseded');
     }
+    if (r.advanced && r.tie)
+      log.warn({ repoId, prNumber, previous: r.previous }, 'two heads with the same updated_at');
     return { ...out, result: 'enqueued' };
   }
   if (job.onlyIfLatest) {
     const { repoId, prNumber, sha } = job.onlyIfLatest;
     const latest = await sink.readLatest(repoId, prNumber);
-    if (latest && latest.sha !== sha) return { ...out, result: 'stale' };
+    if (latest && latest.sha !== sha && !latest.ambiguous) return { ...out, result: 'stale' };
   }
   await sink.enqueue(job);
   return { ...out, result: 'enqueued' };
@@ -168,7 +172,8 @@ export async function registerWebhookRoutes(
           log.info({ jobs: outcomes, note: plan.note }, 'webhook accepted');
           return await reply.code(202).send({ accepted: true as const, deliveryId });
         } catch (e) {
-          // Redis or the queue is down: forget the delivery so GitHub's redelivery is processed, and say so.
+          // Redis or the queue is down: forget the delivery so a redelivery (the worker's sweep, or a manual one) is
+          // processed, and say so.
           if (claimed) await sink.releaseDelivery(deliveryId).catch(() => undefined);
           log.error({ err: e instanceof Error ? e.message : String(e) }, 'webhook enqueue failed');
           reply.header('retry-after', '60');

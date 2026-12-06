@@ -5,6 +5,7 @@ import type { Job } from 'bullmq';
 
 import { installationIdOf, pullRequestIdOf, repoIdOf } from '@ahal/contracts';
 import {
+  acknowledgeCheck,
   addRepos,
   closePullRequest,
   disableRepos,
@@ -20,9 +21,13 @@ import { renderAcknowledged, type GitHubAdapter } from '@ahal/github';
 import type { Logger } from '@ahal/observability';
 import { JOB_PAYLOADS, type JobPayload } from '@ahal/queues';
 
+import type { Mirrors } from '../github/mirror.js';
+
 export interface GithubSyncDeps {
   db: DbClient;
   github: GitHubAdapter;
+  /** Repository mirrors: deleted when a repository leaves the App (no source kept). Optional in unit tests. */
+  mirrors?: Pick<Mirrors, 'remove'>;
   /** Enqueue the clone + history backfill of a newly added repository (`deliveryId` keys the job). */
   enqueueBackfill(input: {
     repoId: string;
@@ -80,8 +85,18 @@ export const githubSyncProcessor =
           log.info({ installation: id, repos: repos.length }, 'installation registered');
           return { status: 'synced', kind: event.kind, detail: `created, ${repos.length} repos` };
         }
-        if (event.action === 'deleted') await scheduleDeletion(db, event.installationId);
-        else await setSuspended(db, event.installationId, event.action === 'suspend');
+        if (event.action === 'deleted') {
+          // Source mirrors go first (stored rows wait for the 30-day deletion job, B9); a deleted installation no
+          // longer resolves to its tenant, so this runs before it is marked.
+          const tenant = await installationIdFor(db, event.installationId);
+          if (tenant && deps.mirrors) {
+            const { rows } = await withTenant(db, tenant, (tx) =>
+              tx.query<{ id: string }>('SELECT id FROM repos'),
+            );
+            for (const r of rows) await deps.mirrors.remove(r.id);
+          }
+          await scheduleDeletion(db, event.installationId);
+        } else await setSuspended(db, event.installationId, event.action === 'suspend');
         log.info({ action: event.action }, 'installation updated');
         return { status: 'synced', kind: event.kind, detail: event.action };
       }
@@ -94,13 +109,12 @@ export const githubSyncProcessor =
           fullName: r.fullName,
           defaultBranch: UNKNOWN_BRANCH,
         }));
+        const removed = event.removed.map((r) => repoIdOf(r.githubRepoId));
         await withTenant(db, tenant, async (tx) => {
           await addRepos(tx, added);
-          await disableRepos(
-            tx,
-            event.removed.map((r) => repoIdOf(r.githubRepoId)),
-          );
+          await disableRepos(tx, removed);
         });
+        for (const id of removed) await deps.mirrors?.remove(id);
         for (const r of added)
           await deps.enqueueBackfill({
             repoId: r.id,
@@ -126,6 +140,7 @@ export const githubSyncProcessor =
             headSha: event.headSha,
             merged: event.merged,
             mergedAt: event.mergedAt,
+            updatedAt: event.updatedAt,
           }),
         );
         return { status: 'synced', kind: event.kind, detail: event.merged ? 'merged' : 'closed' };
@@ -140,19 +155,14 @@ export const githubSyncProcessor =
           repo,
           checkRunId: event.checkRunId,
         };
-        // Only a check this installation's analyses created can be acknowledged.
-        const known = await withTenant(db, tenant, async (tx) => {
-          const { rows } = await tx.query('SELECT 1 FROM analyses WHERE check_run_id = $1', [
-            event.checkRunId,
-          ]);
-          return rows.length > 0;
-        });
-        if (!known) {
-          log.warn(
-            { checkRunId: event.checkRunId },
-            'acknowledge for an unknown check run ignored',
-          );
-          return { status: 'synced', kind: event.kind, detail: 'unknown check run' };
+        // Only an action_required check this installation's analyses created, and only once. GitHub shows the
+        // button only to people with write access to the repository.
+        const result = await withTenant(db, tenant, (tx) =>
+          acknowledgeCheck(tx, event.checkRunId, `github:${event.actor}`),
+        );
+        if (result !== 'acknowledged') {
+          log.warn({ checkRunId: event.checkRunId, result }, 'acknowledge ignored');
+          return { status: 'synced', kind: event.kind, detail: result };
         }
         const summary = await deps.github.checkRunSummary(ref);
         await deps.github.completeCheckRun(ref, renderAcknowledged(summary, event.actor));

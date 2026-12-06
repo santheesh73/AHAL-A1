@@ -13,16 +13,20 @@ import {
 
 import type { PlannedJob } from './plan.js';
 
-/** GitHub redelivers within days; a delivery ID is remembered for 7 (Contract.md S01). */
+/** Redeliveries are possible for 3 days; a delivery ID is remembered for 7 (Contract.md S01). */
 export const DELIVERY_TTL_S = 7 * 24 * 3600;
 export const deliveryKey = (deliveryId: string) => `ahal:delivery:${deliveryId}`;
 
 export interface WebhookSink {
   /** true the first time a delivery ID is seen; false for a duplicate. */
   claimDelivery(deliveryId: string): Promise<boolean>;
-  /** Forget a claimed delivery whose jobs could not be enqueued, so GitHub's redelivery is handled. */
+  /** Forget a claimed delivery whose jobs could not be enqueued, so its redelivery is handled. */
   releaseDelivery(deliveryId: string): Promise<void>;
-  advanceLatest(repoId: string, prNumber: number, head: LatestHead): Promise<AdvanceResult>;
+  advanceLatest(
+    repoId: string,
+    prNumber: number,
+    head: Pick<LatestHead, 'sha' | 'updatedAt'>,
+  ): Promise<AdvanceResult>;
   readLatest(repoId: string, prNumber: number): Promise<LatestHead | null>;
   enqueue(job: PlannedJob): Promise<void>;
   /** Drop a job that has not started (a superseded head). Best effort: an active job sees the latest head itself. */

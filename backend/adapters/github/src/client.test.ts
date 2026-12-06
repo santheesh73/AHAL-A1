@@ -61,6 +61,38 @@ describe('GitHub App client', () => {
     now = Date.parse('2026-12-06T10:56:00Z'); // within 5 min of expiry → new token
     await c.request(7, 'GET', '/x');
     expect(calls.filter((x) => x.url.endsWith('/access_tokens'))).toHaveLength(2);
+    // A narrowed token is requested (and cached) separately, with GitHub's access_tokens body.
+    now = Date.parse('2026-12-06T10:00:00Z');
+    const scope = { repositories: ['r'], permissions: { contents: 'read' as const } };
+    const scoped = await c.installationToken(7, scope);
+    expect(await c.installationToken(7, scope)).toBe(scoped);
+    expect(calls.filter((x) => x.url.endsWith('/access_tokens'))).toHaveLength(3);
+    expect(calls.filter((x) => x.url.endsWith('/access_tokens')).at(-1)!.body).toBe(
+      '{"repositories":["r"],"permissions":{"contents":"read"}}',
+    );
+  });
+
+  it('calls App endpoints with the JWT and follows Link pagination', async () => {
+    const seen: { url: string; auth: string | null }[] = [];
+    const c = createGitHubAppClient({
+      appId: '1',
+      privateKey: pem,
+      baseUrl: 'http://gh',
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push({ url, auth: new Headers(init.headers).get('authorization') });
+        return Promise.resolve(
+          json(200, [{ id: 1 }], {
+            link: '<http://gh/app/hook/deliveries?cursor=abc>; rel="next", <http://gh/x>; rel="last"',
+          }),
+        );
+      }) as unknown as typeof fetch,
+    });
+    expect(await c.appPage('/app/hook/deliveries?per_page=100')).toEqual({
+      body: [{ id: 1 }],
+      next: '/app/hook/deliveries?cursor=abc',
+    });
+    expect(seen[0]!.auth).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
+    expect(c.appId).toBe('1');
   });
 
   it('maps failures to GitHubApiError without leaking secrets, and says which are retryable', async () => {

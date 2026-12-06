@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PredictionIdSchema } from '@ahal/contracts';
 
 import { gitRemoteFor } from '../github/mirror.js';
-import { predictionIdFor, statusOf } from './analyze-pr.js';
+import { isCurrentHead, predictionIdFor, statusOf } from './analyze-pr.js';
 
 const clean = {
   warnings: [],
@@ -63,5 +63,26 @@ describe('analyze-pr helpers', () => {
     expect(gitRemoteFor('https://ghe.example.com/api/v3')('octo/hello')).toBe(
       'https://ghe.example.com/octo/hello.git',
     );
+  });
+
+  it('decides the current head from the latest-head key, asking GitHub only when it is ambiguous', async () => {
+    const [a, b] = ['a'.repeat(40), 'b'.repeat(40)];
+    let asked = 0;
+    const github =
+      (head: string, open = true) =>
+      () => {
+        asked++;
+        return Promise.resolve({ headSha: head, open });
+      };
+    expect(await isCurrentHead(null, a, github(b))).toBe(true);
+    expect(await isCurrentHead({ sha: a, updatedAt: 'x' }, a, github(b))).toBe(true);
+    expect(await isCurrentHead({ sha: b, updatedAt: 'x' }, a, github(a))).toBe(false);
+    expect(await isCurrentHead({ sha: 'closed', updatedAt: 'x' }, a, github(a))).toBe(false);
+    expect(asked).toBe(0);
+    const tie = { sha: b, updatedAt: 'x', ambiguous: true };
+    expect(await isCurrentHead(tie, a, github(a))).toBe(true);
+    expect(await isCurrentHead(tie, b, github(a))).toBe(false);
+    expect(await isCurrentHead(tie, a, github(a, false))).toBe(false); // closed meanwhile
+    expect(asked).toBe(3);
   });
 });

@@ -20,6 +20,9 @@ CREATE TABLE pull_requests (
   merged_at timestamptz,
   -- AHAL's one comment on the PR (edited in place), once posted.
   comment_id bigint,
+  -- GitHub's pull_request.updated_at of the last event applied: state and head only move forward in GitHub's time,
+  -- whatever order jobs run in.
+  github_updated_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (repo_id, number)
 );
@@ -31,6 +34,13 @@ CREATE TABLE analyses (
   head_sha text NOT NULL,
   status text NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'partial', 'over_budget', 'failed', 'superseded')),
   check_run_id bigint,
+  -- The queue job that created the check run: its retries (and a stalled job's restart) reuse the check.
+  job_id text,
+  -- The check run's conclusion once completed (neutral / action_required / skipped).
+  conclusion text,
+  -- Acknowledge of an action_required check (required_high mode); once only.
+  acknowledged_by text,
+  acknowledged_at timestamptz,
   prediction_id text,
   error text,
   timings jsonb,

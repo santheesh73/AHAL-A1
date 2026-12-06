@@ -24,6 +24,12 @@ const MAX_TESTS_LISTED = 10;
 
 /** Text safe inside a Markdown table cell or link text. */
 const cell = (s: string) => s.replace(/[\\|[\]`*_<>]/g, (c) => `\\${c}`).replace(/\r?\n/g, ' ');
+/** A link target that cannot end the link early or add Markdown: characters Markdown reads are percent-encoded. */
+const href = (url: string) =>
+  url.replace(
+    /[\s()<>[\]\\`"]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`,
+  );
 /** Inline code that cannot be broken out of. */
 const code = (s: string) => `\`${s.replace(/`/g, "'").replace(/\r?\n/g, ' ')}\``;
 const short = (sha: string) => sha.slice(0, 7);
@@ -68,7 +74,7 @@ function items(r: PredictionReport): string[] {
     const what = [i.kind, i.isChanged ? 'changed' : null, i.isPublicSurface ? 'public' : null]
       .filter(Boolean)
       .join(', ');
-    return `| ${i.rank} | ${code(symbolName(i.ref.symbol))} (${what}) | [${cell(i.ref.file)}:${i.ref.line}](${i.ref.url}) | ${i.depth} | ${i.source.toLowerCase()} |`;
+    return `| ${i.rank} | ${code(symbolName(i.ref.symbol))} (${what}) | [${cell(i.ref.file)}:${i.ref.line}](${href(i.ref.url)}) | ${i.depth} | ${i.source.toLowerCase()} |`;
   });
   return [
     `**Most likely affected** (top ${top.length} of ${r.itemsTotal})`,
@@ -101,7 +107,7 @@ function gaps(r: PredictionReport): string | null {
     .slice(0, MAX_GAPS)
     .map(
       (g) =>
-        `${code(symbolName(g.ref.symbol))} ([${cell(g.ref.file)}:${g.ref.line}](${g.ref.url}))`,
+        `${code(symbolName(g.ref.symbol))} ([${cell(g.ref.file)}:${g.ref.line}](${href(g.ref.url)}))`,
     );
   const more = r.testGaps.length > MAX_GAPS ? `, and ${r.testGaps.length - MAX_GAPS} more` : '';
   return `**Test gaps:** ${plural(r.testGaps.length, 'changed symbol has', 'changed symbols have')} no test: ${listed.join(', ')}${more}.`;
@@ -123,8 +129,8 @@ function warnings(r: PredictionReport): string[] {
 
 function footer(r: PredictionReport, ctx: RenderContext): string {
   const links = [
-    r.checkRunUrl ? `[check run](${r.checkRunUrl})` : null,
-    ctx.dashboardUrl ? `[full report](${ctx.dashboardUrl})` : null,
+    r.checkRunUrl ? `[check run](${href(r.checkRunUrl)})` : null,
+    ctx.dashboardUrl ? `[full report](${href(ctx.dashboardUrl)})` : null,
   ].filter(Boolean);
   const weights = `weights ${r.risk.weightsVersion}${r.risk.calibrated ? '' : ' (not calibrated)'}`;
   return `<sub>${[`\`${short(r.baseSha)}\` → \`${short(r.headSha)}\``, weights, ...links].join(' · ')}</sub>`;
@@ -150,9 +156,17 @@ function body(r: PredictionReport, ctx: RenderContext, withFooter: boolean): str
     .join('\n\n');
 }
 
+/** GitHub rejects comment bodies over 65,536 characters; AHAL stays well under it. */
+export const MAX_COMMENT_CHARS = 60_000;
+
 /** The single PR comment, marked so it can be found and edited in place. */
 export function renderComment(r: PredictionReport, ctx: RenderContext = {}): string {
-  return `${COMMENT_MARKER}\n${body(r, ctx, true)}\n`;
+  const full = `${COMMENT_MARKER}\n${body(r, ctx, true)}\n`;
+  if (full.length <= MAX_COMMENT_CHARS) return full;
+  // Cut at a line boundary, keep the footer (SHAs, weights, links), say what was cut.
+  const tail = `\n\n_The report was shortened to fit a GitHub comment; the check run has the full summary._\n\n${footer(r, ctx)}\n`;
+  const head = full.slice(0, MAX_COMMENT_CHARS - tail.length);
+  return `${head.slice(0, Math.max(head.lastIndexOf('\n'), COMMENT_MARKER.length))}${tail}`;
 }
 
 /** The replacement for an earlier comment once a newer push scores below the comment threshold. */

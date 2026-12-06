@@ -95,10 +95,19 @@ export const WorkerEnvSchema = z
     DATABASE_URL: optional(z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// URL')),
     GITHUB_APP_ID: optional(z.string().regex(/^\d+$/, 'must be numeric')),
     GITHUB_APP_PRIVATE_KEY_PATH: optional(z.string()),
-    /** REST base URL (GitHub Enterprise Server, or a local fake in tests). */
+    /**
+     * REST base URL (GitHub Enterprise Server, or a local fake in tests). HTTPS only, except for localhost: the App
+     * JWT and installation tokens travel on it.
+     */
     GITHUB_API_URL: z.preprocess(
       (v) => (v === '' || v === undefined ? 'https://api.github.com' : v),
-      z.url(),
+      z.url().refine((u) => {
+        const { protocol, hostname } = new URL(u);
+        return (
+          protocol === 'https:' ||
+          (protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(hostname))
+        );
+      }, 'must be an https:// URL (http:// only for localhost)'),
     ),
     /** Where repository mirrors and job checkouts live (default: the OS temp directory). */
     AHAL_WORKDIR: optional(z.string()),

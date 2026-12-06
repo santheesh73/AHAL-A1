@@ -5,6 +5,7 @@ import { ConfigError, loadWorkerConfig } from '@ahal/config';
 import { createLogger, initTelemetry } from '@ahal/observability';
 import { createRedisConnection } from '@ahal/queues';
 
+import { startRedeliverySweep } from './github/redeliver.js';
 import { createGithubApp } from './github-app.js';
 import { startWorkers } from './workers.js';
 
@@ -50,6 +51,11 @@ const pool = await startWorkers({
   ...(githubApp ? { app: githubApp.app, history: githubApp.history } : {}),
 });
 
+// GitHub does not retry failed webhook deliveries; the App redelivers its own (one worker per interval).
+const stopSweep = githubApp
+  ? startRedeliverySweep({ client: githubApp.client, redis: connection, logger })
+  : null;
+
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
@@ -60,6 +66,7 @@ async function shutdown(signal: string) {
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS).unref();
   try {
+    stopSweep?.();
     await pool.close();
     await githubApp?.close();
     await telemetry.shutdown();

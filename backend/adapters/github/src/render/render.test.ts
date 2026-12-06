@@ -7,6 +7,7 @@ import { PredictionReportSchema, type PredictionReport } from '@ahal/contracts';
 
 import {
   COMMENT_MARKER,
+  MAX_COMMENT_CHARS,
   renderAcknowledged,
   renderCheck,
   renderComment,
@@ -102,5 +103,28 @@ describe('PR comment and check renderers', () => {
     expect(out).toContain("`x'y`");
     expect(out).toContain('[a\\|b.ts:');
     expect(out).toContain('many \\| \\[x\\](y)');
+  });
+
+  it('percent-encodes link targets so a path cannot end the link or add Markdown', () => {
+    const r: PredictionReport = structuredClone(high);
+    r.items[0]!.ref = {
+      ...r.items[0]!.ref,
+      url: 'https://github.com/o/r/blob/abc/a (1)/[x].ts#L3',
+    };
+    const out = renderComment(r);
+    expect(out).toContain('](https://github.com/o/r/blob/abc/a%20%281%29/%5Bx%5D.ts#L3)');
+  });
+
+  it("keeps a huge comment under GitHub's limit with the marker and footer", () => {
+    const r: PredictionReport = structuredClone(high);
+    r.warnings = Array.from({ length: 2_000 }, (_, i) => ({
+      code: 'high_unresolved' as const,
+      message: `warning ${i} ${'x'.repeat(40)}`,
+    }));
+    const out = renderComment(r, ctx);
+    expect(out.length).toBeLessThanOrEqual(MAX_COMMENT_CHARS);
+    expect(out.startsWith(COMMENT_MARKER)).toBe(true);
+    expect(out).toContain('The report was shortened');
+    expect(out).toContain('[full report](');
   });
 });

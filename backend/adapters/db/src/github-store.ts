@@ -170,25 +170,55 @@ export interface PullRequestRecord {
   repoId: string;
   number: number;
   headSha: string;
+  /**
+   * GitHub's `pull_request.updated_at` of the event. A row only changes for an event at least as new as the last one
+   * applied, so a late or out-of-order job cannot move the head back or reopen a closed PR. `null` (a check re-run,
+   * which carries no PR timestamp) only inserts a missing row.
+   */
+  updatedAt: string | null;
 }
 
+/** Applies when the row is new or the event is not older than the last one applied. */
+const NOT_OLDER = `pull_requests.github_updated_at IS NULL OR pull_requests.github_updated_at <= EXCLUDED.github_updated_at`;
+
+/** An open PR at this head (opened, synchronize, reopened, ready_for_review). */
 export async function upsertPullRequest(tx: TenantTx, pr: PullRequestRecord): Promise<void> {
+  if (pr.updatedAt === null) {
+    await tx.query(
+      `INSERT INTO pull_requests (id, repo_id, number, head_sha) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO NOTHING`,
+      [pr.id, pr.repoId, pr.number, pr.headSha],
+    );
+    return;
+  }
   await tx.query(
-    `INSERT INTO pull_requests (id, repo_id, number, head_sha) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (id) DO UPDATE SET head_sha = EXCLUDED.head_sha, state = 'open', updated_at = now()`,
-    [pr.id, pr.repoId, pr.number, pr.headSha],
+    `INSERT INTO pull_requests (id, repo_id, number, head_sha, github_updated_at) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (id) DO UPDATE SET head_sha = EXCLUDED.head_sha, state = 'open', merged_at = NULL,
+       github_updated_at = EXCLUDED.github_updated_at, updated_at = now()
+     WHERE ${NOT_OLDER}`,
+    [pr.id, pr.repoId, pr.number, pr.headSha, pr.updatedAt],
   );
 }
 
 export async function closePullRequest(
   tx: TenantTx,
-  pr: PullRequestRecord & { merged: boolean; mergedAt: string | null },
+  pr: PullRequestRecord & { updatedAt: string; merged: boolean; mergedAt: string | null },
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO pull_requests (id, repo_id, number, head_sha, state, merged_at) VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO pull_requests (id, repo_id, number, head_sha, state, merged_at, github_updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, merged_at = EXCLUDED.merged_at,
-       head_sha = EXCLUDED.head_sha, updated_at = now()`,
-    [pr.id, pr.repoId, pr.number, pr.headSha, pr.merged ? 'merged' : 'closed', pr.mergedAt],
+       head_sha = EXCLUDED.head_sha, github_updated_at = EXCLUDED.github_updated_at, updated_at = now()
+     WHERE ${NOT_OLDER}`,
+    [
+      pr.id,
+      pr.repoId,
+      pr.number,
+      pr.headSha,
+      pr.merged ? 'merged' : 'closed',
+      pr.mergedAt,
+      pr.updatedAt,
+    ],
   );
 }
 
@@ -215,22 +245,76 @@ export async function setAnalysis(
     prId: string;
     headSha: string;
     status: AnalysisState;
-    checkRunId?: number | null;
+    /** A new check run (and the job that created it) replaces the stored one and its conclusion. */
+    checkRun?: { id: number; jobId: string };
     error?: string | null;
   },
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO analyses (pr_id, head_sha, status, check_run_id, error) VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO analyses (pr_id, head_sha, status, check_run_id, job_id, error) VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (pr_id, head_sha) DO UPDATE SET status = EXCLUDED.status,
-       check_run_id = COALESCE(EXCLUDED.check_run_id, analyses.check_run_id), error = EXCLUDED.error,
-       updated_at = now()`,
-    [a.prId, a.headSha, a.status, a.checkRunId ?? null, a.error ?? null],
+       check_run_id = COALESCE(EXCLUDED.check_run_id, analyses.check_run_id),
+       job_id = COALESCE(EXCLUDED.job_id, analyses.job_id),
+       conclusion = CASE WHEN EXCLUDED.check_run_id IS NULL THEN analyses.conclusion END,
+       acknowledged_by = CASE WHEN EXCLUDED.check_run_id IS NULL THEN analyses.acknowledged_by END,
+       acknowledged_at = CASE WHEN EXCLUDED.check_run_id IS NULL THEN analyses.acknowledged_at END,
+       error = EXCLUDED.error, updated_at = now()`,
+    [
+      a.prId,
+      a.headSha,
+      a.status,
+      a.checkRun?.id ?? null,
+      a.checkRun?.jobId ?? null,
+      a.error ?? null,
+    ],
   );
+}
+
+/** Records how the head's check run was completed (after the GitHub call succeeded). */
+export async function setCheckConclusion(
+  tx: TenantTx,
+  a: { prId: string; headSha: string; checkRunId: number; conclusion: string },
+): Promise<void> {
+  await tx.query(
+    `UPDATE analyses SET conclusion = $4, updated_at = now()
+     WHERE pr_id = $1 AND head_sha = $2 AND check_run_id = $3`,
+    [a.prId, a.headSha, a.checkRunId, a.conclusion],
+  );
+}
+
+export type AcknowledgeResult = 'acknowledged' | 'unknown' | 'not_required' | 'already';
+
+/**
+ * Records an Acknowledge of a check this tenant's analyses created. Only an `action_required` check can be
+ * acknowledged, and only once.
+ */
+export async function acknowledgeCheck(
+  tx: TenantTx,
+  checkRunId: number,
+  actor: string,
+): Promise<AcknowledgeResult> {
+  const { rows } = await tx.query<{ conclusion: string | null; acknowledged_at: Date | null }>(
+    'SELECT conclusion, acknowledged_at FROM analyses WHERE check_run_id = $1 FOR UPDATE',
+    [checkRunId],
+  );
+  const r = rows[0];
+  if (!r) return 'unknown';
+  if (r.acknowledged_at) return 'already';
+  if (r.conclusion !== 'action_required') return 'not_required';
+  await tx.query(
+    `UPDATE analyses SET acknowledged_by = $2, acknowledged_at = now(), conclusion = 'neutral', updated_at = now()
+     WHERE check_run_id = $1`,
+    [checkRunId, actor],
+  );
+  return 'acknowledged';
 }
 
 export interface AnalysisRow {
   status: string;
   checkRunId: number | null;
+  /** The job that created `checkRunId`. */
+  jobId: string | null;
+  conclusion: string | null;
   predictionId: string | null;
   error: string | null;
 }
@@ -243,10 +327,13 @@ export async function analysisOf(
   const { rows } = await tx.query<{
     status: string;
     check_run_id: string | null;
+    job_id: string | null;
+    conclusion: string | null;
     prediction_id: string | null;
     error: string | null;
   }>(
-    'SELECT status, check_run_id, prediction_id, error FROM analyses WHERE pr_id = $1 AND head_sha = $2',
+    `SELECT status, check_run_id, job_id, conclusion, prediction_id, error
+     FROM analyses WHERE pr_id = $1 AND head_sha = $2`,
     [prId, headSha],
   );
   const r = rows[0];
@@ -254,6 +341,8 @@ export async function analysisOf(
     ? {
         status: r.status,
         checkRunId: r.check_run_id === null ? null : Number(r.check_run_id),
+        jobId: r.job_id,
+        conclusion: r.conclusion,
         predictionId: r.prediction_id,
         error: r.error,
       }

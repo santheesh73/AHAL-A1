@@ -22,3 +22,4 @@ export * from './client.js';
 export * from './render/index.js';
 export { createGitHubAdapter } from './adapter.js';
 export type { CheckRunRef, GitHubAdapter } from './adapter.js';
+export * from './deliveries.js';

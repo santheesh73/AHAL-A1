@@ -3542,7 +3542,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
         "503":
-          description: unavailable — the queue is down; GitHub redelivers the event
+          description: unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).

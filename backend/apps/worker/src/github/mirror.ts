@@ -25,8 +25,8 @@ export interface MirrorOptions {
   workdir: string;
   /** Clone URL of a repository (token-free). Default: `https://github.com/<owner>/<name>.git`. */
   remoteUrl?: (fullName: string) => string;
-  /** An installation token for the fetch; omitted for local remotes (tests). */
-  token?: (installationId: number) => Promise<string>;
+  /** A token for fetching this repository (narrowed to it, contents: read); omitted for local remotes (tests). */
+  token?: (repo: MirrorRepo) => Promise<string>;
 }
 
 export interface Mirrors {
@@ -42,6 +42,8 @@ export interface Mirrors {
   commitTime(path: string, sha: string): Promise<number>;
   /** First-parent commits on the default branch. */
   commitCount(path: string): Promise<number>;
+  /** Deletes a repository's mirror (repository removed from the App, or the App uninstalled). */
+  remove(repoId: string): Promise<void>;
 }
 
 /** `https://github.com/…` for github.com; the Enterprise Server host for an `…/api/v3` REST URL. */
@@ -80,13 +82,17 @@ export function createMirrors(options: MirrorOptions): Mirrors {
   }
 
   async function env(repo: MirrorRepo) {
-    return options.token ? authEnv(await options.token(repo.installationId)) : {};
+    return options.token ? authEnv(await options.token(repo)) : {};
+  }
+
+  function mirrorPath(repoId: string) {
+    if (!/^repo_[0-9A-Z]+$/.test(repoId)) throw new Error('invalid repository id');
+    return join(options.workdir, 'repos', `${repoId}.git`);
   }
 
   async function sync(repo: MirrorRepo, refs: { pr?: number; need?: readonly string[] } = {}) {
     if (!/^[^/\s]+\/[^/\s]+$/.test(repo.fullName)) throw new Error('invalid repository name');
-    if (!/^repo_[0-9A-Z]+$/.test(repo.repoId)) throw new Error('invalid repository id');
-    const path = join(options.workdir, 'repos', `${repo.repoId}.git`);
+    const path = mirrorPath(repo.repoId);
     return serialized(path, async () => {
       const auth = await env(repo);
       if (!(await exists(join(path, 'HEAD')))) {
@@ -157,6 +163,10 @@ export function createMirrors(options: MirrorOptions): Mirrors {
     },
     async commitCount(path) {
       return Number((await git(path, ['rev-list', '--first-parent', '--count', 'HEAD'])).trim());
+    },
+    async remove(repoId) {
+      const path = mirrorPath(repoId);
+      await serialized(path, () => rm(path, { recursive: true, force: true }));
     },
   };
 }

@@ -2453,7 +2453,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description unavailable — the queue is down; GitHub redelivers the event */
+            /** @description unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand */
             503: {
                 headers: {
                     /** @description Request ID (echoed or generated). */

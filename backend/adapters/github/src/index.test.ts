@@ -17,8 +17,11 @@ describe('@ahal/github', () => {
   it('keeps OAuth for B7', async () => {
     const client = {
       baseUrl: 'x',
+      appId: '1',
       installationToken: () => Promise.resolve('t'),
       request: () => Promise.reject(new Error('no')),
+      appRequest: () => Promise.reject(new Error('no')),
+      appPage: () => Promise.reject(new Error('no')),
     };
     await expect(createGitHubAdapter(client).exchangeOAuthCode('code')).rejects.toThrow(/B7/);
   });

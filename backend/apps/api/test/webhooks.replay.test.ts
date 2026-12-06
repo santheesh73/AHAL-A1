@@ -37,14 +37,24 @@ class FakeSink implements WebhookSink {
     this.deliveries.delete(id);
     return Promise.resolve();
   }
-  advanceLatest(repoId: string, pr: number, head: LatestHead): Promise<AdvanceResult> {
+  /** The Lua compare-and-set of @ahal/queues: epoch-ms order, a tie between different heads is ambiguous. */
+  advanceLatest(
+    repoId: string,
+    pr: number,
+    head: Pick<LatestHead, 'sha' | 'updatedAt'>,
+  ): Promise<AdvanceResult> {
     const key = `${repoId}:${pr}`;
     const cur = this.latest.get(key);
-    if (cur && cur.updatedAt > head.updatedAt)
-      return Promise.resolve({ advanced: false, reason: 'stale' });
-    if (cur && cur.sha === head.sha) return Promise.resolve({ advanced: false, reason: 'current' });
-    this.latest.set(key, head);
-    return Promise.resolve({ advanced: true, previous: cur?.sha ?? null });
+    const ts = Date.parse(head.updatedAt);
+    const curTs = cur ? Date.parse(cur.updatedAt) : null;
+    if (curTs !== null && curTs > ts) return Promise.resolve({ advanced: false, reason: 'stale' });
+    if (cur && cur.sha === head.sha) {
+      if (curTs! < ts) this.latest.set(key, { ...head });
+      return Promise.resolve({ advanced: false, reason: 'current' });
+    }
+    const tie = curTs === ts;
+    this.latest.set(key, { ...head, ...(tie ? { ambiguous: true } : {}) });
+    return Promise.resolve({ advanced: true, previous: cur?.sha ?? null, tie });
   }
   readLatest(repoId: string, pr: number) {
     return Promise.resolve(this.latest.get(`${repoId}:${pr}`) ?? null);
@@ -100,6 +110,7 @@ describe('S01 routing', () => {
           repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world' },
           deliveryId: 'deliv-1',
           receivedAt: 1_765_000_000_000,
+          prUpdatedAt: '2026-12-01T10:00:00Z',
         },
       }),
     ]);
@@ -117,8 +128,9 @@ describe('S01 routing', () => {
     expect(sink.deliveries.size).toBe(0);
   });
 
-  it('pull_request.closed (merged) → github-sync pr_closed', async () => {
+  it('pull_request.closed (merged) → github-sync pr_closed; the PR stops being analysed', async () => {
     const { sink, app } = await setup();
+    await deliver(app, 'pull_request', synchronize(HEAD_2, '2026-12-01T10:05:00Z'));
     const res = await deliver(
       app,
       'pull_request',
@@ -140,10 +152,17 @@ describe('S01 routing', () => {
             headSha: HEAD_2,
             merged: true,
             mergedAt: '2026-12-01T11:00:00Z',
+            updatedAt: '2026-12-01T11:00:00Z',
           },
         },
       }),
     ]);
+    // The waiting analysis of the closed PR's head is dropped, and the latest head is the closed marker.
+    expect(sink.removed).toEqual([jobIdOf(HEAD_2)]);
+    expect(sink.latest.get(`${REPO_ID}:1347`)).toEqual({
+      sha: 'closed',
+      updatedAt: '2026-12-01T11:00:00Z',
+    });
   });
 
   it('push to the default branch → index-commit + mine-history', async () => {
@@ -314,6 +333,48 @@ describe('S01 replay: duplicate, out-of-order, dropped, failure', () => {
     sink.failEnqueue = false;
     expect((await deliver(app, 'pull_request', payload, 'retry-me')).statusCode).toBe(202);
     expect(sink.queued().map((j) => j.jobId)).toEqual([jobIdOf(HEAD_1)]);
+  });
+
+  it('two heads with the same updated_at are both kept and the latest is marked ambiguous', async () => {
+    const { sink, app } = await setup();
+    // GitHub's updated_at has one-second precision: two pushes in the same second cannot be ordered by it.
+    await deliver(app, 'pull_request', synchronize(HEAD_2, '2026-12-01T10:05:00Z'));
+    await deliver(app, 'pull_request', synchronize(HEAD_1, '2026-12-01T10:05:00Z'));
+    expect(sink.removed).toEqual([]);
+    expect(sink.queued().map((j) => j.jobId)).toEqual([jobIdOf(HEAD_2), jobIdOf(HEAD_1)]);
+    expect(sink.latest.get(`${REPO_ID}:1347`)).toMatchObject({ ambiguous: true });
+    // A re-run of either head is allowed while it is ambiguous (the worker asks GitHub).
+    await deliver(app, 'check_run', fixture('check_run.rerequested'), 'amb');
+    expect(sink.queued().map((j) => j.jobId)).toContain(`${jobIdOf(HEAD_2)}.rerun-amb`);
+    // A strictly newer push resolves it.
+    const newer = 'e'.repeat(40);
+    await deliver(app, 'pull_request', synchronize(newer, '2026-12-01T10:05:01Z'));
+    expect(sink.latest.get(`${REPO_ID}:1347`)).toEqual({
+      sha: newer,
+      updatedAt: '2026-12-01T10:05:01Z',
+    });
+  });
+
+  it('timestamps are compared as instants, not strings', async () => {
+    const { sink, app } = await setup();
+    await deliver(app, 'pull_request', synchronize(HEAD_2, '2026-12-01T10:05:00.500Z'));
+    // Lexically "…10:05:00Z" > "…10:05:00.500Z", but it is earlier: stale.
+    await deliver(app, 'pull_request', synchronize(HEAD_1, '2026-12-01T10:05:00Z'));
+    expect(sink.latest.get(`${REPO_ID}:1347`)?.sha).toBe(HEAD_2);
+  });
+
+  it('after a close, an older push is stale and a reopen analyses the PR again', async () => {
+    const { sink, app } = await setup();
+    await deliver(app, 'pull_request', fixture('pull_request.closed.merged'));
+    const late = await deliver(app, 'pull_request', synchronize(HEAD_1, '2026-12-01T10:30:00Z'));
+    expect(late.statusCode).toBe(202);
+    expect(sink.queued('analyze-pr')).toHaveLength(0);
+    // The close's own redelivery after a reopen is stale too (not enqueued twice).
+    const reopened = { ...synchronize(HEAD_1, '2026-12-01T12:00:00Z'), action: 'reopened' };
+    await deliver(app, 'pull_request', reopened);
+    expect(sink.queued('analyze-pr').map((j) => j.jobId)).toEqual([jobIdOf(HEAD_1)]);
+    await deliver(app, 'pull_request', fixture('pull_request.closed.merged'));
+    expect(sink.queued('github-sync')).toHaveLength(1);
   });
 
   it('the same head delivered under two delivery IDs is queued once', async () => {

@@ -1,9 +1,12 @@
 // A fake GitHub REST API (node:http) for the local end-to-end harness (B6). It implements just the calls AHAL makes:
-// installation tokens (the App JWT is verified with the App's public key), check runs, and issue comments. It checks
-// every call's auth and records it with a timestamp, so tests can assert what was written and when.
+// installation tokens (the App JWT is verified with the App's public key), check runs, issue comments and PR reads.
+// Every call's token is checked against the App's declared permissions (APP_PERMISSIONS) and the token's own scope,
+// as GitHub does, and recorded with a timestamp, so tests can assert what was written and when.
 import { createPublicKey, createVerify, type KeyObject } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+
+import { APP_PERMISSIONS, type PermissionLevel } from '@ahal/github';
 
 export interface RecordedCall {
   at: number;
@@ -28,6 +31,8 @@ export interface FakeCheckRun {
 
 export interface FakeComment {
   id: number;
+  /** The App that wrote it (AHAL's App ID), or null for a person's comment. */
+  appId: number | null;
   owner: string;
   repo: string;
   prNumber: number;
@@ -41,6 +46,10 @@ export interface FakeGitHub {
   calls: RecordedCall[];
   checkRuns: FakeCheckRun[];
   comments: FakeComment[];
+  /** PR heads served by `GET /repos/{o}/{r}/pulls/{n}` (default: open, unknown head → 404). */
+  pulls: Map<number, { headSha: string; open: boolean }>;
+  /** A comment written by a person (not the App), e.g. one that pastes AHAL's marker. */
+  addUserComment(owner: string, repo: string, prNumber: number, body: string): FakeComment;
   /** Resolves when a check run for `headSha` is completed (or rejects after `timeoutMs`). */
   waitForCompletedCheck(headSha: string, timeoutMs: number): Promise<FakeCheckRun>;
   close(): Promise<void>;
@@ -88,7 +97,14 @@ export async function startFakeGitHub(options: {
   privateKey: string;
 }): Promise<FakeGitHub> {
   const publicKey = createPublicKey(options.privateKey);
-  const tokens = new Set<string>();
+  /** Token → what it may do (permissions, and repository names when narrowed). */
+  const tokens = new Map<
+    string,
+    { permissions: Record<string, PermissionLevel>; repositories: string[] | null }
+  >();
+  const pulls = new Map<number, { headSha: string; open: boolean }>();
+  const allows = (granted: PermissionLevel | undefined, need: PermissionLevel) =>
+    granted === 'write' || (granted === 'read' && need === 'read');
   const calls: RecordedCall[] = [];
   const checkRuns: FakeCheckRun[] = [];
   const comments: FakeComment[] = [];
@@ -115,18 +131,38 @@ export async function startFakeGitHub(options: {
       const jwt = auth.replace(/^Bearer /, '');
       if (!verifyJwt(jwt, publicKey, options.appId, Math.floor(Date.now() / 1000)))
         return void record(send(res, 401, { message: 'A JSON web token could not be decoded' }));
+      // A narrowed token may only ask for what the App was granted.
+      const req = (body ?? {}) as {
+        repositories?: string[];
+        permissions?: Record<string, PermissionLevel>;
+      };
+      const granted: Record<string, PermissionLevel> = { ...APP_PERMISSIONS };
+      for (const [k, v] of Object.entries(req.permissions ?? {}))
+        if (!allows(granted[k], v))
+          return void record(send(res, 422, { message: `permission ${k}:${v} not granted` }));
       const token = `ghs_fake${++tokenSeq}`;
-      tokens.add(token);
+      tokens.set(token, {
+        permissions: req.permissions ? { ...req.permissions } : granted,
+        repositories: req.repositories ?? null,
+      });
       return void record(
         send(res, 201, { token, expires_at: new Date(Date.now() + 3_600_000).toISOString() }),
       );
     }
 
-    if (!tokens.has(auth.replace(/^token /, '')))
-      return void record(send(res, 401, { message: 'Bad credentials' }));
+    const grant = tokens.get(auth.replace(/^token /, ''));
+    if (!grant) return void record(send(res, 401, { message: 'Bad credentials' }));
+    /** GitHub's 403 when the token lacks the permission (any of `perms`) or the repository. */
+    const forbidden = (repo: string, need: PermissionLevel, ...perms: string[]) =>
+      (grant.repositories !== null && !grant.repositories.includes(repo)) ||
+      !perms.some((p) => allows(grant.permissions[p], need))
+        ? (record(send(res, 403, { message: 'Resource not accessible by integration' })), true)
+        : false;
+    const level = (m: string): PermissionLevel => (m === 'GET' ? 'read' : 'write');
 
     m = /^\/repos\/([^/]+)\/([^/]+)\/check-runs$/.exec(url.pathname);
     if (m && method === 'POST') {
+      if (forbidden(m[2]!, 'write', 'checks')) return;
       const b = body as { name: string; head_sha: string; status: 'in_progress' };
       const run: FakeCheckRun = {
         id: ++nextId,
@@ -151,6 +187,7 @@ export async function startFakeGitHub(options: {
 
     m = /^\/repos\/([^/]+)\/([^/]+)\/check-runs\/(\d+)$/.exec(url.pathname);
     if (m) {
+      if (forbidden(m[2]!, level(method), 'checks')) return;
       const run = checkRuns.find((r) => r.id === Number(m![3]));
       if (!run) return void record(send(res, 404, { message: 'Not Found' }));
       if (method === 'GET')
@@ -178,6 +215,8 @@ export async function startFakeGitHub(options: {
     m = /^\/repos\/([^/]+)\/([^/]+)\/issues\/(\d+)\/comments$/.exec(url.pathname);
     if (m) {
       const [owner, repo, pr] = [m[1]!, m[2]!, Number(m[3])];
+      // PR comments are issue comments: either permission works.
+      if (forbidden(repo, level(method), 'issues', 'pull_requests')) return;
       const mine = comments.filter(
         (c) => c.owner === owner && c.repo === repo && c.prNumber === pr,
       );
@@ -189,13 +228,19 @@ export async function startFakeGitHub(options: {
           send(
             res,
             200,
-            slice.map((c) => ({ id: c.id, body: c.body, html_url: commentUrl(c) })),
+            slice.map((c) => ({
+              id: c.id,
+              body: c.body,
+              html_url: commentUrl(c),
+              performed_via_github_app: c.appId === null ? null : { id: c.appId },
+            })),
           ),
         );
       }
       if (method === 'POST') {
         const c: FakeComment = {
           id: ++nextId,
+          appId: Number(options.appId),
           owner,
           repo,
           prNumber: pr,
@@ -210,11 +255,30 @@ export async function startFakeGitHub(options: {
 
     m = /^\/repos\/([^/]+)\/([^/]+)\/issues\/comments\/(\d+)$/.exec(url.pathname);
     if (m && method === 'PATCH') {
-      const c = comments.find((x) => x.id === Number(m[3]));
+      const [repoName, commentId] = [m[2]!, Number(m[3])];
+      if (forbidden(repoName, 'write', 'issues', 'pull_requests')) return;
+      const c = comments.find((x) => x.id === commentId);
       if (!c) return void record(send(res, 404, { message: 'Not Found' }));
+      // GitHub: an App cannot edit someone else's comment.
+      if (c.appId !== Number(options.appId))
+        return void record(send(res, 403, { message: 'Resource not accessible by integration' }));
       c.body = (body as { body: string }).body;
       c.history.push(c.body);
       return void record(send(res, 200, { id: c.id, body: c.body, html_url: commentUrl(c) }));
+    }
+
+    m = /^\/repos\/([^/]+)\/([^/]+)\/pulls\/(\d+)$/.exec(url.pathname);
+    if (m && method === 'GET') {
+      if (forbidden(m[2]!, 'read', 'pull_requests')) return;
+      const pr = pulls.get(Number(m[3]));
+      if (!pr) return void record(send(res, 404, { message: 'Not Found' }));
+      return void record(
+        send(res, 200, {
+          number: Number(m[3]),
+          state: pr.open ? 'open' : 'closed',
+          head: { sha: pr.headSha },
+        }),
+      );
     }
 
     record(send(res, 404, { message: `fake GitHub has no route for ${method} ${url.pathname}` }));
@@ -236,6 +300,20 @@ export async function startFakeGitHub(options: {
     calls,
     checkRuns,
     comments,
+    pulls,
+    addUserComment(owner, repo, prNumber, body) {
+      const c: FakeComment = {
+        id: ++nextId,
+        appId: null,
+        owner,
+        repo,
+        prNumber,
+        body,
+        history: [body],
+      };
+      comments.push(c);
+      return c;
+    },
     waitForCompletedCheck(headSha, timeoutMs) {
       const done = checkRuns.find((r) => r.headSha === headSha && r.status === 'completed');
       if (done) return Promise.resolve(done);

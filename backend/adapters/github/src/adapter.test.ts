@@ -7,12 +7,22 @@ import { COMMENT_MARKER, renderFailedCheck } from './render/index.js';
 
 type Call = { method: string; path: string; body?: unknown };
 
-function fakeClient(handler: (c: Call) => unknown): GitHubAppClient & { calls: Call[] } {
+function fakeClient(
+  handler: (c: Call) => unknown,
+): GitHubAppClient & { calls: Call[]; scopes: unknown[] } {
   const calls: Call[] = [];
+  const scopes: unknown[] = [];
   return {
     calls,
+    scopes,
     baseUrl: 'http://gh',
-    installationToken: () => Promise.resolve('t'),
+    appId: '1',
+    installationToken: (_id, scope) => {
+      scopes.push(scope);
+      return Promise.resolve('t');
+    },
+    appRequest: () => Promise.reject(new Error('not used')),
+    appPage: () => Promise.reject(new Error('not used')),
     request: <T>(_id: number, method: string, path: string, body?: unknown) => {
       const c = { method, path, ...(body === undefined ? {} : { body }) };
       calls.push(c);
@@ -26,7 +36,13 @@ function fakeClient(handler: (c: Call) => unknown): GitHubAppClient & { calls: C
 }
 
 const repo = { installationId: 3, owner: 'acme', repo: 'web' };
-const comment = (id: number, body: string) => ({ id, body, html_url: `https://gh/c/${id}` });
+/** A comment; `byApp` is the App that wrote it (AHAL is App 1). */
+const comment = (id: number, body: string, byApp: number | null = 1) => ({
+  id,
+  body,
+  html_url: `https://gh/c/${id}`,
+  performed_via_github_app: byApp === null ? null : { id: byApp },
+});
 
 describe('GitHub adapter', () => {
   it('creates and completes one check run', async () => {
@@ -74,7 +90,13 @@ describe('GitHub adapter', () => {
     const c = fakeClient((x) => {
       if (x.path.endsWith('/comments/5')) throw new GitHubApiError('gone', 404, null);
       if (x.path.endsWith('&page=1')) return page1;
-      if (x.path.endsWith('&page=2')) return [comment(42, `${COMMENT_MARKER}\nold`)];
+      // Someone else pasted the marker (a user, and another App) before AHAL's comment: never edited.
+      if (x.path.endsWith('&page=2'))
+        return [
+          comment(40, `${COMMENT_MARKER}\nspoof`, null),
+          comment(41, `${COMMENT_MARKER}\nspoof`, 99),
+          comment(42, `${COMMENT_MARKER}\nold`),
+        ];
       return comment(42, 'new');
     });
     const r = await createGitHubAdapter(c).upsertComment({
@@ -129,6 +151,16 @@ describe('GitHub adapter', () => {
       gh.upsertComment({ ...repo, prNumber: 9, body: 'b', commentId: 5, createIfMissing: true }),
     ).rejects.toThrow('down');
     expect(await gh.checkRunSummary({ ...repo, checkRunId: 1 })).toBe('S');
-    expect(await gh.installationToken(3)).toBe('t');
+    expect(await gh.gitToken(3, 'acme/web')).toBe('t');
+    expect(c.scopes).toEqual([{ repositories: ['web'], permissions: { contents: 'read' } }]);
+  });
+
+  it('reads the PR head and state', async () => {
+    const c = fakeClient(() => ({ state: 'closed', head: { sha: 'b'.repeat(40) } }));
+    expect(await createGitHubAdapter(c).pullRequest({ ...repo, prNumber: 4 })).toEqual({
+      headSha: 'b'.repeat(40),
+      open: false,
+    });
+    expect(c.calls).toEqual([{ method: 'GET', path: '/repos/acme/web/pulls/4' }]);
   });
 });

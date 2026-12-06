@@ -10,6 +10,7 @@ import {
   addComputeMs,
   addRepos,
   analysisOf,
+  acknowledgeCheck,
   closePullRequest,
   commentIdOf,
   computeMsThisMonth,
@@ -24,6 +25,7 @@ import {
   savePrediction,
   scheduleDeletion,
   setAnalysis,
+  setCheckConclusion,
   setCommentId,
   setRepoBackfill,
   setSuspended,
@@ -50,6 +52,7 @@ const PR = {
   repoId: report.repoId,
   number: report.prNumber,
   headSha: report.headSha,
+  updatedAt: '2026-12-01T09:00:00Z',
 };
 
 describe('GitHub App store against Postgres 16', () => {
@@ -120,13 +123,20 @@ describe('GitHub App store against Postgres 16', () => {
 
   it('stores a prediction, its graph and the analysis in one transaction, immutably', async () => {
     await withTenant(client, INST.id, async (tx) => {
-      await setAnalysis(tx, { prId: PR.id, headSha: PR.headSha, status: 'running', checkRunId: 5 });
+      await setAnalysis(tx, {
+        prId: PR.id,
+        headSha: PR.headSha,
+        status: 'running',
+        checkRun: { id: 5, jobId: 'job-1' },
+      });
       expect(await savePrediction(tx, { report, graph, timings: { totalMs: 1 } })).toBe(true);
       expect(await savePrediction(tx, { report, graph, timings: { totalMs: 2 } })).toBe(false);
       expect(await loadPrediction(tx, report.id)).toEqual(report);
       expect(await analysisOf(tx, PR.id, PR.headSha)).toEqual({
         status: 'completed',
         checkRunId: 5,
+        jobId: 'job-1',
+        conclusion: null,
         predictionId: report.id,
         error: null,
       });
@@ -171,9 +181,78 @@ describe('GitHub App store against Postgres 16', () => {
     });
   });
 
+  it('acknowledges an action_required check once; a new check run resets it', async () => {
+    await withTenant(client, INST.id, async (tx) => {
+      const head = '9'.repeat(40);
+      expect(await acknowledgeCheck(tx, 77, 'octocat')).toBe('unknown');
+      await setAnalysis(tx, {
+        prId: PR.id,
+        headSha: head,
+        status: 'running',
+        checkRun: { id: 77, jobId: 'j' },
+      });
+      await setCheckConclusion(tx, {
+        prId: PR.id,
+        headSha: head,
+        checkRunId: 77,
+        conclusion: 'neutral',
+      });
+      expect(await acknowledgeCheck(tx, 77, 'octocat')).toBe('not_required');
+      await setCheckConclusion(tx, {
+        prId: PR.id,
+        headSha: head,
+        checkRunId: 77,
+        conclusion: 'action_required',
+      });
+      expect(await acknowledgeCheck(tx, 77, 'octocat')).toBe('acknowledged');
+      expect(await acknowledgeCheck(tx, 77, 'octocat')).toBe('already');
+      // A re-run's new check: its own conclusion and acknowledgement.
+      await setAnalysis(tx, {
+        prId: PR.id,
+        headSha: head,
+        status: 'running',
+        checkRun: { id: 78, jobId: 'j2' },
+      });
+      expect(await analysisOf(tx, PR.id, head)).toMatchObject({ checkRunId: 78, conclusion: null });
+    });
+  });
+
+  it('applies PR events in GitHub order, whatever order the jobs run in', async () => {
+    await withTenant(client, INST.id, async (tx) => {
+      const state = async () =>
+        (
+          await tx.query<{ state: string; head_sha: string }>(
+            'SELECT state, head_sha FROM pull_requests WHERE id = $1',
+            [PR.id],
+          )
+        ).rows[0]!;
+      const later = { ...PR, headSha: '8'.repeat(40), updatedAt: '2026-12-01T09:30:00Z' };
+      await upsertPullRequest(tx, later);
+      await upsertPullRequest(tx, PR); // an older push's job runs late: no change
+      expect(await state()).toEqual({ state: 'open', head_sha: later.headSha });
+      await upsertPullRequest(tx, { ...PR, updatedAt: null }); // a re-run: insert-only
+      expect((await state()).head_sha).toBe(later.headSha);
+      await closePullRequest(tx, {
+        ...later,
+        updatedAt: '2026-12-01T10:00:00Z',
+        merged: false,
+        mergedAt: null,
+      });
+      await upsertPullRequest(tx, later); // the push's job after the close: stays closed
+      expect(await state()).toEqual({ state: 'closed', head_sha: later.headSha });
+      await upsertPullRequest(tx, { ...later, updatedAt: '2026-12-01T10:10:00Z' }); // reopened
+      expect((await state()).state).toBe('open');
+    });
+  });
+
   it('closes PRs and counts monthly compute', async () => {
     await withTenant(client, INST.id, async (tx) => {
-      await closePullRequest(tx, { ...PR, merged: true, mergedAt: '2026-12-01T10:00:00Z' });
+      await closePullRequest(tx, {
+        ...PR,
+        updatedAt: '2026-12-01T11:00:00Z',
+        merged: true,
+        mergedAt: '2026-12-01T11:00:00Z',
+      });
       const { rows } = await tx.query<{ state: string }>(
         'SELECT state FROM pull_requests WHERE id = $1',
         [PR.id],

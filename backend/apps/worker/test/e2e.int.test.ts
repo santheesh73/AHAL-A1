@@ -22,6 +22,8 @@ import {
 
 const PR = 7;
 const LOW_PR = 8;
+const TIE_PR = 9;
+const CLOSED_PR = 10;
 const WAIT = 60_000;
 
 /** A small TypeScript repository with history, and a PR branch of five pushes. */
@@ -134,7 +136,12 @@ describe('GitHub App end to end (local)', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  const push = async (pr: number, i: number, head: string, action: 'opened' | 'synchronize') => {
+  const push = async (
+    pr: number,
+    i: number,
+    head: string,
+    action: 'opened' | 'synchronize' | 'closed',
+  ) => {
     setPrHead(r.upstream, pr, head);
     return h.deliver(
       'pull_request',
@@ -147,6 +154,7 @@ describe('GitHub App end to end (local)', () => {
       }),
     );
   };
+  let tieStart = 0;
   const commentsOf = (pr: number) => h.gh.comments.filter((c) => c.prNumber === pr);
   const commentPosts = (pr: number) =>
     h.gh.calls.filter((c) => c.method === 'POST' && c.path.endsWith(`/issues/${pr}/comments`));
@@ -162,6 +170,8 @@ describe('GitHub App end to end (local)', () => {
 
   it('pushes get a check each and one comment, edited in place', async () => {
     await h.setSettings({ commentThreshold: 0 });
+    // Someone pastes AHAL's marker into their own comment first: it is never taken for AHAL's comment.
+    const spoof = h.gh.addUserComment('acme', 'widgets', PR, '<!-- ahal:report -->\nnot AHAL');
     expect(await push(PR, 1, r.heads[0]!, 'opened')).toBe(202);
     const first = await h.gh.waitForCompletedCheck(r.heads[0]!, WAIT);
     expect(first.conclusion).toBe('neutral');
@@ -170,14 +180,18 @@ describe('GitHub App end to end (local)', () => {
     expect(first.summary).toContain('low history');
     expect(first.summary).toContain('structural-only scoring, the history term is 0');
     await h.drain('analyze-pr', WAIT);
-    expect(commentsOf(PR)).toHaveLength(1);
+    const ahal = () => commentsOf(PR).filter((c) => c.appId !== null);
+    expect(ahal()).toHaveLength(1);
 
     expect(await push(PR, 2, r.heads[1]!, 'synchronize')).toBe(202);
     await h.gh.waitForCompletedCheck(r.heads[1]!, WAIT);
     await h.drain('analyze-pr', WAIT);
-    expect(commentsOf(PR)).toHaveLength(1);
+    expect(ahal()).toHaveLength(1);
     expect(commentPosts(PR)).toHaveLength(1);
-    const comment = commentsOf(PR)[0]!;
+    expect(spoof.history).toEqual(['<!-- ahal:report -->\nnot AHAL']);
+    // Every GitHub call was allowed by the App's declared permissions.
+    expect(h.gh.calls.filter((c) => c.status === 403)).toEqual([]);
+    const comment = ahal()[0]!;
     expect(comment.history).toHaveLength(2);
     expect(comment.body).toContain(r.heads[1]!.slice(0, 7));
   });
@@ -192,11 +206,14 @@ describe('GitHub App end to end (local)', () => {
     for (const old of [h3, h4]) {
       for (const run of h.gh.checkRuns.filter((c) => c.headSha === old))
         expect(run.conclusion).toBe('skipped');
-      for (const body of commentsOf(PR).flatMap((c) => c.history))
+      for (const body of commentsOf(PR)
+        .filter((c) => c.appId !== null)
+        .flatMap((c) => c.history))
         expect(body).not.toContain(old.slice(0, 7));
     }
-    expect(commentsOf(PR)).toHaveLength(1);
-    expect(commentsOf(PR)[0]!.body).toContain(h5.slice(0, 7));
+    const ahal = commentsOf(PR).filter((c) => c.appId !== null);
+    expect(ahal).toHaveLength(1);
+    expect(ahal[0]!.body).toContain(h5.slice(0, 7));
     // An out-of-order delivery of an older head afterwards changes nothing.
     const writes = h.gh.calls.length;
     expect(await push(PR, 0, r.heads[0]!, 'synchronize')).toBe(202);
@@ -242,11 +259,11 @@ describe('GitHub App end to end (local)', () => {
     expect(after.rows).toEqual(before.rows);
   });
 
-  it('Acknowledge turns the check neutral and writes the audit log', async () => {
+  it('Acknowledge works once, and only on an action_required check', async () => {
     const h5 = r.heads[4]!;
     const check = h.gh.checkRuns.filter((c) => c.headSha === h5).at(-1)!;
-    expect(
-      await h.deliver(
+    const acknowledge = () =>
+      h.deliver(
         'check_run',
         checkRunPayload(repo, {
           action: 'requested_action',
@@ -255,14 +272,78 @@ describe('GitHub App end to end (local)', () => {
           prNumber: PR,
           baseSha: r.base,
         }),
-      ),
-    ).toBe(202);
+      );
+    const audit = async () =>
+      (
+        await h.db.pool.query<{ actor: string; action: string }>(
+          "SELECT actor, action FROM audit_log WHERE action = 'check.acknowledge'",
+        )
+      ).rows;
+
+    // An advisory (neutral) check has nothing to acknowledge.
+    const title = check.title;
+    expect(await acknowledge()).toBe(202);
     await h.drain('github-sync', WAIT);
+    expect(check.title).toBe(title);
+    expect(await audit()).toEqual([]);
+
+    // As if the check had been completed action_required (required_high mode, High risk; that rendering is covered
+    // by the renderer snapshots): the first click acknowledges, a second is ignored.
+    await withTenant(h.db, h.tenant, (tx) =>
+      tx.query("UPDATE analyses SET conclusion = 'action_required' WHERE check_run_id = $1", [
+        check.id,
+      ]),
+    );
+    expect(await acknowledge()).toBe(202);
+    await h.drain('github-sync', WAIT);
+    expect(check.conclusion).toBe('neutral');
     expect(check.title).toBe('High risk · acknowledged by e2e-reviewer');
     expect(check.summary).toContain('Acknowledged by `e2e-reviewer`');
-    const audit = await h.db.pool.query<{ actor: string; action: string }>(
-      "SELECT actor, action FROM audit_log WHERE action = 'check.acknowledge'",
+    expect(await acknowledge()).toBe(202);
+    await h.drain('github-sync', WAIT);
+    expect(await audit()).toEqual([{ actor: 'github:e2e-reviewer', action: 'check.acknowledge' }]);
+  });
+
+  it('two pushes in the same second: GitHub decides which head is reported', async () => {
+    const [older, newer] = [r.heads[0]!, r.heads[1]!];
+    tieStart = Date.now();
+    // Both deliveries carry the same updated_at; the newer one happens to arrive first.
+    h.gh.pulls.set(TIE_PR, { headSha: newer, open: true });
+    setPrHead(r.upstream, TIE_PR, newer);
+    expect(await push(TIE_PR, 30, newer, 'opened')).toBe(202);
+    expect(await push(TIE_PR, 30, older, 'synchronize')).toBe(202);
+    await h.drain('analyze-pr', WAIT);
+    const runsOf = (sha: string) =>
+      h.gh.checkRuns.filter((c) => c.headSha === sha && c.createdAt >= tieStart);
+    expect(runsOf(newer).map((c) => c.conclusion)).toEqual(['neutral']);
+    // The older head's job asked GitHub, found it was not current: no check (superseded before it started) or a
+    // skipped one, never a report.
+    for (const c of runsOf(older)) expect(c.conclusion).toBe('skipped');
+    expect(h.gh.calls.some((c) => c.method === 'GET' && c.path.endsWith(`/pulls/${TIE_PR}`))).toBe(
+      true,
     );
-    expect(audit.rows).toEqual([{ actor: 'github:e2e-reviewer', action: 'check.acknowledge' }]);
+    const bodies = commentsOf(TIE_PR).flatMap((c) => c.history);
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const b of bodies) expect(b).not.toContain(older.slice(0, 7));
+  });
+
+  it('a closed PR gets nothing more, and its stored state is not reopened by a late job', async () => {
+    const head = r.heads[2]!;
+    expect(await push(CLOSED_PR, 40, head, 'opened')).toBe(202);
+    await h.gh.waitForCompletedCheck(head, WAIT);
+    await h.drain('analyze-pr', WAIT);
+    expect(await push(CLOSED_PR, 50, head, 'closed')).toBe(202);
+    await h.drain('github-sync', WAIT);
+    const writes = h.gh.calls.length;
+    // A late, older push delivery for the PR: stale, nothing posted, state stays closed.
+    expect(await push(CLOSED_PR, 45, r.heads[3]!, 'synchronize')).toBe(202);
+    await h.drain('analyze-pr', WAIT);
+    expect(h.gh.calls.length).toBe(writes);
+    const state = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query<{ state: string }>('SELECT state FROM pull_requests WHERE id = $1', [
+        pullRequestIdOf(repo.githubRepoId, CLOSED_PR),
+      ]),
+    );
+    expect(state.rows[0]!.state).toBe('closed');
   });
 });

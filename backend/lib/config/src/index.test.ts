@@ -55,6 +55,14 @@ describe('loadWorkerConfig', () => {
     expect(loadWorkerConfig({ REDIS_URL: 'redis://x' }).GITHUB_API_URL).toBe(
       'https://api.github.com',
     );
+    // Tokens travel on this URL: https, or http to localhost only.
+    expect(() =>
+      loadWorkerConfig({ REDIS_URL: 'redis://x', GITHUB_API_URL: 'http://ghe.example.com/api/v3' }),
+    ).toThrow(/https/);
+    expect(
+      loadWorkerConfig({ REDIS_URL: 'redis://x', GITHUB_API_URL: 'http://127.0.0.1:9999' })
+        .GITHUB_API_URL,
+    ).toBe('http://127.0.0.1:9999');
     const app = {
       REDIS_URL: 'redis://x',
       DATABASE_URL: 'postgres://a@b/c',

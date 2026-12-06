@@ -927,7 +927,7 @@ Not used by the web app. Documented so both agents share one picture.
 | `pull_request` | `closed` | Record merge/close; start the 14-day outcome window if merged |
 | `push` | default branch only | Enqueue `index-commit` and `mine-history` (incremental) |
 | `check_run` | `rerequested` (AHAL check only) | Re-enqueue `analyze-pr` |
-| `check_run` | `requested_action` (AHAL check only, `identifier: acknowledge`) | `required_high` mode: an admin acknowledged a High-risk check; it completes as `neutral` and the acknowledgement is written to the audit log |
+| `check_run` | `requested_action` (AHAL check only, `identifier: acknowledge`) | `required_high` mode: someone with write access acknowledged an `action_required` (High-risk) check; it completes as `neutral` and the acknowledgement is written to the audit log. A check that is not `action_required`, or was already acknowledged, is left as it is |
 | `workflow_run` | `completed` | Enqueue `ingest-ci` |
 | `deployment_status` | any | Stored only (Stage 2 data collection) |
 
@@ -937,7 +937,7 @@ Not used by the web app. Documented so both agents share one picture.
 - `204` — valid signature, event ignored
 - `400 bad_request` — `X-GitHub-Event` or `X-GitHub-Delivery` missing, or the body is not JSON
 - `401 invalid_signature`
-- `503 unavailable` — the queue could not take the job; the delivery is not marked as processed, so a redelivery is handled
+- `503 unavailable` — the queue could not take the job; the delivery is not marked as processed, so a redelivery is handled. GitHub does not retry failed deliveries itself: the worker's sweep asks GitHub to redeliver deliveries that failed with a 5xx or no answer (up to 5 attempts within 6 hours), and a delivery can also be redelivered by hand
 
 The handler must respond within 2 seconds; all work happens in the worker.
 

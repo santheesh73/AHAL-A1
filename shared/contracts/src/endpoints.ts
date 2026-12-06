@@ -474,7 +474,9 @@ export const endpoints = [
         'bad_request — missing X-GitHub-Event / X-GitHub-Delivery or a body that is not JSON',
       ),
       401: problem('invalid_signature'),
-      503: problem('unavailable — the queue is down; GitHub redelivers the event'),
+      503: problem(
+        "unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand",
+      ),
     },
     mockStates: [],
     milestone: 'B6',

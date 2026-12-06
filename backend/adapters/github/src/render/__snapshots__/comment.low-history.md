@@ -8,7 +8,7 @@
 | # | Symbol | Where | Depth | Source |
 | ---: | --- | --- | ---: | --- |
 | 1 | `DocsLayout` (component) | [src/layouts/DocsLayout.tsx:12](https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/layouts/DocsLayout.tsx#L12) | 1 | static |
-| 2 | `DocPage` (component) | [src/pages/\[...slug\].tsx:20](https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/pages/[...slug].tsx#L20) | 2 | static |
+| 2 | `DocPage` (component) | [src/pages/\[...slug\].tsx:20](https://github.com/team-ragnarok/docs-site/blob/934a8f5c/src/pages/%5B...slug%5D.tsx#L20) | 2 | static |
 
 **Tests to run:** no test reaches the changed code.
 
