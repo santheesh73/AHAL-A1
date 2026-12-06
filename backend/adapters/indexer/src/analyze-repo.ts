@@ -3,7 +3,7 @@
 // The repository is only read (apart from temporary git worktrees, removed afterwards); its code runs only when `install` is set (see IndexOptions.install).
 import { join } from 'node:path';
 
-import type { RepoTier } from '@ahal/contracts';
+import type { PredictionStatus, PredictionWarning, RepoTier } from '@ahal/contracts';
 import type { GraphSnapshot } from '@ahal/core-graph';
 import {
   changedSets,
@@ -51,6 +51,11 @@ export interface AnalyzeRepoOptions extends Pick<
   maxDepth?: number;
   /** Build the B4 prediction report too. */
   report?: ReportOptions;
+  /**
+   * The base commit already indexed (a worker's cache of `result.baseIndexed`): the base worktree and index are
+   * skipped. Must be the index of the resolved base commit.
+   */
+  baseIndexed?: IndexedRepo;
 }
 
 export interface ReportOptions {
@@ -71,6 +76,20 @@ export interface ReportOptions {
   weights?: RiskWeights;
   prNumber?: number;
   graphLimit?: number;
+  /**
+   * Identities, status, links and extra warnings of a GitHub App prediction (B6). Defaults: local identities
+   * (`localPredictionIds`), `completed`, no links, the time now. Only `warnings` change the report's `inputHash`.
+   */
+  meta?: {
+    id?: string;
+    repoId?: string;
+    prId?: string;
+    status?: PredictionStatus;
+    checkRunUrl?: string | null;
+    commentUrl?: string | null;
+    createdAt?: string;
+    warnings?: readonly PredictionWarning[];
+  };
 }
 
 export interface AnalyzeStageTimings {
@@ -95,6 +114,8 @@ export interface AnalyzeRepoResult {
   baseFiles: string[];
   /** The PR-time head graph (the backtest maps mutation-killing tests to mutated symbols through it). */
   headSnapshot: GraphSnapshot;
+  /** The base index, reusable as `baseIndexed` for another head on the same base. */
+  baseIndexed: IndexedRepo;
   timings: AnalyzeStageTimings;
   stats: { base: IndexStats; head: IndexStats; diffFiles: number };
 }
@@ -122,7 +143,9 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
     t = now();
     let checkoutMs: number;
     try {
-      await addWorktree(options.repo, baseTree, baseSha);
+      if (options.baseIndexed && options.baseIndexed.snapshot.commitSha !== baseSha)
+        throw new Error('baseIndexed is not the index of the base commit');
+      if (!options.baseIndexed) await addWorktree(options.repo, baseTree, baseSha);
       await addWorktree(options.repo, headTree, headSha);
       checkoutMs = now() - t;
       const shared = {
@@ -131,11 +154,13 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         ...(options.parseConfig ? { parseConfig: options.parseConfig } : {}),
         ...(options.scipTimeoutMs ? { scipTimeoutMs: options.scipTimeoutMs } : {}),
       };
-      const base = await indexRepo(baseTree, {
-        ...shared,
-        commitSha: baseSha,
-        ...(options.install ? { install: true } : {}),
-      });
+      const base =
+        options.baseIndexed ??
+        (await indexRepo(baseTree, {
+          ...shared,
+          commitSha: baseSha,
+          ...(options.install ? { install: true } : {}),
+        }));
 
       t = now();
       const diffText = await diffU0(options.repo, baseSha, headSha);
@@ -171,20 +196,24 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         const changedFiles = [...new Set(diff.flatMap((f) => [f.path, f.oldPath]))].sort();
         const mined = r.history ? await r.history({ baseSha, changedFiles }) : null;
         const history = mined?.history ?? null;
+        const m = r.meta ?? {};
+        const local = localPredictionIds(r.repoFullName, baseSha, headSha);
         report = buildPredictionReport(
           {
             meta: {
-              ...localPredictionIds(r.repoFullName, baseSha, headSha),
+              id: m.id ?? local.id,
+              repoId: m.repoId ?? local.repoId,
+              prId: m.prId ?? local.prId,
               prNumber: r.prNumber ?? 1,
               baseSha,
               headSha,
               tier: r.tier ?? (mined ? tierOf(mined.commitCount) : 'low_history'),
-              status: 'completed',
-              createdAt: new Date().toISOString(),
+              status: m.status ?? 'completed',
+              createdAt: m.createdAt ?? new Date().toISOString(),
               durationMs: Math.round(now() - started),
-              checkRunUrl: null,
-              commentUrl: null,
-              warnings: history ? [] : [NO_HISTORY_WARNING],
+              checkRunUrl: m.checkRunUrl ?? null,
+              commentUrl: m.commentUrl ?? null,
+              warnings: [...(history ? [] : [NO_HISTORY_WARNING]), ...(m.warnings ?? [])],
             },
             base: base.snapshot,
             head: head.snapshot,
@@ -213,6 +242,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         report,
         baseFiles: base.layout.files,
         headSnapshot: head.snapshot,
+        baseIndexed: base,
         timings: {
           resolveMs,
           checkoutMs,

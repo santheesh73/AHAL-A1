@@ -631,12 +631,21 @@ importers:
       '@ahal/config':
         specifier: workspace:*
         version: link:../../lib/config
+      '@ahal/contracts':
+        specifier: workspace:*
+        version: link:../../../shared/contracts
       '@ahal/db':
         specifier: workspace:*
         version: link:../../adapters/db
+      '@ahal/github':
+        specifier: workspace:*
+        version: link:../../adapters/github
       '@ahal/history':
         specifier: workspace:*
         version: link:../../adapters/history
+      '@ahal/indexer':
+        specifier: workspace:*
+        version: link:../../adapters/indexer
       '@ahal/observability':
         specifier: workspace:*
         version: link:../../lib/observability

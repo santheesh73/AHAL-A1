@@ -6,6 +6,7 @@ export * from './pure/cochange.js';
 export * from './pure/commits.js';
 export * from './pure/filters.js';
 export * from './pure/fixes.js';
+export * from './pure/input.js';
 export * from './pure/links.js';
 export * from './pure/log.js';
 export * from './pure/mainline.js';

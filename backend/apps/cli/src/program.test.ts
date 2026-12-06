@@ -101,6 +101,12 @@ const result: AnalyzeRepoResult = {
   report: null,
   baseFiles: ['src/main.ts', 'src/util.ts'],
   headSnapshot: { commitSha: 'b'.repeat(40), symbols: [], edges: [] },
+  baseIndexed: {
+    snapshot: { commitSha: 'a'.repeat(40), symbols: [], edges: [] },
+    layout: { files: [], workspacePackages: [], aliases: [] },
+    timings: indexTimings,
+    stats: indexStats,
+  },
   stats: { base: indexStats, head: { ...indexStats, scipRan: false }, diffFiles: 1 },
 };
 

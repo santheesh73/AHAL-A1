@@ -25,8 +25,11 @@
   },
   "dependencies": {
     "@ahal/config": "workspace:*",
+    "@ahal/contracts": "workspace:*",
     "@ahal/db": "workspace:*",
+    "@ahal/github": "workspace:*",
     "@ahal/history": "workspace:*",
+    "@ahal/indexer": "workspace:*",
     "@ahal/observability": "workspace:*",
     "@ahal/queues": "workspace:*",
     "bullmq": "6.7.10",

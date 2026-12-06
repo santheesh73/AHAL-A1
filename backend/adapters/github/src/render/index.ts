@@ -166,7 +166,7 @@ export function renderNowLow(r: PredictionReport): string {
   ].join('\n');
 }
 
-export type CheckConclusion = 'neutral' | 'action_required';
+export type CheckConclusion = 'neutral' | 'action_required' | 'skipped';
 
 export interface CheckOutput {
   conclusion: CheckConclusion;
@@ -206,6 +206,20 @@ export function renderFailedCheck(note: string): CheckOutput {
     conclusion: 'neutral',
     title: 'Analysis failed',
     summary: `AHAL could not analyse this push: ${cell(note)}\n\nThis check is neutral and never blocks a merge. Pushing again or re-running the check retries the analysis.`,
+    actions: [],
+  };
+}
+
+/**
+ * A check whose head was superseded by a newer push before its analysis finished: `skipped`, with no report. The
+ * newer head gets its own check; nothing about this head is posted.
+ */
+export function renderSupersededCheck(): CheckOutput {
+  return {
+    conclusion: 'skipped',
+    title: 'Superseded by a newer push',
+    summary:
+      'A newer commit was pushed to this pull request before this analysis finished; see the check on the newest commit.',
     actions: [],
   };
 }

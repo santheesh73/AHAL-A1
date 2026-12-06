@@ -20,7 +20,12 @@ const SAFE_CONFIG = [
 export async function git(
   cwd: string,
   args: readonly string[],
-  options: { timeoutMs?: number; maxBuffer?: number } = {},
+  options: {
+    timeoutMs?: number;
+    maxBuffer?: number;
+    /** Extra environment (e.g. `GIT_CONFIG_*` auth for a fetch); never logged, never in errors. */
+    env?: Record<string, string>;
+  } = {},
 ): Promise<string> {
   try {
     const { stdout } = await execa('git', [...SAFE_CONFIG, ...args], {
@@ -29,7 +34,7 @@ export async function git(
       maxBuffer: options.maxBuffer ?? DEFAULT_MAX_BUFFER,
       stripFinalNewline: false,
       extendEnv: false,
-      env: childEnv({ GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1' }),
+      env: childEnv({ GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1', ...options.env }),
     });
     return stdout;
   } catch (cause) {

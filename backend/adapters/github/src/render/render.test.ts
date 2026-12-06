@@ -12,6 +12,7 @@ import {
   renderComment,
   renderFailedCheck,
   renderNowLow,
+  renderSupersededCheck,
 } from './index.js';
 
 const MOCKS = join(import.meta.dirname, '../../../../../shared/contracts/mocks/E10');
@@ -86,6 +87,11 @@ describe('PR comment and check renderers', () => {
     ).toMatchFileSnapshot(snap('check.failed.md'));
     const low = reports.find(([n]) => n === 'low')![1];
     await expect(renderNowLow(low)).toMatchFileSnapshot(snap('comment.now-low.md'));
+    const superseded = renderSupersededCheck();
+    expect(superseded.conclusion).toBe('skipped');
+    await expect(
+      `# ${superseded.title} (${superseded.conclusion})\n\n${superseded.summary}\n`,
+    ).toMatchFileSnapshot(snap('check.superseded.md'));
   });
 
   it('escapes Markdown in paths, symbols and messages', () => {

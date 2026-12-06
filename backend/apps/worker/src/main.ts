@@ -1,8 +1,11 @@
 // Entry point: `pnpm --filter @ahal/worker dev` (watch) or `node dist/main.js`.
+import { readFile } from 'node:fs/promises';
+
 import { ConfigError, loadWorkerConfig } from '@ahal/config';
 import { createLogger, initTelemetry } from '@ahal/observability';
 import { createRedisConnection } from '@ahal/queues';
 
+import { createGithubApp } from './github-app.js';
 import { startWorkers } from './workers.js';
 
 const SHUTDOWN_TIMEOUT_MS = 30_000;
@@ -28,7 +31,24 @@ const telemetry = await initTelemetry({
   endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
 });
 const connection = createRedisConnection(config.REDIS_URL);
-const pool = await startWorkers({ connection, concurrency: config.WORKER_CONCURRENCY, logger });
+// The GitHub App pipeline (B6) runs when the database and App credentials are configured (validated together).
+const githubApp =
+  config.DATABASE_URL && config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH
+    ? createGithubApp({
+        databaseUrl: config.DATABASE_URL,
+        appId: config.GITHUB_APP_ID,
+        privateKey: await readFile(config.GITHUB_APP_PRIVATE_KEY_PATH, 'utf8'),
+        apiUrl: config.GITHUB_API_URL,
+        connection,
+        ...(config.AHAL_WORKDIR ? { workdir: config.AHAL_WORKDIR } : {}),
+      })
+    : null;
+const pool = await startWorkers({
+  connection,
+  concurrency: config.WORKER_CONCURRENCY,
+  logger,
+  ...(githubApp ? { app: githubApp.app, history: githubApp.history } : {}),
+});
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
@@ -41,6 +61,7 @@ async function shutdown(signal: string) {
   }, SHUTDOWN_TIMEOUT_MS).unref();
   try {
     await pool.close();
+    await githubApp?.close();
     await telemetry.shutdown();
   } finally {
     clearTimeout(force);

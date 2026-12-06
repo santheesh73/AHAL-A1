@@ -17,12 +17,29 @@ import { startWorkers, type WorkerPool } from '../src/workers.js';
 const SHA = 'a'.repeat(40);
 const base = { repoId: 'repo_01JD8Y6Q3W', installationId: 1 };
 const PAYLOADS: { [N in QueueName]: JobPayload<N> } = {
-  'analyze-pr': { ...base, prNumber: 482, headSha: SHA },
+  'analyze-pr': {
+    ...base,
+    prNumber: 482,
+    headSha: SHA,
+    baseSha: 'c'.repeat(40),
+    repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world' },
+    receivedAt: 0,
+  },
   'backfill-repo': { ...base },
   'mine-history': { ...base, untilSha: SHA },
   'index-commit': { ...base, sha: SHA },
   'ingest-ci': { ...base, workflowRunId: 9 },
   'track-outcomes': { ...base, predictionId: 'pred_01JDA1P9Q8' },
+  'github-sync': {
+    deliveryId: 'd-1',
+    event: {
+      kind: 'installation',
+      action: 'suspend',
+      installationId: 1,
+      accountLogin: 'octo-org',
+      repos: [],
+    },
+  },
 };
 
 describe('worker', () => {
@@ -48,7 +65,7 @@ describe('worker', () => {
     await container?.stop();
   });
 
-  it('logs "worker ready" with all six queues', () => {
+  it('logs "worker ready" with every queue (stubs without GitHub App configuration)', () => {
     const ready = logs.find((l) => l.msg === 'worker ready');
     expect(ready?.queues).toEqual([...QUEUE_NAMES]);
   });

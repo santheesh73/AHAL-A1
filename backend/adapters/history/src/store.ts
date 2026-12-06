@@ -12,6 +12,7 @@ import {
   type CochangeConfig,
 } from './pure/cochange.js';
 import type { LinkConfidence } from './pure/fixes.js';
+import { BASELINE_COCHANGE, partnerPairs, type HistoryAtBase } from './pure/input.js';
 import type { BugLink, LinkCommit, LinkMethod } from './pure/links.js';
 import { historyView, type HistoryCommit, type HistoryView } from './pure/view.js';
 
@@ -329,12 +330,39 @@ export async function historyAt(
   changedFiles: readonly string[],
   config: CochangeConfig = DEFAULT_COCHANGE_CONFIG,
 ): Promise<HistoryView> {
+  return (await readAt(tx, repoId, asOf, changedFiles, config)).view;
+}
+
+/**
+ * `historyAt` plus the unthresholded co-change partners: what B4 needs at a PR's base (`historyInputOf`), read from
+ * the store with the same strictly-before cutoff. The GitHub App's analyze-pr uses it (B6).
+ */
+export async function historyAtBaseFromStore(
+  tx: TenantTx,
+  repoId: string,
+  asOf: AsOf,
+  changedFiles: readonly string[],
+  config: CochangeConfig = DEFAULT_COCHANGE_CONFIG,
+): Promise<HistoryAtBase> {
+  const { view, commits } = await readAt(tx, repoId, asOf, changedFiles, config);
+  return { asOf, view, pairs: partnerPairs(commits, asOf.timestamp, changedFiles) };
+}
+
+async function readAt(
+  tx: TenantTx,
+  repoId: string,
+  asOf: AsOf,
+  changedFiles: readonly string[],
+  config: CochangeConfig,
+): Promise<{ view: HistoryView; commits: HistoryCommit[] }> {
   const seq = await cutoffSeqOf(tx, repoId, asOf.sha);
+  // Wide enough for both the thresholded view and the partner list; each applies its exact window in pure code.
+  const windowDays = Math.max(config.windowDays, BASELINE_COCHANGE.windowDays);
   const commits = await loadCommits(
     tx,
     repoId,
     { timestamp: asOf.timestamp, seq, excludeSha: asOf.sha },
-    config,
+    { ...config, windowDays },
   );
   const links = await loadLinks(tx, repoId, asOf, seq);
   const { rows } = await tx.query<{ n: number }>(
@@ -343,10 +371,11 @@ export async function historyAt(
        AND ($4::integer IS NULL OR seq < $4)`,
     [repoId, asOf.timestamp, asOf.sha, seq ?? null],
   );
-  return {
+  const view = {
     ...historyView({ commits, links, asOf, changedFiles, config, cutoffSeq: seq }),
     commitCount: rows[0]!.n,
   };
+  return { view, commits };
 }
 
 /** Stored commits an incremental run needs: recent ones (hotfix look-back) and every mined SHA (ownership). */

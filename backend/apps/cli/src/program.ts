@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
 
-import { historyAtBase, historyInputOf } from '@ahal/bench';
+import { historyAtBase, historyInputOf } from '@ahal/history';
 import { canonicalJson } from '@ahal/core-graph';
 import type {
   AnalyzeRepoOptions,

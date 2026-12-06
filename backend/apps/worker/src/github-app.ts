@@ -1,0 +1,82 @@
+// Builds the GitHub App pipeline's dependencies (B6): database, App client, mirrors and the producer queue for
+// backfills. main.ts uses it with the environment; the local E2E harness with a fake GitHub and local remotes.
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createDb, type DbClient } from '@ahal/db';
+import { createGitHubAdapter, createGitHubAppClient, type GitHubAdapter } from '@ahal/github';
+import { createQueue, type Redis } from '@ahal/queues';
+
+import { mirrorCheckout } from './github/checkout.js';
+import { createMirrors, gitRemoteFor, type Mirrors } from './github/mirror.js';
+import type { AnalyzePrDeps } from './jobs/analyze-pr.js';
+import type { HistoryDeps } from './jobs/history.js';
+import type { AppDeps } from './workers.js';
+
+export interface GithubAppOptions {
+  databaseUrl: string;
+  appId: string;
+  privateKey: string;
+  apiUrl: string;
+  /** Mirror root; default `<os tmp>/ahal`. */
+  workdir?: string;
+  /** Producer connection for the backfill queue (the workers' shared connection). */
+  connection: Redis;
+  /** Override of the clone URL (local bare repositories in the E2E harness); also skips token auth. */
+  remoteUrl?: (fullName: string) => string;
+  /** Analysis knobs (tests: `scip: false`). */
+  analyze?: Pick<AnalyzePrDeps, 'scip' | 'baseCacheSize' | 'dashboardUrl' | 'now'>;
+  fetch?: typeof fetch;
+}
+
+export interface GithubApp {
+  app: AppDeps;
+  history: HistoryDeps;
+  db: DbClient;
+  github: GitHubAdapter;
+  mirrors: Mirrors;
+  close(): Promise<void>;
+}
+
+export function createGithubApp(options: GithubAppOptions): GithubApp {
+  const db = createDb(options.databaseUrl);
+  const client = createGitHubAppClient({
+    appId: options.appId,
+    privateKey: options.privateKey,
+    baseUrl: options.apiUrl,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
+  const github = createGitHubAdapter(client);
+  const mirrors = createMirrors({
+    workdir: options.workdir ?? join(tmpdir(), 'ahal'),
+    remoteUrl: options.remoteUrl ?? gitRemoteFor(options.apiUrl),
+    ...(options.remoteUrl ? {} : { token: (id: number) => github.installationToken(id) }),
+  });
+  const backfill = createQueue('backfill-repo', options.connection);
+  const history: HistoryDeps = { db, checkout: mirrorCheckout(db, mirrors) };
+  const app: AppDeps = {
+    analyzePr: { db, redis: options.connection, github, mirrors, ...options.analyze },
+    githubSync: {
+      db,
+      github,
+      async enqueueBackfill({ repoId, installationId, deliveryId }) {
+        await backfill.add(
+          'backfill-repo',
+          { repoId, installationId },
+          { jobId: `backfill.${repoId}.${deliveryId}` },
+        );
+      },
+    },
+  };
+  return {
+    app,
+    history,
+    db,
+    github,
+    mirrors,
+    async close() {
+      await backfill.close();
+      await db.close();
+    },
+  };
+}
