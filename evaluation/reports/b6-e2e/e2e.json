@@ -4,17 +4,17 @@
   "base": "970c820600e3aa9be682079056e57c1d6342f2a8",
   "pushes": 20,
   "scip": true,
-  "backfillMs": 21292,
+  "backfillMs": 22227,
   "latencyMs": {
-    "p50": 3671,
-    "p95": 4138,
-    "max": 26712,
-    "min": 3367
+    "p50": 3570,
+    "p95": 3904,
+    "max": 25762,
+    "min": 3268
   },
   "targetP95Ms": 90000,
   "comment": {
     "posts": 1,
-    "edits": 17,
+    "edits": 16,
     "threshold": 30,
     "pushesAtOrAboveThreshold": 18
   },
@@ -27,320 +27,320 @@
       "push": 1,
       "head": "be05adf66f23",
       "filesChanged": 8,
-      "latencyMs": 26712,
+      "latencyMs": 25762,
       "score": 11,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 31,
-        "totalMs": 26651,
-        "impactMs": 18,
-        "reportMs": 376,
-        "baseIndexMs": 22757,
-        "headIndexMs": 2857
+        "fetchMs": 39,
+        "totalMs": 25713,
+        "impactMs": 22,
+        "reportMs": 353,
+        "baseIndexMs": 22131,
+        "headIndexMs": 2814
       }
     },
     {
       "push": 2,
       "head": "037ff7f208fd",
       "filesChanged": 9,
-      "latencyMs": 3711,
+      "latencyMs": 3317,
       "score": 11,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 41,
-        "totalMs": 3672,
+        "fetchMs": 38,
+        "totalMs": 3283,
         "impactMs": 12,
-        "reportMs": 354,
+        "reportMs": 295,
         "baseIndexMs": 0,
-        "headIndexMs": 2966
+        "headIndexMs": 2736
       }
     },
     {
       "push": 3,
       "head": "7fbfd216a653",
       "filesChanged": 11,
-      "latencyMs": 3521,
+      "latencyMs": 3360,
       "score": 52,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 34,
-        "totalMs": 3478,
-        "impactMs": 15,
-        "reportMs": 389,
+        "fetchMs": 41,
+        "totalMs": 3317,
+        "impactMs": 14,
+        "reportMs": 359,
         "baseIndexMs": 0,
-        "headIndexMs": 2739
+        "headIndexMs": 2678
       }
     },
     {
       "push": 4,
       "head": "ac7c652c0261",
       "filesChanged": 11,
-      "latencyMs": 3477,
+      "latencyMs": 3488,
       "score": 52,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 33,
-        "totalMs": 3441,
-        "impactMs": 23,
-        "reportMs": 344,
+        "fetchMs": 42,
+        "totalMs": 3457,
+        "impactMs": 13,
+        "reportMs": 364,
         "baseIndexMs": 0,
-        "headIndexMs": 2735
+        "headIndexMs": 2828
       }
     },
     {
       "push": 5,
       "head": "4d80fe331e90",
       "filesChanged": 13,
-      "latencyMs": 3671,
+      "latencyMs": 3268,
       "score": 80,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 39,
-        "totalMs": 3630,
-        "impactMs": 23,
-        "reportMs": 366,
+        "fetchMs": 42,
+        "totalMs": 3234,
+        "impactMs": 13,
+        "reportMs": 315,
         "baseIndexMs": 0,
-        "headIndexMs": 2899
+        "headIndexMs": 2633
       }
     },
     {
       "push": 6,
       "head": "71daa954e8cb",
       "filesChanged": 13,
-      "latencyMs": 3623,
+      "latencyMs": 3296,
       "score": 80,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 44,
-        "totalMs": 3577,
-        "impactMs": 15,
-        "reportMs": 363,
+        "fetchMs": 41,
+        "totalMs": 3260,
+        "impactMs": 23,
+        "reportMs": 331,
         "baseIndexMs": 0,
-        "headIndexMs": 2723
+        "headIndexMs": 2646
       }
     },
     {
       "push": 7,
       "head": "65e989608a8b",
       "filesChanged": 23,
-      "latencyMs": 3367,
+      "latencyMs": 3396,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 32,
-        "totalMs": 3337,
-        "impactMs": 19,
-        "reportMs": 306,
+        "fetchMs": 39,
+        "totalMs": 3362,
+        "impactMs": 22,
+        "reportMs": 314,
         "baseIndexMs": 0,
-        "headIndexMs": 2710
+        "headIndexMs": 2744
       }
     },
     {
       "push": 8,
       "head": "ecfb47a8612a",
       "filesChanged": 23,
-      "latencyMs": 3377,
+      "latencyMs": 3564,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 31,
-        "totalMs": 3347,
-        "impactMs": 19,
-        "reportMs": 356,
+        "fetchMs": 38,
+        "totalMs": 3533,
+        "impactMs": 23,
+        "reportMs": 338,
         "baseIndexMs": 0,
-        "headIndexMs": 2643
+        "headIndexMs": 2900
       }
     },
     {
       "push": 9,
       "head": "08103f3e867a",
       "filesChanged": 24,
-      "latencyMs": 3671,
+      "latencyMs": 3372,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
         "fetchMs": 36,
-        "totalMs": 3635,
-        "impactMs": 20,
-        "reportMs": 328,
+        "totalMs": 3338,
+        "impactMs": 18,
+        "reportMs": 375,
         "baseIndexMs": 0,
-        "headIndexMs": 2915
+        "headIndexMs": 2643
       }
     },
     {
       "push": 10,
       "head": "4541ccaea50b",
       "filesChanged": 24,
-      "latencyMs": 3793,
+      "latencyMs": 3570,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 44,
-        "totalMs": 3749,
-        "impactMs": 35,
-        "reportMs": 367,
+        "fetchMs": 38,
+        "totalMs": 3537,
+        "impactMs": 19,
+        "reportMs": 321,
         "baseIndexMs": 0,
-        "headIndexMs": 2875
+        "headIndexMs": 2812
       }
     },
     {
       "push": 11,
       "head": "84be7511a81f",
       "filesChanged": 24,
-      "latencyMs": 3726,
+      "latencyMs": 3637,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
         "fetchMs": 39,
-        "totalMs": 3692,
-        "impactMs": 25,
-        "reportMs": 360,
+        "totalMs": 3606,
+        "impactMs": 27,
+        "reportMs": 375,
         "baseIndexMs": 0,
-        "headIndexMs": 2865
+        "headIndexMs": 2845
       }
     },
     {
       "push": 12,
       "head": "ee3e8f2ef9f3",
       "filesChanged": 25,
-      "latencyMs": 3493,
+      "latencyMs": 3536,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 30,
-        "totalMs": 3463,
-        "impactMs": 22,
-        "reportMs": 345,
+        "fetchMs": 39,
+        "totalMs": 3504,
+        "impactMs": 19,
+        "reportMs": 353,
         "baseIndexMs": 0,
-        "headIndexMs": 2740
+        "headIndexMs": 2807
       }
     },
     {
       "push": 13,
       "head": "105754bb671a",
       "filesChanged": 26,
-      "latencyMs": 3697,
+      "latencyMs": 3778,
       "score": 92,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 36,
-        "totalMs": 3665,
-        "impactMs": 23,
-        "reportMs": 373,
+        "fetchMs": 45,
+        "totalMs": 3748,
+        "impactMs": 22,
+        "reportMs": 318,
         "baseIndexMs": 0,
-        "headIndexMs": 2826
+        "headIndexMs": 3039
       }
     },
     {
       "push": 14,
       "head": "4441b92df1db",
       "filesChanged": 28,
-      "latencyMs": 3639,
+      "latencyMs": 3879,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
         "fetchMs": 45,
-        "totalMs": 3592,
-        "impactMs": 24,
-        "reportMs": 343,
+        "totalMs": 3845,
+        "impactMs": 23,
+        "reportMs": 372,
         "baseIndexMs": 0,
-        "headIndexMs": 2713
+        "headIndexMs": 3056
       }
     },
     {
       "push": 15,
       "head": "18333d150c95",
       "filesChanged": 30,
-      "latencyMs": 3873,
+      "latencyMs": 3817,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 43,
-        "totalMs": 3831,
-        "impactMs": 30,
-        "reportMs": 479,
+        "fetchMs": 44,
+        "totalMs": 3781,
+        "impactMs": 22,
+        "reportMs": 370,
         "baseIndexMs": 0,
-        "headIndexMs": 2915
+        "headIndexMs": 2981
       }
     },
     {
       "push": 16,
       "head": "47e10d981dde",
       "filesChanged": 33,
-      "latencyMs": 4027,
+      "latencyMs": 3806,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 50,
-        "totalMs": 3976,
-        "impactMs": 22,
-        "reportMs": 448,
+        "fetchMs": 48,
+        "totalMs": 3775,
+        "impactMs": 17,
+        "reportMs": 317,
         "baseIndexMs": 0,
-        "headIndexMs": 3057
+        "headIndexMs": 3058
       }
     },
     {
       "push": 17,
       "head": "8afaa1443888",
       "filesChanged": 33,
-      "latencyMs": 4138,
+      "latencyMs": 3591,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 47,
-        "totalMs": 4094,
-        "impactMs": 24,
-        "reportMs": 452,
+        "fetchMs": 45,
+        "totalMs": 3560,
+        "impactMs": 20,
+        "reportMs": 346,
         "baseIndexMs": 0,
-        "headIndexMs": 3152
+        "headIndexMs": 2808
       }
     },
     {
       "push": 18,
       "head": "886a5ab63ff6",
       "filesChanged": 38,
-      "latencyMs": 3817,
+      "latencyMs": 3678,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 40,
-        "totalMs": 3766,
-        "impactMs": 23,
-        "reportMs": 393,
+        "fetchMs": 35,
+        "totalMs": 3647,
+        "impactMs": 27,
+        "reportMs": 363,
         "baseIndexMs": 0,
-        "headIndexMs": 2939
+        "headIndexMs": 2851
       }
     },
     {
       "push": 19,
       "head": "d9f9ca986a34",
       "filesChanged": 38,
-      "latencyMs": 4018,
+      "latencyMs": 3904,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 37,
-        "totalMs": 3984,
-        "impactMs": 29,
-        "reportMs": 378,
+        "fetchMs": 40,
+        "totalMs": 3865,
+        "impactMs": 22,
+        "reportMs": 416,
         "baseIndexMs": 0,
-        "headIndexMs": 3103
+        "headIndexMs": 3015
       }
     },
     {
       "push": 20,
       "head": "07180f3a0709",
       "filesChanged": 39,
-      "latencyMs": 3583,
+      "latencyMs": 3625,
       "score": 93,
       "conclusion": "neutral",
       "serverMs": {
-        "fetchMs": 48,
-        "totalMs": 3548,
-        "impactMs": 23,
-        "reportMs": 356,
+        "fetchMs": 55,
+        "totalMs": 3591,
+        "impactMs": 21,
+        "reportMs": 334,
         "baseIndexMs": 0,
-        "headIndexMs": 2759
+        "headIndexMs": 2816
       }
     }
   ]

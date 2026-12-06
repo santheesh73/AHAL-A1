@@ -13,10 +13,13 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App. U
 | --- | --- |
 | Webhook URL | `https://<api host>/webhooks/github` (S01) |
 | Webhook secret | a random 32+ byte string → `GITHUB_WEBHOOK_SECRET` (API) |
-| Repository permissions | **Checks: read & write** · **Contents: read** · **Metadata: read** · **Pull requests: read** · **Issues: read** (PR comments are issue comments) · **Actions: read** (`workflow_run`, B8) |
+| Repository permissions | **Checks: read & write** · **Pull requests: read & write** (the one PR comment: PR comments are issue comments, which GitHub allows with `pull_requests: write`) · **Contents: read** · **Metadata: read** · **Issues: read** · **Actions: read** (`workflow_run`, B8) |
 | Organization / account permissions | none |
 | Subscribe to events | Check run · Pull request · Push · Workflow run · Deployment status (installation events are always delivered) |
 | Where can it be installed | Only on this account, for the beta |
+
+These are `APP_PERMISSIONS` in `@ahal/github`; the local fake GitHub enforces them on every call. Git fetches use a
+token narrowed further, to the one repository with `contents: read`.
 
 Then:
 
@@ -41,12 +44,13 @@ Then:
 | API | `GITHUB_APP_ID` | Only the App's own check runs are acted on |
 | API, worker | `REDIS_URL` | Webhook dedupe, latest-head keys, queues |
 | worker | `DATABASE_URL`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | Set all three or none. With none, `analyze-pr` and `github-sync` stay stubs. |
-| worker | `GITHUB_API_URL` | Default `https://api.github.com`; for GitHub Enterprise Server, `https://<host>/api/v3` |
+| worker | `GITHUB_API_URL` | Default `https://api.github.com`; for GitHub Enterprise Server, `https://<host>/api/v3`. Must be `https://` (`http://` only for localhost) |
 | worker | `AHAL_WORKDIR` | Repository mirrors (`repos/<repoId>.git`); default `<os tmp>/ahal`. Use a persistent volume. |
 
 **Installation tokens.**
 
 - Tokens live about one hour and are cached in memory until 5 minutes before they expire.
+- A git fetch gets its own token, narrowed to that repository and `contents: read`.
 - A fetch passes the token to git only through `GIT_CONFIG_*` environment variables (`http.extraHeader`).
 - The token never appears in a URL, the mirror's config, a log line or an error.
 - AHAL stores no source text: symbols, paths, SHAs and numbers only.
@@ -112,20 +116,34 @@ This is acceptance criterion 1 against real GitHub; B6 measured it only locally.
 6. Check the replay behaviour:
    - "Redeliver" a delivery from the App's Advanced tab: it answers `200 duplicate`.
    - Re-run the check from the PR: a new check, with the same prediction.
+   - Stop Redis for a minute and push: the webhook answers `503`. Start Redis again: within about 5 minutes the
+     worker's sweep redelivers the event (worker log `failed webhook deliveries redelivered`), and the check appears.
+7. Check that the first comment is created without a 403 (the `pull_requests: write` permission). The local fake
+   enforces the declared permissions, but only real GitHub proves they are enough.
 
 ## 5. Behaviour reference
 
 - **Supersede.** The API keeps the newest head per PR in Redis (`ahal:latest:<repoId>:<pr>`). It is updated by a
-  compare-and-set on `pull_request.updated_at`, so an out-of-order older delivery cannot roll it back. A newer head
-  removes the older waiting job. A running job checks the key before every GitHub write. A head superseded mid-run
-  closes its own check `skipped` and posts no report.
+  compare-and-set on `pull_request.updated_at` (as an instant), so an out-of-order older delivery cannot roll it
+  back. A newer head removes the older waiting job. A running job checks the key before every GitHub write. A head
+  superseded mid-run closes its own check `skipped` and posts no report.
+  - `updated_at` has one-second precision. Two different heads with the same timestamp mark the key **ambiguous**:
+    both jobs run, and before each write they ask GitHub for the PR's current head (`GET /pulls/{n}`).
+  - Closing a PR sets the key to `closed`: nothing more is posted until it is reopened. Stored PR state follows
+    GitHub's `updated_at`, so a late job cannot reopen a closed PR or move its head back.
 - **Comment identity.** AHAL looks for the stored comment ID first, then for the hidden marker `<!-- ahal:report -->`
-  in the PR's comments, so a lost ID never creates a second comment. When a later push drops below the threshold, the
-  earlier comment is replaced by a short "risk is now below the threshold" note.
+  in comments **this App wrote** (a person pasting the marker changes nothing), so a lost ID never creates a second
+  comment. A per-PR lock keeps two jobs of one PR from both creating it. When a later push drops below the
+  threshold, the earlier comment is replaced by a short "risk is now below the threshold" note.
+- **Redelivery.** GitHub does not retry a failed delivery by itself. Every 5 minutes one worker lists the App's
+  recent deliveries and redelivers events whose every attempt failed with a 5xx or no answer (at most 5 attempts,
+  within 6 hours). A `400` or `401` is final.
 - **Never fail the build.** The check is `neutral`. The exception is `required_high` mode with High risk, which gives
-  `action_required` with an **Acknowledge** button: an admin's click makes it `neutral` and writes `audit_log`. An
-  internal error completes the check `neutral` with a short note.
+  `action_required` with an **Acknowledge** button: a click by someone with write access makes it `neutral` and
+  writes `audit_log`, once. An internal error completes the check `neutral` with a short note; a check is never left
+  `in_progress`.
 - **Budget.** Past the repository's monthly compute minutes (`RepoSettings.budget`), analyses run structural-only (no
   SCIP) with status `over_budget`.
-- **Uninstall.** The installation is marked deleted and its data is due for deletion in 30 days (the deletion job is
-  B9). Suspend and unsuspend pause and resume analysis.
+- **Uninstall.** The repository mirrors are deleted at once. The installation is marked deleted and its stored data is
+  due for deletion in 30 days (the deletion job is B9). Removing a repository from the App also deletes its mirror.
+  Suspend and unsuspend pause and resume analysis.

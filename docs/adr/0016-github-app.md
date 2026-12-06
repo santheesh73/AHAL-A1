@@ -29,6 +29,11 @@ S01 runs these steps:
 If enqueueing fails, the delivery key is deleted and the handler answers `503 unavailable` (Retry-After 60), so a
 redelivery is processed instead of being taken for a duplicate.
 
+GitHub does not retry failed deliveries itself. A **redelivery sweep** in the worker (every 5 minutes, one worker
+elected by a Redis lock) lists `GET /app/hook/deliveries` with the App JWT and asks GitHub to redeliver each event
+whose every attempt failed with a 5xx or no answer: at most 5 attempts, within 6 hours. A `400` or `401` is final.
+Redeliveries keep their GUID, so one already handled answers `200 duplicate`.
+
 Database work (installations, repositories, PR close, Acknowledge) goes to a new **`github-sync`** queue. A malformed
 payload for a handled event is `400` and is not claimed.
 
@@ -38,16 +43,26 @@ S01 gains documented `400` and `503` responses (contract 1.3, additive).
 
 `ahal:latest:<repoId>:<pr>` holds `{sha, updatedAt}`. A Lua script updates it in one of three ways:
 
+Timestamps are compared as epoch milliseconds, not strings.
+
 | Delivery | Result | Effect |
 | --- | --- | --- |
 | Newer head | `advanced` | The previous head's waiting job is removed |
 | Older (`updated_at` earlier) | `stale` | The delivery is accepted and dropped |
 | Same head | `current` | It is enqueued again, so a delivery whose enqueue failed is not lost; the job ID dedupes it |
+| Different head, same `updated_at` | `advanced`, tie | GitHub's timestamps have one-second precision, so the order is unknown. The key is marked **ambiguous**, no job is removed, and the jobs ask GitHub (`GET /pulls/{n}`) for the current head before each write |
+| `pull_request.closed` | `advanced` to `closed` | The open head's waiting job is removed; nothing more is posted until a reopen (newer `updated_at`) |
+
+Stored PR rows follow the same order: `pull_requests.github_updated_at` holds the `updated_at` of the last event
+applied, and an older event changes nothing. A late job therefore cannot move the head back or reopen a closed PR.
 
 - Job IDs are `<repoId>.<pr>.<headSha>`. BullMQ forbids `:` in custom IDs, so the kickoff's colons became dots.
 - A check re-run gets `.<…>.rerun-<deliveryId>` and runs only while its head is still the latest.
 - The worker re-reads the key before **every** GitHub write. A head superseded mid-run completes its own check as
   `skipped` ("Superseded by a newer push") and posts no report or comment.
+- A check is never left `in_progress`. It is created inside the job's error handling; a retry of the same job (or a
+  stalled job's restart) reuses it through `analyses.job_id`; on a final error the check is completed first
+  (`neutral` with a note, or `skipped` when the head is no longer current).
 
 ### 3. Deterministic IDs
 
@@ -70,26 +85,32 @@ E2E: a check re-run left one row.
 - **One check per head**, "AHAL risk".
   - Normally `neutral`.
   - `required_high` mode with High risk: `action_required` with an **Acknowledge** action
-    (`check_run.requested_action`). An acknowledgement makes it `neutral` and writes `audit_log`; only checks the
-    tenant's analyses created can be acknowledged.
+    (`check_run.requested_action`). An acknowledgement makes it `neutral` and writes `audit_log`. Only an
+    `action_required` check the tenant's analyses created can be acknowledged, and only once (`analyses.conclusion`,
+    `acknowledged_by/at`). GitHub offers the button to people with write access.
   - An internal error completes the check `neutral` with a short note: no paths, tokens or stack.
 - **One comment per PR.**
-  - It is found by the stored `comment_id`, else by the hidden marker `<!-- ahal:report -->` (up to 10 pages), and
-    edited in place.
+  - It is found by the stored `comment_id`, else by the hidden marker `<!-- ahal:report -->` (up to 10 pages) in a
+    comment **this App wrote** (`performed_via_github_app`), and edited in place. Anyone can paste the marker; only
+    the App's own comment counts.
+  - A per-PR Redis lock surrounds the upsert, so a push and a check re-run of one PR cannot both create a comment.
   - It is created only at or above `commentThreshold`.
   - When a later push falls below the threshold, an existing comment becomes a short "now below the threshold" note.
 - **Renderers** are pure and snapshot-tested on every E10 state, plus failed, action_required, superseded and now-low.
   - The comment has: header (band, score, tags), status note, AI summary when present, top-3 "why" terms, top-5 items
     with blob links, tests with a copy command, test gaps, UNRESOLVED by reason, warnings, and a footer (SHAs, weights,
     links).
-  - Markdown-significant characters from repository content are escaped, and inline code cannot be broken out of.
+  - Markdown-significant characters from repository content are escaped, link targets are percent-encoded, and
+    inline code cannot be broken out of. A comment is capped at 60,000 characters (GitHub's limit is 65,536).
 
 ### 6. Repository access: bare mirrors, token in the environment only
 
 Each repository has one bare clone under `AHAL_WORKDIR/repos/<repoId>.git`.
 
-- The installation token goes to git only through `GIT_CONFIG_COUNT/KEY/VALUE` (`http.extraHeader`) for that one
-  fetch. The stored remote is the token-free URL.
+- The git fetch uses its own installation token, narrowed to that repository and `contents: read`. It goes to git
+  only through `GIT_CONFIG_COUNT/KEY/VALUE` (`http.extraHeader`) for that one fetch. The stored remote is the
+  token-free URL.
+- A mirror is deleted when its repository is removed from the App or the App is uninstalled.
 - A fetch brings the default branch, `refs/pull/<n>/head` and any missing base or head commit. Fetches for one
   repository are serialized per process.
 - Analyses use temporary worktrees from the mirror (`analyzeRepo`). Nothing from the repository is executed:
@@ -132,10 +153,18 @@ B3's `RepoCheckout` is now backed by these mirrors, so `backfill-repo` and `mine
 follow-up). The CLI, the backtest (re-export) and the worker share one leakage-tested reader. The store variant
 reads only rows strictly before the base.
 
+### 10. Permissions
+
+`APP_PERMISSIONS` (`@ahal/github`) is the App's manifest: checks write, **pull requests write** (the PR comment;
+GitHub allows issue comments on a PR with either `issues: write` or `pull_requests: write`), contents, metadata,
+issues and actions read. The fake GitHub enforces it and the narrowed tokens, so a missing permission fails locally.
+The first plan listed pull requests as read-only, which would have made every comment a 403.
+
 ## Consequences
 
 - The webhook path has no database dependency: Postgres being down delays analysis, not webhook intake.
 - A redelivery after a Redis outage is processed. A delivery older than the PR's latest head never produces output.
+- **A worker calls `GET /app/hook/deliveries` every 5 minutes** (App JWT; no extra permission).
 - **Proven locally, not against real GitHub.** Payloads were constructed from GitHub's documented schemas, and the REST
   API was a fake that checks JWTs and tokens. The real-GitHub run is documented in `docs/github-app.md` §4 and left
   to the owner. The first real run may find shape mismatches.
