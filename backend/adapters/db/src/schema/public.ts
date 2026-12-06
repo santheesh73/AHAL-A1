@@ -14,6 +14,10 @@ export const installations = pgTable('installations', {
     .default(sql`now()`),
   /** Set when the App is uninstalled; data deletion follows within 30 days (B9). */
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  /** When the tenant's data must be deleted (deleted_at + 30 days); the deletion job is B9. */
+  deletionDueAt: timestamp('deletion_due_at', { withTimezone: true }),
+  /** Set while the installation is suspended on GitHub: no analysis runs. */
+  suspendedAt: timestamp('suspended_at', { withTimezone: true }),
 });
 
 export const users = pgTable('users', {
