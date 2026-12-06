@@ -171,6 +171,10 @@ The stop rule (kickoff §6) allows two iterations, each diagnosed on the fit win
 - **Shared history reader.** `ahal analyze --history` imports `historyAtBase` / `historyInputOf` from
   `@ahal/bench`, so the CLI and the backtest read history the same way. B6's worker must not import evaluation
   code: these two functions move to `@ahal/history` then (follow-up).
+  **Amended in B6 ([ADR 0016](./0016-github-app.md) §9).** The functions moved to `@ahal/history`
+  (`pure/input.ts`), with a store-backed `historyAtBaseFromStore` for the GitHub App worker. `@ahal/bench`
+  re-exports them, and the CLI imports them from `@ahal/history`. Behaviour is unchanged: the bench and history tests
+  pass as before.
 - **Cost of a run.** About 15–30 s per PR without SCIP install (two indexes plus the report). T1 costs an install
   and a full Stryker run per PR, so it is sampled.
 - **T1 risk.** T1 executes third-party install and test code in the container. It is limited to pinned public

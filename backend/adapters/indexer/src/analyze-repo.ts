@@ -213,7 +213,8 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
               durationMs: Math.round(now() - started),
               checkRunUrl: m.checkRunUrl ?? null,
               commentUrl: m.commentUrl ?? null,
-              warnings: [...(history ? [] : [NO_HISTORY_WARNING]), ...(m.warnings ?? [])],
+              // The caller's warnings first: core keeps the first warning of each code.
+              warnings: [...(m.warnings ?? []), ...(history ? [] : [NO_HISTORY_WARNING])],
             },
             base: base.snapshot,
             head: head.snapshot,

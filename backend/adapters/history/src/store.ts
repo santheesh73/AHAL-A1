@@ -365,17 +365,31 @@ async function readAt(
     { ...config, windowDays },
   );
   const links = await loadLinks(tx, repoId, asOf, seq);
+  const view = {
+    ...historyView({ commits, links, asOf, changedFiles, config, cutoffSeq: seq }),
+    commitCount: await countBefore(tx, repoId, asOf, seq),
+  };
+  return { view, commits };
+}
+
+async function countBefore(
+  tx: TenantTx,
+  repoId: string,
+  asOf: AsOf,
+  seq: number | undefined,
+): Promise<number> {
   const { rows } = await tx.query<{ n: number }>(
     `SELECT count(*)::integer AS n FROM commits
      WHERE repo_id = $1 AND seq IS NOT NULL AND committed_at < to_timestamp($2) AND sha <> $3
        AND ($4::integer IS NULL OR seq < $4)`,
     [repoId, asOf.timestamp, asOf.sha, seq ?? null],
   );
-  const view = {
-    ...historyView({ commits, links, asOf, changedFiles, config, cutoffSeq: seq }),
-    commitCount: rows[0]!.n,
-  };
-  return { view, commits };
+  return rows[0]!.n;
+}
+
+/** Mined first-parent commits strictly before `asOf` (the repository tier at a PR's base). */
+export async function commitCountAt(tx: TenantTx, repoId: string, asOf: AsOf): Promise<number> {
+  return countBefore(tx, repoId, asOf, await cutoffSeqOf(tx, repoId, asOf.sha));
 }
 
 /** Stored commits an incremental run needs: recent ones (hotfix look-back) and every mined SHA (ownership). */

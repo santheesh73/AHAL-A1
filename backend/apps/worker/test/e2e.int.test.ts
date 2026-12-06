@@ -166,6 +166,9 @@ describe('GitHub App end to end (local)', () => {
     const first = await h.gh.waitForCompletedCheck(r.heads[0]!, WAIT);
     expect(first.conclusion).toBe('neutral');
     expect(first.summary).toContain('### AHAL');
+    // 13 commits before the base: low_history tier, structural only (history term 0).
+    expect(first.summary).toContain('low history');
+    expect(first.summary).toContain('structural-only scoring, the history term is 0');
     await h.drain('analyze-pr', WAIT);
     expect(commentsOf(PR)).toHaveLength(1);
 

@@ -1,0 +1,347 @@
+{
+  "repo": "trpc/trpc",
+  "pin": "07180f3a07094649340d864db9f5cb4a22dfbe7b",
+  "base": "970c820600e3aa9be682079056e57c1d6342f2a8",
+  "pushes": 20,
+  "scip": true,
+  "backfillMs": 21292,
+  "latencyMs": {
+    "p50": 3671,
+    "p95": 4138,
+    "max": 26712,
+    "min": 3367
+  },
+  "targetP95Ms": 90000,
+  "comment": {
+    "posts": 1,
+    "edits": 17,
+    "threshold": 30,
+    "pushesAtOrAboveThreshold": 18
+  },
+  "checks": {
+    "completed": 20,
+    "inProgress": 0
+  },
+  "rows": [
+    {
+      "push": 1,
+      "head": "be05adf66f23",
+      "filesChanged": 8,
+      "latencyMs": 26712,
+      "score": 11,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 31,
+        "totalMs": 26651,
+        "impactMs": 18,
+        "reportMs": 376,
+        "baseIndexMs": 22757,
+        "headIndexMs": 2857
+      }
+    },
+    {
+      "push": 2,
+      "head": "037ff7f208fd",
+      "filesChanged": 9,
+      "latencyMs": 3711,
+      "score": 11,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 41,
+        "totalMs": 3672,
+        "impactMs": 12,
+        "reportMs": 354,
+        "baseIndexMs": 0,
+        "headIndexMs": 2966
+      }
+    },
+    {
+      "push": 3,
+      "head": "7fbfd216a653",
+      "filesChanged": 11,
+      "latencyMs": 3521,
+      "score": 52,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 34,
+        "totalMs": 3478,
+        "impactMs": 15,
+        "reportMs": 389,
+        "baseIndexMs": 0,
+        "headIndexMs": 2739
+      }
+    },
+    {
+      "push": 4,
+      "head": "ac7c652c0261",
+      "filesChanged": 11,
+      "latencyMs": 3477,
+      "score": 52,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 33,
+        "totalMs": 3441,
+        "impactMs": 23,
+        "reportMs": 344,
+        "baseIndexMs": 0,
+        "headIndexMs": 2735
+      }
+    },
+    {
+      "push": 5,
+      "head": "4d80fe331e90",
+      "filesChanged": 13,
+      "latencyMs": 3671,
+      "score": 80,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 39,
+        "totalMs": 3630,
+        "impactMs": 23,
+        "reportMs": 366,
+        "baseIndexMs": 0,
+        "headIndexMs": 2899
+      }
+    },
+    {
+      "push": 6,
+      "head": "71daa954e8cb",
+      "filesChanged": 13,
+      "latencyMs": 3623,
+      "score": 80,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 44,
+        "totalMs": 3577,
+        "impactMs": 15,
+        "reportMs": 363,
+        "baseIndexMs": 0,
+        "headIndexMs": 2723
+      }
+    },
+    {
+      "push": 7,
+      "head": "65e989608a8b",
+      "filesChanged": 23,
+      "latencyMs": 3367,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 32,
+        "totalMs": 3337,
+        "impactMs": 19,
+        "reportMs": 306,
+        "baseIndexMs": 0,
+        "headIndexMs": 2710
+      }
+    },
+    {
+      "push": 8,
+      "head": "ecfb47a8612a",
+      "filesChanged": 23,
+      "latencyMs": 3377,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 31,
+        "totalMs": 3347,
+        "impactMs": 19,
+        "reportMs": 356,
+        "baseIndexMs": 0,
+        "headIndexMs": 2643
+      }
+    },
+    {
+      "push": 9,
+      "head": "08103f3e867a",
+      "filesChanged": 24,
+      "latencyMs": 3671,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 36,
+        "totalMs": 3635,
+        "impactMs": 20,
+        "reportMs": 328,
+        "baseIndexMs": 0,
+        "headIndexMs": 2915
+      }
+    },
+    {
+      "push": 10,
+      "head": "4541ccaea50b",
+      "filesChanged": 24,
+      "latencyMs": 3793,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 44,
+        "totalMs": 3749,
+        "impactMs": 35,
+        "reportMs": 367,
+        "baseIndexMs": 0,
+        "headIndexMs": 2875
+      }
+    },
+    {
+      "push": 11,
+      "head": "84be7511a81f",
+      "filesChanged": 24,
+      "latencyMs": 3726,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 39,
+        "totalMs": 3692,
+        "impactMs": 25,
+        "reportMs": 360,
+        "baseIndexMs": 0,
+        "headIndexMs": 2865
+      }
+    },
+    {
+      "push": 12,
+      "head": "ee3e8f2ef9f3",
+      "filesChanged": 25,
+      "latencyMs": 3493,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 30,
+        "totalMs": 3463,
+        "impactMs": 22,
+        "reportMs": 345,
+        "baseIndexMs": 0,
+        "headIndexMs": 2740
+      }
+    },
+    {
+      "push": 13,
+      "head": "105754bb671a",
+      "filesChanged": 26,
+      "latencyMs": 3697,
+      "score": 92,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 36,
+        "totalMs": 3665,
+        "impactMs": 23,
+        "reportMs": 373,
+        "baseIndexMs": 0,
+        "headIndexMs": 2826
+      }
+    },
+    {
+      "push": 14,
+      "head": "4441b92df1db",
+      "filesChanged": 28,
+      "latencyMs": 3639,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 45,
+        "totalMs": 3592,
+        "impactMs": 24,
+        "reportMs": 343,
+        "baseIndexMs": 0,
+        "headIndexMs": 2713
+      }
+    },
+    {
+      "push": 15,
+      "head": "18333d150c95",
+      "filesChanged": 30,
+      "latencyMs": 3873,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 43,
+        "totalMs": 3831,
+        "impactMs": 30,
+        "reportMs": 479,
+        "baseIndexMs": 0,
+        "headIndexMs": 2915
+      }
+    },
+    {
+      "push": 16,
+      "head": "47e10d981dde",
+      "filesChanged": 33,
+      "latencyMs": 4027,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 50,
+        "totalMs": 3976,
+        "impactMs": 22,
+        "reportMs": 448,
+        "baseIndexMs": 0,
+        "headIndexMs": 3057
+      }
+    },
+    {
+      "push": 17,
+      "head": "8afaa1443888",
+      "filesChanged": 33,
+      "latencyMs": 4138,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 47,
+        "totalMs": 4094,
+        "impactMs": 24,
+        "reportMs": 452,
+        "baseIndexMs": 0,
+        "headIndexMs": 3152
+      }
+    },
+    {
+      "push": 18,
+      "head": "886a5ab63ff6",
+      "filesChanged": 38,
+      "latencyMs": 3817,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 40,
+        "totalMs": 3766,
+        "impactMs": 23,
+        "reportMs": 393,
+        "baseIndexMs": 0,
+        "headIndexMs": 2939
+      }
+    },
+    {
+      "push": 19,
+      "head": "d9f9ca986a34",
+      "filesChanged": 38,
+      "latencyMs": 4018,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 37,
+        "totalMs": 3984,
+        "impactMs": 29,
+        "reportMs": 378,
+        "baseIndexMs": 0,
+        "headIndexMs": 3103
+      }
+    },
+    {
+      "push": 20,
+      "head": "07180f3a0709",
+      "filesChanged": 39,
+      "latencyMs": 3583,
+      "score": 93,
+      "conclusion": "neutral",
+      "serverMs": {
+        "fetchMs": 48,
+        "totalMs": 3548,
+        "impactMs": 23,
+        "reportMs": 356,
+        "baseIndexMs": 0,
+        "headIndexMs": 2759
+      }
+    }
+  ]
+}

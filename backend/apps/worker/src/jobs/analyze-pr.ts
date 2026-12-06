@@ -39,7 +39,12 @@ import {
   type CheckRunRef,
   type GitHubAdapter,
 } from '@ahal/github';
-import { historyAtBaseFromStore, historyInputOf, loadHistoryState } from '@ahal/history';
+import {
+  commitCountAt,
+  historyAtBaseFromStore,
+  historyInputOf,
+  loadHistoryState,
+} from '@ahal/history';
 import { analyzeRepo, type IndexedRepo } from '@ahal/indexer';
 import type { Logger } from '@ahal/observability';
 import { JOB_PAYLOADS, readLatestHead, type JobPayload, type Redis } from '@ahal/queues';
@@ -119,6 +124,15 @@ export function statusOf(
     return 'partial';
   return 'completed';
 }
+
+/** Below this many commits before the base, scoring is structural only (Contract.md tiers; kickoff §B6). */
+export const LOW_HISTORY_COMMITS = 500;
+
+const LOW_HISTORY_WARNING: PredictionWarning = {
+  code: 'low_history',
+  message:
+    'This repository has little history (< 500 commits before the base): structural-only scoring, the history term is 0',
+};
 
 const OVER_BUDGET_WARNING: PredictionWarning = {
   code: 'over_budget',
@@ -220,6 +234,19 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const scip = scipEnabled && !overBudget;
       const cacheKey = `${repoId}@${base}@${scip ? 'scip' : 'structural'}`;
 
+      // Tier at the base (hard rule 5: commits strictly before it). Under 500, no history is used at all.
+      const baseTime = await deps.mirrors.commitTime(path, base);
+      const mined = await withTenant(db, tenant, async (tx) =>
+        (await loadHistoryState(tx, repoId))
+          ? commitCountAt(tx, repoId, { sha: base, timestamp: baseTime })
+          : null,
+      );
+      const lowHistory = mined !== null && mined < LOW_HISTORY_COMMITS;
+      const warnings = [
+        ...(lowHistory ? [LOW_HISTORY_WARNING] : []),
+        ...(overBudget ? [OVER_BUDGET_WARNING] : []),
+      ];
+
       const cachedBase = baseCache.get(cacheKey);
       const result = await analyzeRepo({
         repo: path,
@@ -230,26 +257,30 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         report: {
           repoFullName: data.repo.fullName,
           prNumber,
-          // Hard rule 5: history strictly before the base commit, from the B3 store.
+          // Hard rule 5: history strictly before the base commit, from the B3 store. None before the first backfill
+          // (tier low_history) or under 500 commits (structural only).
           history: ({ baseSha, changedFiles }) =>
-            withTenant(db, tenant, async (tx) => {
-              if (!(await loadHistoryState(tx, repoId))) return null; // not backfilled yet
-              const timestamp = await deps.mirrors.commitTime(path, baseSha);
-              const h = await historyAtBaseFromStore(
-                tx,
-                repoId,
-                { sha: baseSha, timestamp },
-                changedFiles,
-              );
-              return { history: historyInputOf(h, changedFiles), commitCount: h.view.commitCount };
-            }),
+            mined === null || lowHistory
+              ? Promise.resolve(null)
+              : withTenant(db, tenant, async (tx) => {
+                  const h = await historyAtBaseFromStore(
+                    tx,
+                    repoId,
+                    { sha: baseSha, timestamp: baseTime },
+                    changedFiles,
+                  );
+                  return {
+                    history: historyInputOf(h, changedFiles),
+                    commitCount: h.view.commitCount,
+                  };
+                }),
           meta: {
             id: PENDING_ID,
             repoId,
             prId,
             checkRunUrl: check.url,
             createdAt: at.toISOString(),
-            ...(overBudget ? { warnings: [OVER_BUDGET_WARNING] } : {}),
+            ...(warnings.length ? { warnings } : {}),
           },
         },
       });

@@ -1,0 +1,131 @@
+# AHAL GitHub App — setup, local development and the real end-to-end run
+
+B6 ([ADR 0016](./adr/0016-github-app.md)). Every push to a pull request is analysed. The result appears on GitHub as
+**one check run** ("AHAL risk") and **at most one PR comment**, which is edited in place. This page covers how to
+register the App, how to run it locally, and the steps for the first run against real GitHub, which has **not been done
+yet**. B6 was proven with a local harness and a fake GitHub API; see [B6.md](./progress/B6.md).
+
+## 1. Register the App (least privilege)
+
+GitHub → Settings → Developer settings → GitHub Apps → New GitHub App. Use these settings, nothing more.
+
+| Setting | Value |
+| --- | --- |
+| Webhook URL | `https://<api host>/webhooks/github` (S01) |
+| Webhook secret | a random 32+ byte string → `GITHUB_WEBHOOK_SECRET` (API) |
+| Repository permissions | **Checks: read & write** · **Contents: read** · **Metadata: read** · **Pull requests: read** · **Issues: read** (PR comments are issue comments) · **Actions: read** (`workflow_run`, B8) |
+| Organization / account permissions | none |
+| Subscribe to events | Check run · Pull request · Push · Workflow run · Deployment status (installation events are always delivered) |
+| Where can it be installed | Only on this account, for the beta |
+
+Then:
+
+- Generate a **private key** and store the `.pem` outside the repository (for example in a secret manager). Never commit
+  it or paste it anywhere.
+- Note the **App ID**.
+
+**Handled events.** These are listed in Contract.md §14 S01:
+
+- `pull_request` opened / synchronize / reopened / ready_for_review (drafts are skipped), and closed;
+- `check_run` rerequested and `requested_action` (`acknowledge`);
+- `push` to the default branch;
+- `workflow_run` completed;
+- `installation` and `installation_repositories`;
+- `deployment_status` (logged only).
+
+## 2. Configuration
+
+| Process | Variable | Notes |
+| --- | --- | --- |
+| API | `GITHUB_WEBHOOK_SECRET` | Verifies `X-Hub-Signature-256` |
+| API | `GITHUB_APP_ID` | Only the App's own check runs are acted on |
+| API, worker | `REDIS_URL` | Webhook dedupe, latest-head keys, queues |
+| worker | `DATABASE_URL`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | Set all three or none. With none, `analyze-pr` and `github-sync` stay stubs. |
+| worker | `GITHUB_API_URL` | Default `https://api.github.com`; for GitHub Enterprise Server, `https://<host>/api/v3` |
+| worker | `AHAL_WORKDIR` | Repository mirrors (`repos/<repoId>.git`); default `<os tmp>/ahal`. Use a persistent volume. |
+
+**Installation tokens.**
+
+- Tokens live about one hour and are cached in memory until 5 minutes before they expire.
+- A fetch passes the token to git only through `GIT_CONFIG_*` environment variables (`http.extraHeader`).
+- The token never appears in a URL, the mirror's config, a log line or an error.
+- AHAL stores no source text: symbols, paths, SHAs and numbers only.
+
+## 3. Local development
+
+Locally, GitHub cannot reach `localhost`. A webhook relay such as [smee.io](https://smee.io) forwards deliveries:
+
+```bash
+npx smee-client --url https://smee.io/<your channel> --target http://localhost:4000/webhooks/github
+```
+
+- Set the App's webhook URL to the smee channel while you develop.
+- smee is a third-party relay: every webhook payload passes through it. Use a test App on a test repository.
+- B6 did **not** use smee. The owner's rule is that no code or data goes to a third party without explicit
+  go-ahead, so B6 was proven with the local harness below.
+
+Start the stack:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d
+```
+
+```bash
+pnpm be:dev
+```
+
+**The local harness** (no GitHub, no relay) runs:
+
+- the real API and workers;
+- Postgres 16 and Redis 7 (Testcontainers);
+- real git against a local bare repository;
+- a fake GitHub REST API that verifies the App JWT and the installation token on every call.
+
+```bash
+pnpm --filter @ahal/worker test:int
+```
+
+```bash
+pnpm --filter @ahal/worker e2e --clone <full clone of trpc> --pin 07180f3a07094649340d864db9f5cb4a22dfbe7b --out evaluation/reports/b6-e2e
+```
+
+The first command includes `test/e2e.int.test.ts`, which runs on a small generated repository. The second runs 20
+pushes on a real repository and reports p50/p95/max from webhook to check completed.
+
+## 4. The first real end-to-end run (owner: to do)
+
+This is acceptance criterion 1 against real GitHub; B6 measured it only locally. Use your own test repository.
+
+1. Register a **test** App as in §1, with a smee channel (or a deployed API) as the webhook URL.
+2. Run the API and a worker with the variables from §2, `GITHUB_APP_PRIVATE_KEY_PATH` pointing at the `.pem`.
+3. Install the App on the test repository. Expect `installation.created`, then a `backfill-repo` job: a clone into
+   `AHAL_WORKDIR` and history mining. Check the worker log for `backfill-repo done`.
+4. Open a PR and push 20 commits to it, waiting for each check. For each push, record the time between the push
+   (the delivery's timestamp in the App's "Advanced" tab) and the check's completion (`completed_at` in
+   `GET /repos/{owner}/{repo}/commits/{sha}/check-runs`).
+5. Expect:
+   - one check per head, **neutral** (`action_required` only in `required_high` mode with High risk);
+   - **one** "AHAL" comment, edited in place, and only when the score is at or above `commentThreshold` (30 by
+     default);
+   - after 3 rapid pushes, only the last head gets a report (older checks end `skipped`);
+   - p95 ≤ 90 s.
+6. Check the replay behaviour:
+   - "Redeliver" a delivery from the App's Advanced tab: it answers `200 duplicate`.
+   - Re-run the check from the PR: a new check, with the same prediction.
+
+## 5. Behaviour reference
+
+- **Supersede.** The API keeps the newest head per PR in Redis (`ahal:latest:<repoId>:<pr>`). It is updated by a
+  compare-and-set on `pull_request.updated_at`, so an out-of-order older delivery cannot roll it back. A newer head
+  removes the older waiting job. A running job checks the key before every GitHub write. A head superseded mid-run
+  closes its own check `skipped` and posts no report.
+- **Comment identity.** AHAL looks for the stored comment ID first, then for the hidden marker `<!-- ahal:report -->`
+  in the PR's comments, so a lost ID never creates a second comment. When a later push drops below the threshold, the
+  earlier comment is replaced by a short "risk is now below the threshold" note.
+- **Never fail the build.** The check is `neutral`. The exception is `required_high` mode with High risk, which gives
+  `action_required` with an **Acknowledge** button: an admin's click makes it `neutral` and writes `audit_log`. An
+  internal error completes the check `neutral` with a short note.
+- **Budget.** Past the repository's monthly compute minutes (`RepoSettings.budget`), analyses run structural-only (no
+  SCIP) with status `over_budget`.
+- **Uninstall.** The installation is marked deleted and its data is due for deletion in 30 days (the deletion job is
+  B9). Suspend and unsuspend pause and resume analysis.
