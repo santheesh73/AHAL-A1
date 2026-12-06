@@ -47,6 +47,8 @@ export interface SaveSnapshotInput {
   baseCommitSha?: string;
   /** The base snapshot if the caller already holds it (saves a reload). */
   base?: GraphSnapshot;
+  /** Built with SCIP that succeeded (true) or structural only (false); omitted → unknown. */
+  semantic?: boolean;
 }
 
 export interface SavedSnapshot {
@@ -70,6 +72,19 @@ interface SnapshotRow {
 
 const SNAPSHOT_COLUMNS =
   'id::int AS id, base_snapshot_id::int AS base_snapshot_id, chain_depth, commit_sha, symbol_count, edge_count, unresolved_count, snapshot_hash';
+
+/** Whether a snapshot of `commitSha` is stored, and how it was built (`semantic`, null when unknown). */
+export async function storedSnapshotInfo(
+  tx: TenantTx,
+  repoId: string,
+  commitSha: string,
+): Promise<{ semantic: boolean | null } | null> {
+  const { rows } = await tx.query<{ semantic: boolean | null }>(
+    'SELECT semantic FROM graph_snapshots WHERE repo_id = $1 AND commit_sha = $2',
+    [repoId, commitSha],
+  );
+  return rows[0] ? { semantic: rows[0].semantic } : null;
+}
 
 async function findSnapshot(
   tx: TenantTx,
@@ -164,8 +179,9 @@ export async function saveSnapshot(tx: TenantTx, input: SaveSnapshotInput): Prom
   const chainDepth = asDelta ? baseRow.chain_depth + 1 : 0;
   const { rows } = await tx.query<{ id: number }>(
     `INSERT INTO graph_snapshots
-       (repo_id, commit_sha, base_snapshot_id, chain_depth, symbol_count, edge_count, unresolved_count, snapshot_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id::int AS id`,
+       (repo_id, commit_sha, base_snapshot_id, chain_depth, symbol_count, edge_count, unresolved_count, snapshot_hash,
+        semantic)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::int AS id`,
     [
       repoId,
       snapshot.commitSha,
@@ -175,6 +191,7 @@ export async function saveSnapshot(tx: TenantTx, input: SaveSnapshotInput): Prom
       snapshot.edges.length,
       snapshot.edges.filter((e) => e.resolution === 'UNRESOLVED').length,
       snapshotHash(snapshot),
+      input.semantic ?? null,
     ],
   );
   const snapshotId = rows[0]!.id;

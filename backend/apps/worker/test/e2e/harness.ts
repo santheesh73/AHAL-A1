@@ -63,6 +63,8 @@ export async function startHarness(options: {
   scip: boolean;
   concurrency?: number;
   logLevel?: string;
+  /** Base indexes kept in the worker process (0: every analysis loads the stored base snapshot, as after a restart). */
+  baseCacheSize?: number;
 }): Promise<Harness> {
   const { repo } = options;
   const { privateKey } = generateKeyPairSync('rsa', {
@@ -139,7 +141,10 @@ export async function startHarness(options: {
       connection,
       workdir,
       remoteUrl: () => repo.upstream,
-      analyze: { scip: options.scip },
+      analyze: {
+        scip: options.scip,
+        ...(options.baseCacheSize === undefined ? {} : { baseCacheSize: options.baseCacheSize }),
+      },
     });
     pool = await startWorkers({
       connection,

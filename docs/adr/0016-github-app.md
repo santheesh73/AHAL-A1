@@ -127,7 +127,12 @@ B3's `RepoCheckout` is now backed by these mirrors, so `backfill-repo` and `mine
 2. Create the check, or reuse it on a retry.
 3. Fetch, then take `merge-base(base, head)` as the diff base (GitHub's three-dot diff).
 4. Run `analyzeRepo`:
-   - a per-process LRU of base indexes (`baseIndexed`, new option);
+   - the base index: the per-process LRU (`baseIndexed`, new option), else the stored snapshot of the base commit
+     (`storedBaseIndex`), else a fresh index. A fresh base is stored with `saveSnapshot` after the check and comment
+     are written, off the latency path; a failure to store it is logged and ignored;
+   - a stored base is used only when it was built the way this run asks: `graph_snapshots.semantic` is true for a
+     SCIP-resolved snapshot, false for structural (no SCIP, or SCIP failed). One snapshot is stored per commit, so a
+     structural base stored while over budget is re-indexed (not replaced) by later SCIP runs;
    - history strictly before the base from the B3 store (`historyAtBaseFromStore`, hard rule 5);
    - injected identities, status and links (new `report.meta` option).
 5. Set the status:
@@ -145,7 +150,8 @@ B3's `RepoCheckout` is now backed by these mirrors, so `backfill-repo` and `mine
   - new tables `pull_requests`, `analyses` (the E08 lifecycle) and `predictions` (immutable; unique per PR and input
     hash);
   - `prediction_graphs`, capped at 5,000 nodes;
-  - `repo_usage`, monthly compute in ms.
+  - `repo_usage`, monthly compute in ms;
+  - `graph_snapshots.semantic` (true SCIP, false structural, NULL when unknown: B2 rows and the CLI).
 
 ### 9. Shared history reader
 
@@ -158,7 +164,9 @@ reads only rows strictly before the base.
 `APP_PERMISSIONS` (`@ahal/github`) is the App's manifest: checks write, **pull requests write** (the PR comment;
 GitHub allows issue comments on a PR with either `issues: write` or `pull_requests: write`), contents, metadata,
 issues and actions read. The fake GitHub enforces it and the narrowed tokens, so a missing permission fails locally.
-The first plan listed pull requests as read-only, which would have made every comment a 403.
+The first plan listed pull requests as read-only, which would have made every comment a 403. Requesting
+`pull_requests: write` goes beyond the kickoff's permission list; **the owner approved it on 2026-12-06**. It is the
+narrower choice: `issues: write` would also allow editing issues.
 
 ## Consequences
 
@@ -169,8 +177,8 @@ The first plan listed pull requests as read-only, which would have made every co
   API was a fake that checks JWTs and tokens. The real-GitHub run is documented in `docs/github-app.md` §4 and left
   to the owner. The first real run may find shape mismatches.
 - **Mirrors use disk** (a full clone per repository); a cleanup policy is B9.
-- **Base snapshots are not persisted** by `analyze-pr`. The in-process cache covers repeated pushes; persisting
-  default-branch snapshots belongs to `index-commit`, which is still a stub.
+- **Base snapshots are stored by `analyze-pr`** on first use, so a cold base is indexed once per commit, not once
+  per worker process. Building default-branch snapshots on push belongs to `index-commit`, which is still a stub.
 - **GitHub issue lookups for fix tiers** (B3's online tier) are not wired into the App's mining yet: offline tiers
   only.
 

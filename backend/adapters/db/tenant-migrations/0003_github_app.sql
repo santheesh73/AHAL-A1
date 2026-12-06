@@ -11,6 +11,10 @@ ALTER TABLE repos
   -- First-parent commits on the default branch at the last backfill (< 500 → the low_history tier).
   ADD COLUMN commit_count integer;
 
+-- Base snapshots stored by analyze-pr (B6: "ensure a base snapshot exists, building it if missing"). TRUE: built with
+-- SCIP, which succeeded; FALSE: structural only; NULL: stored by a caller that did not say (the B2 CLI).
+ALTER TABLE graph_snapshots ADD COLUMN semantic boolean;
+
 CREATE TABLE pull_requests (
   id text PRIMARY KEY,
   repo_id text NOT NULL REFERENCES repos (id),

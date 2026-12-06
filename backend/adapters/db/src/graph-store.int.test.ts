@@ -18,6 +18,7 @@ import {
   migrateTenant,
   saveSnapshot,
   snapshotHash,
+  storedSnapshotInfo,
   upsertRepo,
   withTenant,
   type DbClient,
@@ -109,6 +110,22 @@ describe('graph store against Postgres 16', () => {
         expect(canonicalJson(loaded)).toBe(canonicalJson(snap));
       }
       expect(await loadSnapshot(tx, REPO.id, 'missing')).toBeNull();
+    });
+  });
+
+  it('records how a snapshot was built: semantic true, false, or null when not given', async () => {
+    const REPO4 = { id: 'repo_sem', fullName: 'acme/sem', defaultBranch: 'main' };
+    await withTenant(client, TENANT_A, async (tx) => {
+      await upsertRepo(tx, REPO4);
+      expect(await storedSnapshotInfo(tx, REPO4.id, 's0')).toBeNull();
+      await saveSnapshot(tx, { repoId: REPO4.id, snapshot: snapshot('s0', 0), semantic: true });
+      await saveSnapshot(tx, { repoId: REPO4.id, snapshot: snapshot('s1', 1), semantic: false });
+      await saveSnapshot(tx, { repoId: REPO4.id, snapshot: snapshot('s2', 2) });
+      expect(await storedSnapshotInfo(tx, REPO4.id, 's0')).toEqual({ semantic: true });
+      expect(await storedSnapshotInfo(tx, REPO4.id, 's1')).toEqual({ semantic: false });
+      expect(await storedSnapshotInfo(tx, REPO4.id, 's2')).toEqual({ semantic: null });
+      // Scoped to the repo.
+      expect(await storedSnapshotInfo(tx, REPO.id, 's0')).toBeNull();
     });
   });
 

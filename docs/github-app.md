@@ -13,7 +13,7 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App. U
 | --- | --- |
 | Webhook URL | `https://<api host>/webhooks/github` (S01) |
 | Webhook secret | a random 32+ byte string → `GITHUB_WEBHOOK_SECRET` (API) |
-| Repository permissions | **Checks: read & write** · **Pull requests: read & write** (the one PR comment: PR comments are issue comments, which GitHub allows with `pull_requests: write`) · **Contents: read** · **Metadata: read** · **Issues: read** · **Actions: read** (`workflow_run`, B8) |
+| Repository permissions | **Checks: read & write** · **Pull requests: read & write** (the one PR comment: PR comments are issue comments, which GitHub allows with `pull_requests: write`; approved by the owner on 2026-12-06, beyond the kickoff's read-only list) · **Contents: read** · **Metadata: read** · **Issues: read** · **Actions: read** (`workflow_run`, B8) |
 | Organization / account permissions | none |
 | Subscribe to events | Check run · Pull request · Push · Workflow run · Deployment status (installation events are always delivered) |
 | Where can it be installed | Only on this account, for the beta |
@@ -142,6 +142,8 @@ This is acceptance criterion 1 against real GitHub; B6 measured it only locally.
   `action_required` with an **Acknowledge** button: a click by someone with write access makes it `neutral` and
   writes `audit_log`, once. An internal error completes the check `neutral` with a short note; a check is never left
   `in_progress`.
+- **Base index.** The first PR on a base commit indexes it and stores the snapshot (graph facts only, no source
+  text); later PRs on that base, in any worker, load it. A structural snapshot (no SCIP) is not reused for a SCIP run.
 - **Budget.** Past the repository's monthly compute minutes (`RepoSettings.budget`), analyses run structural-only (no
   SCIP) with status `over_budget`.
 - **Uninstall.** The repository mirrors are deleted at once. The installation is marked deleted and its stored data is

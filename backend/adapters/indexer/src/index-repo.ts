@@ -89,6 +89,37 @@ export interface IndexedRepo {
 
 const now = () => performance.now();
 
+/**
+ * A base index rebuilt from a stored snapshot (B6: the base snapshot is built once and stored). `analyzeRepo` reads
+ * only a base index's snapshot, its file list and its SCIP status, so that is all this carries: the layout has the
+ * files at the commit (no workspace packages or aliases; the head's own layout is read from its checkout) and the
+ * timings are zero (nothing was indexed).
+ */
+export function storedBaseIndex(input: {
+  snapshot: GraphSnapshot;
+  /** Every tracked file at the commit, sorted (`listFiles`). */
+  files: string[];
+  /** Whether SCIP was used for it, and succeeded. */
+  semantic: boolean;
+}): IndexedRepo {
+  const { snapshot } = input;
+  return {
+    snapshot,
+    layout: { files: input.files, workspacePackages: [], aliases: [] },
+    timings: { layoutMs: 0, installMs: 0, scipMs: 0, readMs: 0, parseMs: 0, totalMs: 0 },
+    stats: {
+      sourceFiles: new Set(snapshot.symbols.map((x) => x.file)).size,
+      tooLarge: 0,
+      scipRan: input.semantic,
+      scipOk: input.semantic,
+      scipDocuments: 0,
+      symbols: snapshot.symbols.length,
+      edges: snapshot.edges.length,
+      unresolvedEdges: snapshot.edges.filter((e) => e.resolution === 'UNRESOLVED').length,
+    },
+  };
+}
+
 export async function readLayout(dir: string, commit: string): Promise<RepoLayout> {
   const files = await listFiles(dir, commit);
   const customConditions = await discoverCustomConditions(dir, files);

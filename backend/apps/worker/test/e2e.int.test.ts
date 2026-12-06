@@ -127,7 +127,8 @@ describe('GitHub App end to end (local)', () => {
       githubRepoId: 5_550_001,
       defaultBranch: 'main',
     };
-    h = await startHarness({ repo, scip: false });
+    // No in-process base cache: after the first analysis of a base, every push loads the stored base snapshot.
+    h = await startHarness({ repo, scip: false, baseCacheSize: 0 });
     await h.installAndBackfill(WAIT);
   }, 180_000);
 
@@ -166,6 +167,57 @@ describe('GitHub App end to end (local)', () => {
     expect(check.conclusion).toBe('neutral');
     expect(check.title).toMatch(/risk · \d+\/100/);
     expect(commentsOf(LOW_PR)).toHaveLength(0);
+  });
+
+  it('the base is indexed once, stored, and a stored base gives the same prediction as a fresh index', async () => {
+    const prId = pullRequestIdOf(repo.githubRepoId, LOW_PR);
+    await h.drain('analyze-pr', WAIT); // the snapshot is stored after the check and comment
+    const stored = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query<{ semantic: boolean | null }>(
+        'SELECT semantic FROM graph_snapshots WHERE commit_sha = $1',
+        [r.base],
+      ),
+    );
+    expect(stored.rows).toEqual([{ semantic: false }]); // scip off in this harness: structural
+    const before = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query<{ id: string; timings: Record<string, number> }>(
+        `SELECT p.id, a.timings FROM predictions p JOIN analyses a ON a.prediction_id = p.id
+         WHERE p.pr_id = $1 AND p.head_sha = $2`,
+        [prId, r.docsHead],
+      ),
+    );
+    expect(before.rows).toHaveLength(1);
+    expect(before.rows[0]!.timings.baseIndexMs).toBeGreaterThan(0); // first analysis: indexed fresh
+    // Re-run the same head: the base now comes from the store (no cache in this harness).
+    const check = h.gh.checkRuns.find((c) => c.headSha === r.docsHead)!;
+    expect(
+      await h.deliver(
+        'check_run',
+        checkRunPayload(repo, {
+          action: 'rerequested',
+          checkRunId: check.id,
+          headSha: r.docsHead,
+          prNumber: LOW_PR,
+          baseSha: r.base,
+        }),
+      ),
+    ).toBe(202);
+    await h.drain('analyze-pr', WAIT);
+    const after = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query<{ id: string; timings: Record<string, number> }>(
+        `SELECT p.id, a.timings FROM predictions p JOIN analyses a ON a.prediction_id = p.id
+         WHERE p.pr_id = $1 AND p.head_sha = $2`,
+        [prId, r.docsHead],
+      ),
+    );
+    // Same inputs, same inputHash, same prediction ID: the stored base is equivalent to the fresh index.
+    expect(after.rows.map((x) => x.id)).toEqual(before.rows.map((x) => x.id));
+    expect(after.rows[0]!.timings.baseIndexMs).toBe(0);
+    expect(after.rows[0]!.timings.baseLoadMs).toBeGreaterThanOrEqual(0);
+    const snapshots = await withTenant(h.db, h.tenant, (tx) =>
+      tx.query('SELECT 1 FROM graph_snapshots WHERE commit_sha = $1', [r.base]),
+    );
+    expect(snapshots.rows).toHaveLength(1);
   });
 
   it('pushes get a check each and one comment, edited in place', async () => {

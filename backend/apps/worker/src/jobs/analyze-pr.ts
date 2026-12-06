@@ -22,11 +22,14 @@ import {
   computeMsThisMonth,
   installationIdFor,
   isSuspended,
+  loadSnapshot,
   repoState,
   savePrediction,
+  saveSnapshot,
   setAnalysis,
   setCheckConclusion,
   setCommentId,
+  storedSnapshotInfo,
   upsertPullRequest,
   withTenant,
   type DbClient,
@@ -48,7 +51,7 @@ import {
   historyInputOf,
   loadHistoryState,
 } from '@ahal/history';
-import { analyzeRepo, type IndexedRepo } from '@ahal/indexer';
+import { analyzeRepo, listFiles, storedBaseIndex, type IndexedRepo } from '@ahal/indexer';
 import type { Logger } from '@ahal/observability';
 import {
   JOB_PAYLOADS,
@@ -88,6 +91,8 @@ export type AnalyzePrResult =
       /** Webhook receipt → check completed. */
       latencyMs: number;
       timings: Record<string, number>;
+      /** Where the base index came from. */
+      baseSource: 'cache' | 'store' | 'indexed';
     }
   | { status: 'superseded' | 'skipped'; reason: string }
   | { status: 'failed'; error: string };
@@ -332,7 +337,28 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         ...(overBudget ? [OVER_BUDGET_WARNING] : []),
       ];
 
-      const cachedBase = baseCache.get(cacheKey);
+      // The base index: this process's cache, else the stored snapshot (built the same way: semantic or not), else
+      // indexed now and stored after the check and comment are written (B6: "ensure a base snapshot exists").
+      let baseSource: 'cache' | 'store' | 'indexed' = 'indexed';
+      let cachedBase = baseCache.get(cacheKey);
+      let baseLoadMs = 0;
+      if (cachedBase) baseSource = 'cache';
+      else {
+        const t0 = performance.now();
+        const stored = await withTenant(db, tenant, async (tx) => {
+          const info = await storedSnapshotInfo(tx, repoId, base);
+          return info?.semantic === scip ? loadSnapshot(tx, repoId, base) : null;
+        });
+        if (stored) {
+          cachedBase = storedBaseIndex({
+            snapshot: stored,
+            files: await listFiles(path, base),
+            semantic: scip,
+          });
+          baseSource = 'store';
+          baseLoadMs = Math.round(performance.now() - t0);
+        }
+      }
       const result = await analyzeRepo({
         repo: path,
         base,
@@ -383,8 +409,9 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const analyzeMs = Math.round(performance.now() - started);
       const timings = {
         fetchMs: Math.round(fetchMs),
-        // 0 when the base index came from this process's cache.
+        // 0 when the base index came from this process's cache or the stored snapshot (baseLoadMs).
         baseIndexMs: cachedBase ? 0 : Math.round(result.timings.baseIndex.totalMs),
+        baseLoadMs,
         headIndexMs: Math.round(result.timings.headIndex.totalMs),
         impactMs: Math.round(result.timings.impactMs),
         reportMs: Math.round(result.timings.reportMs),
@@ -433,6 +460,18 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         log.error({ err: e instanceof Error ? e.message : String(e) }, 'comment update failed');
       }
 
+      // Store a freshly built base for later pushes and other workers. Off the latency path; a failure (or another
+      // job storing the same base first) is logged, not fatal.
+      if (baseSource === 'indexed') {
+        const semantic = scip && result.stats.base.scipRan && result.stats.base.scipOk;
+        await withTenant(db, tenant, async (tx) => {
+          if (await storedSnapshotInfo(tx, repoId, base)) return;
+          await saveSnapshot(tx, { repoId, snapshot: result.baseIndexed.snapshot, semantic });
+        }).catch((e: unknown) =>
+          log.warn({ err: e instanceof Error ? e.message : String(e) }, 'base snapshot not stored'),
+        );
+      }
+
       log.info(
         {
           predictionId: id,
@@ -441,6 +480,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
           newPrediction,
           comment,
           latencyMs,
+          baseSource,
           ...timings,
         },
         'analysis completed',
@@ -453,6 +493,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         comment,
         latencyMs,
         timings,
+        baseSource,
       };
     } catch (e) {
       const attempts = job.opts.attempts ?? 1;
