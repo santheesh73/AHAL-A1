@@ -137,13 +137,14 @@ export async function readLatestHead(
 }
 
 // Compare-and-set: advance only when the new delivery is not older than the stored one, so an out-of-order
-// delivery can never roll the PR back. Returns the previous head SHA (or "") when it advanced, nil when it did not.
+// delivery can never roll the PR back. Returns the previous head SHA (or "") when it advanced, "=" when the head is
+// already the stored one, nil when the delivery is older.
 const ADVANCE_LATEST = `
 local cur = redis.call('GET', KEYS[1])
 if cur then
   local ok, v = pcall(cjson.decode, cur)
   if ok and type(v) == 'table' and v.updatedAt and v.updatedAt > ARGV[2] then return nil end
-  if ok and type(v) == 'table' and v.sha == ARGV[1] then return nil end
+  if ok and type(v) == 'table' and v.sha == ARGV[1] then return '=' end
   redis.call('SET', KEYS[1], cjson.encode({ sha = ARGV[1], updatedAt = ARGV[2] }), 'EX', ARGV[3])
   if ok and type(v) == 'table' and v.sha then return v.sha end
   return ''
@@ -155,9 +156,13 @@ return ''
 /** Latest-head keys live 30 days after the last push. */
 const LATEST_TTL_S = 30 * 24 * 3600;
 
+export type AdvanceResult =
+  { advanced: false; reason: 'stale' | 'current' } | { advanced: true; previous: string | null };
+
 /**
- * Records `head` as the PR's newest head unless a newer delivery already did. Returns
- * `{ advanced: false }` for a stale or repeated delivery, else the head it replaced (null if none).
+ * Records `head` as the PR's newest head unless a newer delivery already did. Returns `{ advanced: false }` with
+ * `stale` (an older delivery: drop it) or `current` (this head is already the newest: enqueueing again is safe, the
+ * job ID dedupes), else the head it replaced (null if none).
  * `updatedAt` must be ISO 8601 UTC with the same precision for every delivery (GitHub sends `…Z` seconds), so the
  * string comparison is chronological.
  */
@@ -166,7 +171,7 @@ export async function advanceLatestHead(
   repoId: string,
   prNumber: number,
   head: LatestHead,
-): Promise<{ advanced: false } | { advanced: true; previous: string | null }> {
+): Promise<AdvanceResult> {
   const r = (await redis.eval(
     ADVANCE_LATEST,
     1,
@@ -175,7 +180,8 @@ export async function advanceLatestHead(
     head.updatedAt,
     LATEST_TTL_S,
   )) as string | null;
-  if (r === null) return { advanced: false };
+  if (r === null) return { advanced: false, reason: 'stale' };
+  if (r === '=') return { advanced: false, reason: 'current' };
   return { advanced: true, previous: r === '' ? null : r };
 }
 

@@ -1,12 +1,14 @@
-// S01 POST /webhooks/github — raw-body HMAC check, then accept (202) or ignore (204).
-// Dedup by delivery ID and enqueueing are milestone B6.
-import type { FastifyInstance } from 'fastify';
+// S01 POST /webhooks/github — raw-body HMAC check, then ignore (204), or dedupe by delivery ID and enqueue (202).
+// No database work here: the handler only touches Redis, so it answers well within GitHub's limits (B6, ADR 0016).
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 
 import type { ApiConfig } from '@ahal/config';
 import { endpointById, HANDLED_WEBHOOK_EVENTS } from '@ahal/contracts';
 import { verifyWebhookSignature } from '@ahal/github';
 
 import { sendProblem } from '../problem.js';
+import { planWebhook, prIdOfJob, WebhookPayloadError, type PlannedJob } from '../webhooks/plan.js';
+import type { WebhookSink } from '../webhooks/sink.js';
 
 const MAX_PAYLOAD_BYTES = 25 * 1024 * 1024; // GitHub caps webhook payloads at 25 MB.
 
@@ -33,10 +35,52 @@ export function isHandledEvent(event: string, payload: Payload, githubAppId?: st
 
 const header = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
+export interface WebhookDeps {
+  sink: WebhookSink;
+  /** Epoch ms; injectable for tests. */
+  now?: () => number;
+}
+
+type EnqueueOutcome = { queue: string; jobId: string; result: 'enqueued' | 'stale' };
+
+/**
+ * Enqueue one planned job. A push's analyze-pr first advances the PR's latest head (compare-and-set on
+ * `pull_request.updated_at`): an out-of-order older delivery is dropped, and a newer head removes the older head's
+ * waiting job. A re-run is enqueued only while its head is still the latest.
+ */
+async function enqueueJob(
+  sink: WebhookSink,
+  job: PlannedJob,
+  log: FastifyBaseLogger,
+): Promise<EnqueueOutcome> {
+  const out = { queue: job.queue, jobId: job.jobId };
+  if (job.latest) {
+    const { repoId, prNumber, head } = job.latest;
+    const r = await sink.advanceLatest(repoId, prNumber, head);
+    if (!r.advanced && r.reason === 'stale') return { ...out, result: 'stale' };
+    await sink.enqueue(job);
+    if (r.advanced && r.previous && r.previous !== head.sha) {
+      const previousJob = job.jobId.replace(head.sha, r.previous);
+      const removed = await sink.removeWaiting(job.queue, previousJob);
+      log.info({ pr: prIdOfJob(job), superseded: r.previous, removed }, 'older head superseded');
+    }
+    return { ...out, result: 'enqueued' };
+  }
+  if (job.onlyIfLatest) {
+    const { repoId, prNumber, sha } = job.onlyIfLatest;
+    const latest = await sink.readLatest(repoId, prNumber);
+    if (latest && latest.sha !== sha) return { ...out, result: 'stale' };
+  }
+  await sink.enqueue(job);
+  return { ...out, result: 'enqueued' };
+}
+
 export async function registerWebhookRoutes(
   app: FastifyInstance,
   config: ApiConfig,
+  deps?: WebhookDeps,
 ): Promise<void> {
+  const now = deps?.now ?? Date.now;
   await app.register((scope, _options, done) => {
     // Keep the raw body: the signature covers the exact bytes GitHub sent.
     scope.removeContentTypeParser('application/json');
@@ -55,7 +99,9 @@ export async function registerWebhookRoutes(
           response: {
             200: endpointById.S01.responses[200].schema,
             202: endpointById.S01.responses[202].schema,
+            400: endpointById.S01.responses[400].schema,
             401: endpointById.S01.responses[401].schema,
+            503: endpointById.S01.responses[503].schema,
           },
         },
       },
@@ -88,10 +134,50 @@ export async function registerWebhookRoutes(
           // 204 has no body, so it has no response schema; widen the typed status union.
           return reply.code(204 as never).send();
         }
-        // TODO(B6): deduplicate by X-GitHub-Delivery (kept 7 days → 200 { duplicate: true }) and enqueue
-        // analyze-pr / backfill-repo / index-commit / mine-history / ingest-ci via @ahal/queues.
-        log.info('webhook accepted');
-        return reply.code(202).send({ accepted: true as const, deliveryId });
+        const receivedAt = now();
+        if (!deps) {
+          // No queue wired (contract tests, API_SERVE_MOCKS): verify and acknowledge only.
+          log.info('webhook accepted (no queue configured)');
+          return reply.code(202).send({ accepted: true as const, deliveryId });
+        }
+
+        let plan;
+        try {
+          plan = planWebhook(event, payload, deliveryId, receivedAt);
+        } catch (e) {
+          if (!(e instanceof WebhookPayloadError)) throw e;
+          log.warn({ err: e.message }, 'webhook payload rejected');
+          return sendProblem(reply, 'bad_request', e.message);
+        }
+        if (plan.kind === 'ignore') {
+          log.info({ reason: plan.reason }, 'webhook ignored');
+          return reply.code(204 as never).send();
+        }
+
+        const { sink } = deps;
+        let claimed = false;
+        try {
+          claimed = await sink.claimDelivery(deliveryId);
+          if (!claimed) {
+            log.info('webhook duplicate delivery');
+            return reply.code(200).send({ duplicate: true as const, deliveryId });
+          }
+          const outcomes: EnqueueOutcome[] = [];
+          // Sequential: a PR's jobs share its latest-head key, and the order keeps logs readable.
+          for (const job of plan.jobs) outcomes.push(await enqueueJob(sink, job, log));
+          log.info({ jobs: outcomes, note: plan.note }, 'webhook accepted');
+          return await reply.code(202).send({ accepted: true as const, deliveryId });
+        } catch (e) {
+          // Redis or the queue is down: forget the delivery so GitHub's redelivery is processed, and say so.
+          if (claimed) await sink.releaseDelivery(deliveryId).catch(() => undefined);
+          log.error({ err: e instanceof Error ? e.message : String(e) }, 'webhook enqueue failed');
+          reply.header('retry-after', '60');
+          return sendProblem(
+            reply,
+            'unavailable',
+            'The job queue is unavailable; redeliver later.',
+          );
+        }
       },
     );
     done();

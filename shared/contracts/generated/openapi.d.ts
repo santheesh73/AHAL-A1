@@ -2431,8 +2431,30 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description bad_request — missing X-GitHub-Event / X-GitHub-Delivery or a body that is not JSON */
+            400: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description invalid_signature */
             401: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — the queue is down; GitHub redelivers the event */
+            503: {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;

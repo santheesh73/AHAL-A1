@@ -470,7 +470,11 @@ export const endpoints = [
       200: json('Already processed (duplicate delivery).', WebhookDuplicateSchema),
       202: json('Accepted and queued.', WebhookAcceptedSchema),
       204: { description: 'Valid signature, event ignored.' },
+      400: problem(
+        'bad_request — missing X-GitHub-Event / X-GitHub-Delivery or a body that is not JSON',
+      ),
       401: problem('invalid_signature'),
+      503: problem('unavailable — the queue is down; GitHub redelivers the event'),
     },
     mockStates: [],
     milestone: 'B6',

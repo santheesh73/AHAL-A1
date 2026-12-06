@@ -13,7 +13,7 @@ import { registerSecurity } from './plugins/security.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerDocsRoutes } from './routes/docs.js';
 import { registerSystemRoutes, type ReadinessCheck } from './routes/system.js';
-import { registerWebhookRoutes } from './routes/webhooks.js';
+import { registerWebhookRoutes, type WebhookDeps } from './routes/webhooks.js';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -27,6 +27,8 @@ export interface BuildAppOptions {
   logger: Logger;
   checks: { postgres: ReadinessCheck; redis: ReadinessCheck };
   metrics?: Metrics;
+  /** S01's Redis sink (dedupe, supersede, queues). Without it the webhook verifies and acknowledges only. */
+  webhooks?: WebhookDeps;
 }
 
 export async function buildApp({
@@ -34,6 +36,7 @@ export async function buildApp({
   logger,
   checks,
   metrics = createMetrics('api'),
+  webhooks,
 }: BuildAppOptions): Promise<FastifyInstance> {
   if (config.API_SERVE_MOCKS && config.NODE_ENV === 'production')
     throw new Error('API_SERVE_MOCKS is refused in production');
@@ -73,7 +76,7 @@ export async function buildApp({
     app.log.warn({ endpoints: [...mocks.keys()] }, 'API_SERVE_MOCKS=true: serving contract mocks');
 
   registerSystemRoutes(app, { config, metrics, checks });
-  await registerWebhookRoutes(app, config);
+  await registerWebhookRoutes(app, config, webhooks);
   if (config.NODE_ENV !== 'production') await registerDocsRoutes(app);
   registerDashboardRoutes(app, mocks);
 

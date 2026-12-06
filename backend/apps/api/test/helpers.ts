@@ -2,6 +2,7 @@ import { loadApiConfig } from '@ahal/config';
 import { createLogger } from '@ahal/observability';
 
 import { buildApp } from '../src/app.js';
+import type { WebhookDeps } from '../src/routes/webhooks.js';
 
 export const WEBHOOK_SECRET = 'test-webhook-secret';
 
@@ -23,6 +24,7 @@ export async function buildTestApp(
     env?: Record<string, string>;
     postgres?: () => Promise<void>;
     redis?: () => Promise<void>;
+    webhooks?: WebhookDeps;
   } = {},
 ) {
   const config = loadApiConfig({ ...testEnv, ...options.env });
@@ -30,6 +32,7 @@ export async function buildTestApp(
     config,
     logger: createLogger({ name: 'test', level: 'silent' }),
     checks: { postgres: options.postgres ?? ok, redis: options.redis ?? ok },
+    ...(options.webhooks ? { webhooks: options.webhooks } : {}),
   });
   await app.ready();
   return app;

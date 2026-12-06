@@ -1,0 +1,89 @@
+{
+  "action": "synchronize",
+  "number": 1347,
+  "pull_request": {
+    "url": "https://api.github.com/repos/octo-org/hello-world/pulls/1347",
+    "id": 1,
+    "number": 1347,
+    "state": "open",
+    "draft": false,
+    "title": "Add retry to checkout",
+    "user": {
+      "login": "octocat",
+      "id": 1,
+      "type": "User"
+    },
+    "created_at": "2026-12-01T10:00:00Z",
+    "updated_at": "2026-12-01T10:05:00Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merged": false,
+    "head": {
+      "label": "octo-org:feature",
+      "ref": "feature",
+      "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "repo": {
+        "id": 1296269,
+        "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+        "name": "hello-world",
+        "full_name": "octo-org/hello-world",
+        "private": true,
+        "owner": {
+          "login": "octo-org",
+          "id": 9919,
+          "type": "Organization"
+        },
+        "html_url": "https://github.com/octo-org/hello-world",
+        "default_branch": "main",
+        "clone_url": "https://github.com/octo-org/hello-world.git"
+      }
+    },
+    "base": {
+      "label": "octo-org:main",
+      "ref": "main",
+      "sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "repo": {
+        "id": 1296269,
+        "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+        "name": "hello-world",
+        "full_name": "octo-org/hello-world",
+        "private": true,
+        "owner": {
+          "login": "octo-org",
+          "id": 9919,
+          "type": "Organization"
+        },
+        "html_url": "https://github.com/octo-org/hello-world",
+        "default_branch": "main",
+        "clone_url": "https://github.com/octo-org/hello-world.git"
+      }
+    },
+    "html_url": "https://github.com/octo-org/hello-world/pull/1347"
+  },
+  "repository": {
+    "id": 1296269,
+    "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+    "name": "hello-world",
+    "full_name": "octo-org/hello-world",
+    "private": true,
+    "owner": {
+      "login": "octo-org",
+      "id": 9919,
+      "type": "Organization"
+    },
+    "html_url": "https://github.com/octo-org/hello-world",
+    "default_branch": "main",
+    "clone_url": "https://github.com/octo-org/hello-world.git"
+  },
+  "installation": {
+    "id": 42,
+    "node_id": "MDIzOkludGVncmF0aW9uSW5zdGFsbGF0aW9uNDI="
+  },
+  "sender": {
+    "login": "octocat",
+    "id": 1,
+    "type": "User"
+  },
+  "before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "after": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}

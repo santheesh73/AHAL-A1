@@ -935,7 +935,9 @@ Not used by the web app. Documented so both agents share one picture.
 - `202` `{ "accepted": true, "deliveryId": "…" }` — queued
 - `200` `{ "duplicate": true, "deliveryId": "…" }` — already processed
 - `204` — valid signature, event ignored
+- `400 bad_request` — `X-GitHub-Event` or `X-GitHub-Delivery` missing, or the body is not JSON
 - `401 invalid_signature`
+- `503 unavailable` — the queue could not take the job; the delivery is not marked as processed, so a redelivery is handled
 
 The handler must respond within 2 seconds; all work happens in the worker.
 
@@ -1018,4 +1020,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.0 | 2026-11-29 | Initial contract: E01–E16, S01–S04 |
 | 1.1 | 2026-11-29 | Paths updated for the `frontend/` · `backend/` · `shared/` repo layout; no API changes |
 | 1.2 | 2026-11-29 | Fixture envelope documented; 501 not_implemented added; all mocks ready |
-| 1.3 | 2026-12-06 | S01 handles `check_run.requested_action` (Acknowledge in `required_high` mode); additive, no schema change |
+| 1.3 | 2026-12-06 | S01 handles `check_run.requested_action` (Acknowledge in `required_high` mode); S01 documents its `400 bad_request` and `503 unavailable` responses. Additive |

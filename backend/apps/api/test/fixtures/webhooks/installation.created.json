@@ -1,0 +1,35 @@
+{
+  "action": "created",
+  "installation": {
+    "id": 42,
+    "account": {
+      "login": "octo-org",
+      "id": 9919,
+      "type": "Organization"
+    },
+    "repository_selection": "selected",
+    "permissions": {
+      "checks": "write",
+      "contents": "read",
+      "metadata": "read",
+      "pull_requests": "read",
+      "issues": "read",
+      "actions": "read"
+    },
+    "events": ["pull_request", "push", "check_run"]
+  },
+  "repositories": [
+    {
+      "id": 1296269,
+      "node_id": "MDEwOlJlcG9zaXRvcnkxMjk2MjY5",
+      "name": "hello-world",
+      "full_name": "octo-org/hello-world",
+      "private": true
+    }
+  ],
+  "sender": {
+    "login": "octocat",
+    "id": 1,
+    "type": "User"
+  }
+}

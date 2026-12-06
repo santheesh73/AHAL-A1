@@ -1,0 +1,26 @@
+{
+  "action": "added",
+  "installation": {
+    "id": 42,
+    "account": {
+      "login": "octo-org",
+      "id": 9919,
+      "type": "Organization"
+    }
+  },
+  "repository_selection": "selected",
+  "repositories_added": [
+    {
+      "id": 1296270,
+      "name": "spoon-knife",
+      "full_name": "octo-org/spoon-knife",
+      "private": false
+    }
+  ],
+  "repositories_removed": [],
+  "sender": {
+    "login": "octocat",
+    "id": 1,
+    "type": "User"
+  }
+}

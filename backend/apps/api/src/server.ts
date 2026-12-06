@@ -5,6 +5,7 @@ import { createLogger, initTelemetry } from '@ahal/observability';
 import { createRedisConnection } from '@ahal/queues';
 
 import { buildApp } from './app.js';
+import { createRedisWebhookSink } from './webhooks/sink.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -30,7 +31,8 @@ const telemetry = await initTelemetry({
 });
 
 const db = createDb(config.DATABASE_URL);
-// Readiness probe connection: fail fast while Redis is down, reconnect automatically when it returns.
+// One Redis connection for the readiness probe, webhook dedupe and the job queues: fail fast while Redis is down (the
+// webhook answers 503 and GitHub's redelivery is handled later), reconnect automatically when it returns.
 const redis = createRedisConnection(config.REDIS_URL, {
   maxRetriesPerRequest: 1,
   enableOfflineQueue: false,
@@ -46,6 +48,7 @@ redis.on('ready', () => {
   redisDown = false;
 });
 redis.connect().catch(() => undefined);
+const webhookSink = createRedisWebhookSink(redis);
 
 const app = await buildApp({
   config,
@@ -56,6 +59,7 @@ const app = await buildApp({
       await redis.ping();
     },
   },
+  webhooks: { sink: webhookSink },
 });
 
 let shuttingDown = false;
@@ -69,6 +73,7 @@ async function shutdown(signal: string) {
   }, SHUTDOWN_TIMEOUT_MS).unref();
   try {
     await app.close();
+    await webhookSink.close();
     await db.close();
     redis.disconnect();
     await telemetry.shutdown();
