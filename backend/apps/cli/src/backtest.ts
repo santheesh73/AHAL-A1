@@ -287,7 +287,7 @@ export async function runBacktest(
   };
   log(
     `${repo.name}: ${sample.eligible} PRs in the ${split} window, ${sample.labelled} labelled, replaying ${sample.prs.length} ` +
-      `(${meta.official ? 'official' : `exploratory: ${prereg.reason ?? 'not frozen'}`})`,
+      `(${meta.official ? 'official' : `exploratory: ${prereg.reason ?? 'no --official flag'}`})`,
   );
 
   const runner = mutationSample > 0 ? await deps.mutation() : null;

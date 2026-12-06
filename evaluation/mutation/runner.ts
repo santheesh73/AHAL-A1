@@ -70,7 +70,7 @@ export const pmCommands = (pm: Pm, workspace = false) => {
       pm === 'pnpm'
         ? ['add', '-D', ...(workspace ? ['-w'] : []), '--ignore-scripts', ...STRYKER_PACKAGES]
         : pm === 'yarn'
-          ? ['add', '-D', ...STRYKER_PACKAGES]
+          ? ['add', '-D', '--mode=skip-build', ...STRYKER_PACKAGES]
           : pm === 'yarn1'
             ? ['add', '-D', ...(workspace ? ['-W'] : []), '--ignore-scripts', ...STRYKER_PACKAGES]
             : ['install', '-D', '--ignore-scripts', ...STRYKER_PACKAGES],
@@ -228,7 +228,16 @@ export async function runT1(
       durations: durations && Object.keys(durations).length > 0 ? durations : null,
     });
   } finally {
-    await git(['worktree', 'remove', '--force', wt]);
+    // A monorepo's node_modules can take minutes to delete; if git cannot remove the worktree, delete the
+    // directory and prune the clone's worktree list so no stale entry or disk use is left behind.
+    const removed = await exec('git', ['-C', input.clone, 'worktree', 'remove', '--force', wt], {
+      cwd: input.clone,
+      timeoutMs: 600_000,
+    });
+    if (removed.code !== 0) {
+      await exec('rm', ['-rf', wt], { cwd: input.clone, timeoutMs: 600_000 });
+      await git(['worktree', 'prune']);
+    }
   }
 }
 

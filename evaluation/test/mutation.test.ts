@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { GraphEdge, GraphSnapshot, GraphSymbol } from '@ahal/core-graph';
 
-import { nodeExec, nodeFs } from '../mutation/exec.js';
+import { childEnv, nodeExec, nodeFs } from '../mutation/exec.js';
 import {
   mutateRanges,
   parseMutationReport,
@@ -290,6 +290,15 @@ describe('runT1', () => {
     });
     expect(noLock.calls.at(-1)).toContain('worktree remove');
 
+    // git cannot remove the worktree (for example a slow node_modules delete): delete it and prune
+    const stuck = harness({}, { 'worktree remove': { code: 1, stderr: 'timeout' } });
+    await stuck.run();
+    expect(stuck.calls.slice(-3)).toEqual([
+      `git -C /clone worktree remove --force ${wt}`,
+      `rm -rf ${wt}`,
+      'git -C /clone worktree prune',
+    ]);
+
     const install = harness(
       { [`${wt}/yarn.lock`]: '', [`${wt}/package.json`]: '{"packageManager":"yarn@4.5.0"}' },
       {
@@ -353,7 +362,17 @@ describe('runT1', () => {
       'corepack',
       ['yarn', 'install', '--immutable', '--mode=skip-build'],
     ]);
-    expect(pmCommands('yarn').addStryker[1].slice(0, 3)).toEqual(['yarn', 'add', '-D']);
+    expect(pmCommands('yarn').addStryker).toEqual([
+      'corepack',
+      [
+        'yarn',
+        'add',
+        '-D',
+        '--mode=skip-build',
+        '@stryker-mutator/core@10.1.1',
+        '@stryker-mutator/vitest-runner@10.1.1',
+      ],
+    ]);
     expect(pmCommands('yarn1', true).addStryker[1].slice(0, 4)).toEqual([
       'yarn',
       'add',
@@ -434,5 +453,29 @@ describe('redact', () => {
     expect(redact(msg, ['/w/root/t1-abc', '/w/root'])).toBe(
       'ERROR Failed to load <worktree>/src/a.test.ts',
     );
+  });
+});
+
+describe('childEnv', () => {
+  it('passes tool, registry and proxy variables, never credentials', () => {
+    const env = childEnv(
+      {
+        PATH: '/bin',
+        HOME: '/h',
+        COREPACK_NPM_REGISTRY: 'https://registry.npmjs.org',
+        HTTPS_PROXY: 'http://proxy',
+        DATABASE_URL: 'postgres://secret',
+        GITHUB_TOKEN: 'ghp_x',
+        AWS_SECRET_ACCESS_KEY: 'k',
+      },
+      { CI: '1' },
+    );
+    expect(env).toEqual({
+      PATH: '/bin',
+      HOME: '/h',
+      COREPACK_NPM_REGISTRY: 'https://registry.npmjs.org',
+      HTTPS_PROXY: 'http://proxy',
+      CI: '1',
+    });
   });
 });

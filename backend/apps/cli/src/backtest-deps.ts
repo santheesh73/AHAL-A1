@@ -1,4 +1,5 @@
 // Real dependencies of `ahal backtest`, loaded on first use (the indexer's wasm runtime, Postgres only with --store).
+import { rmdirSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +28,14 @@ export function loadBacktestDeps(): Promise<BacktestDeps> {
     mutation: async (): Promise<MutationRunner> => {
       const bench = await import('@ahal/bench');
       const workRoot = await mkdtemp(join(process.env.AHAL_T1_WORKDIR ?? tmpdir(), 'ahal-t1-'));
+      // Each PR's worktree is removed after its run; the empty work root goes when the CLI exits.
+      process.once('exit', () => {
+        try {
+          rmdirSync(workRoot);
+        } catch {
+          // not empty (a worktree could not be removed) or already gone
+        }
+      });
       return ({ clone, pr, result }) =>
         bench.runT1(
           {
