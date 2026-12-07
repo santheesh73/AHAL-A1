@@ -545,6 +545,19 @@ describe('E01–E16 live against the mock world', () => {
     ).toEqual(['repo_0000000002']);
   });
 
+  it('authorisation within one installation: a repo the user cannot read is 404, its neighbours are not', async () => {
+    // mobile-app is in the mock user's installation, but the user has no access to it.
+    for (const path of ['', '/overview', '/prs', '/prs/1', '/accuracy', '/settings'])
+      expect((await get(`/repos/${MOBILE}${path}`)).statusCode, path).toBe(404);
+    // Taking storefront away hides its predictions too; billing stays visible.
+    await access({ [STOREFRONT]: null });
+    expect((await get('/predictions/pred_01JDA1P9Q8')).statusCode).toBe(404);
+    expect((await get(`/repos/${STOREFRONT}`)).statusCode).toBe(404);
+    expect((await get(`/repos/${BILLING}`)).statusCode).toBe(200);
+    await access();
+    expect((await get('/predictions/pred_01JDA1P9Q8')).statusCode).toBe(200);
+  });
+
   it('rate-limits to 600 requests a minute', async () => {
     let last = 0;
     for (let i = 0; i < 601; i++)
