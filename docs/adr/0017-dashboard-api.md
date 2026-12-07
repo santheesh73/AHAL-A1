@@ -34,9 +34,9 @@ endpoints need:
 - The App issues expiring user tokens (8 h) with single-use refresh tokens (6 months). Both are stored in the
   session row, sealed with AES-256-GCM. The key is `HKDF-SHA256(SESSION_SECRET, info "github-user-token/v1")`, so the
   database alone yields no GitHub access. Format `v1.<iv>.<tag>.<ciphertext>`.
-- A token with under 60 s left is refreshed before use. Refreshes are single-flight per session within a process;
-  if GitHub refuses a refresh (another instance used the token first), the session is re-read once in case it
-  already holds the new token.
+- A token with under 60 s left is refreshed before use. Refreshes are single-flight per session within a process,
+  and across instances they run under the session row's lock (`SELECT … FOR UPDATE`): an instance that waited finds
+  the new token stored and uses it, so the single-use refresh token is never spent twice.
 - A GitHub `401` or a refused refresh ends the session → `401 unauthenticated`. Revoking the App's authorisation on
   GitHub therefore logs the user out at the next permission lookup.
 
@@ -70,9 +70,11 @@ inputs would be valid. Then validation (`422`), then authorisation inside the ha
 - Every live `GET` sends `Cache-Control: private, no-cache` and an `ETag`; a matching `If-None-Match` gives `304`.
 - The default ETag is a SHA-256 of the response body. E10's body includes the caller's dismissals, so its ETag
   changes after E12 / E13 (the contract said "cache forever"; corrected in 1.4).
-- Settings (E15 / E16) use a strong ETag over `(repoId, settings, updatedAt)`, without usage counters, so a
-  `PATCH` with `If-Match` does not fail just because usage moved. E16 locks the repository row (`FOR UPDATE`) while it
-  compares `If-Match`, checks the test-selection gate and writes, and records an `audit_log` row.
+- Settings (E15 / E16) use a two-part strong ETag `"<version>.<body>"`. `version` hashes `(repoId, settings,
+  updatedAt)`; `body` hashes the whole response. A revalidating `GET` sees usage and eligibility changes (the body
+  part changes), while E16's `If-Match` compares only the version, so a `PATCH` does not fail just because usage
+  moved. E16 locks the repository row (`FOR UPDATE`) while it compares `If-Match`, checks the test-selection gate,
+  writes, and records the `audit_log` row in the same transaction.
 
 ### 7. Cursors
 
@@ -90,6 +92,8 @@ API.
 
 ## Consequences
 
+- **Request logs redact** the query values of `code`, `state` and token parameters (`@ahal/observability`).
+- **The rate limit** keys on the session only for a correctly signed cookie; otherwise on the client IP.
 - **Permissions lag by up to 5 minutes**: access granted or removed on GitHub shows after the cache expires or the
   user logs in again.
 - **User tokens are stored** (encrypted, deleted on logout or expiry). Without them every cache miss would need a new
