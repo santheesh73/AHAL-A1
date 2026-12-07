@@ -3,7 +3,13 @@ import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 
-import { createMetrics, initTelemetry, REDACT_PATHS, resolveRequestId } from './index.js';
+import {
+  createMetrics,
+  initTelemetry,
+  redactUrl,
+  REDACT_PATHS,
+  resolveRequestId,
+} from './index.js';
 
 describe('request IDs', () => {
   it('echoes a valid UUID and replaces anything else', () => {
@@ -55,5 +61,15 @@ describe('telemetry', () => {
     const t = await initTelemetry({ serviceName: 'test' });
     expect(t.enabled).toBe(false);
     await t.shutdown();
+  });
+});
+
+describe('URL redaction in request logs', () => {
+  it('replaces OAuth code and state values, keeps the rest', () => {
+    expect(redactUrl('/api/v1/auth/github/callback?code=abc123&state=s.t&x=1')).toBe(
+      '/api/v1/auth/github/callback?code=[redacted]&state=[redacted]&x=1',
+    );
+    expect(redactUrl('/api/v1/repos?q=code')).toBe('/api/v1/repos?q=code');
+    expect(redactUrl('/health')).toBe('/health');
   });
 });

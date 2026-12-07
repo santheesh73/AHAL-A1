@@ -36,11 +36,13 @@ export async function registerSecurity(app: FastifyInstance, config: ApiConfig):
     max: RATE_LIMIT_PER_MINUTE,
     timeWindow: '1 minute',
     enableDraftSpec: true,
-    // Per session when there is one (hashed: no raw cookie values in memory keys), else per IP.
+    // Per session when the cookie is correctly signed (hashed: no raw cookie values in memory keys), else per IP:
+    // made-up cookies must not buy a fresh bucket per request.
     keyGenerator: (request) => {
-      const session = request.cookies[SESSION_COOKIE];
-      return session
-        ? `s:${createHash('sha256').update(session).digest('hex').slice(0, 32)}`
+      const raw = request.cookies[SESSION_COOKIE];
+      const session = raw ? request.unsignCookie(raw) : null;
+      return session?.valid && session.value
+        ? `s:${createHash('sha256').update(session.value).digest('hex').slice(0, 32)}`
         : `ip:${request.ip}`;
     },
     errorResponseBuilder: (_request, context) =>

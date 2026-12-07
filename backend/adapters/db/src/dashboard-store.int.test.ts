@@ -307,6 +307,15 @@ describe('dashboard and session stores against Postgres 16', () => {
       expect(await userDismissals(tx, report.id, 'usr_0000000001')).toEqual(
         new Map([[item, { dismissalId: 'dis_000000000A', reason: 'dynamic_dispatch' }]]),
       );
+      // A graph node the report does not list may be dismissed (E11), but it was never "shown": not counted.
+      const graphOnly = graph.nodes.find((n) => !report.items.some((i) => i.id === n.id))!.id;
+      expect(await predictionHasItem(tx, report.id, graphOnly)).toBe(true);
+      await createDismissal(tx, {
+        ...base,
+        id: 'dis_000000000F',
+        itemId: graphOnly,
+        userId: 'usr_0000000003',
+      });
       const stats = await predictionStats(tx, REPO.id, {
         from: new Date('2026-11-01T00:00:00Z'),
         to: new Date('2026-12-01T00:00:00Z'),

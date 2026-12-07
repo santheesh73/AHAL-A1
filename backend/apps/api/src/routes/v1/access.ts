@@ -73,6 +73,8 @@ export async function objectForUser(
   ctx: AuthContext,
   id: string,
 ): Promise<RepoAccess> {
+  // Permissions first: an ID in another tenant must cost the same (GitHub lookups included) as an unknown one.
+  await ctx.visibility();
   const where = await locateObject(deps.db, id);
   if (!where) throw notFound();
   const access = await accessIn(deps, ctx, where.installationId, where.repoId);

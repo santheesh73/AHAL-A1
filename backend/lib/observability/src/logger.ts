@@ -23,6 +23,52 @@ export const REDACT_PATHS = [
   'headers["x-hub-signature-256"]',
 ];
 
+/** Query parameters whose values never reach logs (the OAuth callback's code and state, B7). */
+export const REDACT_QUERY_PARAMS = ['code', 'state', 'token', 'access_token', 'refresh_token'];
+
+/** `url` with the values of REDACT_QUERY_PARAMS replaced by `[redacted]`. */
+export function redactUrl(url: string): string {
+  const q = url.indexOf('?');
+  if (q < 0) return url;
+  const params = url
+    .slice(q + 1)
+    .split('&')
+    .map((p) => {
+      const eq = p.indexOf('=');
+      const key = decodeURIComponentSafe(eq < 0 ? p : p.slice(0, eq));
+      return eq >= 0 && REDACT_QUERY_PARAMS.includes(key) ? `${p.slice(0, eq)}=[redacted]` : p;
+    });
+  return `${url.slice(0, q)}?${params.join('&')}`;
+}
+
+function decodeURIComponentSafe(s: string): string {
+  try {
+    return decodeURIComponent(s.replace(/\+/g, ' '));
+  } catch {
+    return s;
+  }
+}
+
+/**
+ * Fastify's request serializer (method, url, host, remote address and port) with sensitive query values redacted.
+ * Fastify merges a logger instance's serializers over its own, so this one wins.
+ */
+const req = (r: {
+  method?: string;
+  url?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  host?: string;
+  ip?: string;
+  socket?: { remotePort?: number };
+}) => ({
+  method: r.method,
+  url: r.url === undefined ? undefined : redactUrl(r.url),
+  version: r.headers?.['accept-version'],
+  host: r.host,
+  remoteAddress: r.ip,
+  remotePort: r.socket?.remotePort,
+});
+
 export interface LoggerConfig {
   name: string;
   level?: string;
@@ -35,6 +81,7 @@ export function createLogger({ name, level = 'info', pretty = false }: LoggerCon
     name,
     level,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
+    serializers: { req },
     base: { service: name },
     timestamp: pino.stdTimeFunctions.isoTime,
     ...(pretty

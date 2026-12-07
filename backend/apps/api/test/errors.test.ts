@@ -132,6 +132,14 @@ describe('request ID, CORS, security headers, rate limit', () => {
       expect(last.statusCode).toBe(429);
       expect(ProblemDetailsSchema.parse(last.json()).code).toBe('rate_limited');
       expect(last.headers['retry-after']).toBeDefined();
+      // A made-up (unsigned) session cookie does not buy a fresh bucket: still limited by IP.
+      const forged = await limited.inject({
+        method: 'GET',
+        url: '/api/v1/me',
+        remoteAddress: '198.51.100.9',
+        headers: { cookie: 'ahal_session=made-up-value' },
+      });
+      expect(forged.statusCode).toBe(429);
     } finally {
       await limited.close();
     }

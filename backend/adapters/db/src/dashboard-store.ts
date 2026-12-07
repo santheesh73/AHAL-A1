@@ -428,19 +428,23 @@ export async function createDismissal(
   tx: TenantTx,
   d: Omit<DismissalRow, 'undoneAt'>,
 ): Promise<{ created: true; row: DismissalRow } | { created: false; existingId: string }> {
-  const inserted = await tx.query<DismissalDbRow>(
-    `INSERT INTO dismissals (id, prediction_id, item_id, user_id, reason, note, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (prediction_id, item_id, user_id) WHERE undone_at IS NULL DO NOTHING
-     RETURNING *`,
-    [d.id, d.predictionId, d.itemId, d.userId, d.reason, d.note, d.createdAt],
-  );
-  if (inserted.rows[0]) return { created: true, row: dismissalRow(inserted.rows[0]) };
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT id FROM dismissals WHERE prediction_id = $1 AND item_id = $2 AND user_id = $3 AND undone_at IS NULL`,
-    [d.predictionId, d.itemId, d.userId],
-  );
-  return { created: false, existingId: rows[0]!.id };
+  // The conflicting row can be undone between the INSERT and the SELECT (a concurrent E13): then insert again.
+  for (let attempt = 0; ; attempt++) {
+    const inserted = await tx.query<DismissalDbRow>(
+      `INSERT INTO dismissals (id, prediction_id, item_id, user_id, reason, note, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (prediction_id, item_id, user_id) WHERE undone_at IS NULL DO NOTHING
+       RETURNING *`,
+      [d.id, d.predictionId, d.itemId, d.userId, d.reason, d.note, d.createdAt],
+    );
+    if (inserted.rows[0]) return { created: true, row: dismissalRow(inserted.rows[0]) };
+    const { rows } = await tx.query<{ id: string }>(
+      `SELECT id FROM dismissals WHERE prediction_id = $1 AND item_id = $2 AND user_id = $3 AND undone_at IS NULL`,
+      [d.predictionId, d.itemId, d.userId],
+    );
+    if (rows[0]) return { created: false, existingId: rows[0].id };
+    if (attempt >= 2) throw new Error(`dismissal ${d.id}: conflicting row kept changing`);
+  }
 }
 
 export async function dismissalById(tx: TenantTx, id: string): Promise<DismissalRow | null> {
@@ -489,7 +493,9 @@ export async function predictionStats(
     `SELECT p.created_at, p.band, (p.report->'risk'->>'calibrated')::boolean AS calibrated,
        jsonb_array_length(p.report->'items') AS shown,
        (SELECT count(DISTINCT d.item_id)::int FROM dismissals d
-          WHERE d.prediction_id = p.id AND d.undone_at IS NULL) AS dismissed,
+          WHERE d.prediction_id = p.id AND d.undone_at IS NULL
+            -- Only items the report shows count; E12 also accepts graph nodes, which are not "shown" here.
+            AND d.item_id IN (SELECT i->>'id' FROM jsonb_array_elements(p.report->'items') i)) AS dismissed,
        COALESCE((p.report->'unresolved'->>'count')::int, 0) AS unresolved,
        (SELECT count(*) FROM jsonb_array_elements(COALESCE(g.graph->'edges', '[]'::jsonb)) e
           WHERE e->>'impactSource' = 'STATIC' AND e->>'resolution' IN ('SEMANTIC', 'SYNTACTIC')) AS resolved
