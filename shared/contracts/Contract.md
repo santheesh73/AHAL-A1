@@ -1,6 +1,6 @@
 # AHAL AI — API Contract (v1)
 
-> **Status:** Draft v1.2 · 2026-11-29
+> **Status:** Draft v1.4 · 2026-12-07
 > **Location:** `shared/contracts/Contract.md`
 > **Owner:** Claude Code (`backend/`). **Consumer:** Antigravity (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.
@@ -42,7 +42,7 @@
 | Nullability | A field that can be unknown is present and `null`; fields are never silently omitted unless marked optional (`?`). |
 | Pagination | Cursor-based. Query `cursor` (opaque) and `limit` (default `25`, max `100`). Response `{ "data": [...], "nextCursor": string \| null }`. |
 | Request ID | Every response carries `X-Request-Id`. Clients may send their own `X-Request-Id` (UUID) to correlate logs. |
-| Caching | `GET` responses send `ETag`; clients may send `If-None-Match` and receive `304`. |
+| Caching | `GET` responses send `ETag` and `Cache-Control: private, no-cache`; clients may send `If-None-Match` and receive `304` with no body. Responses depend on the caller (permissions, dismissals), so they are never shared between sessions. |
 | Rate limits | 600 requests/min per user session. Headers `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`. Exceeding returns `429`. |
 | CORS | Allowed origin is the web app origin only; `credentials: include` is required. |
 | Versioning | Path-versioned (`/api/v1`). Additive changes (new optional fields, new endpoints, new enum values marked in the changelog) are non-breaking. Clients must ignore unknown fields. |
@@ -59,7 +59,8 @@
 | CSRF | Every `POST`, `PATCH` and `DELETE` must send header `X-CSRF-Token` equal to `csrfToken` from `GET /me`. Missing or wrong → `403 csrf_failed`. |
 | Authorisation | A user can see a repo only if the AHAL App is installed on it **and** the user has at least read access to it on GitHub. Permissions are cached for 5 minutes. |
 | Admin actions | `PATCH /repos/{repoId}/settings` requires GitHub `admin` or `maintain` permission on the repo. |
-| Unauthenticated | Every endpoint except `/auth/*` and the system endpoints returns `401 unauthenticated` without a valid session. |
+| Unauthenticated | Every endpoint except `/auth/*` and the system endpoints returns `401 unauthenticated` without a valid session. A session also ends (→ `401`) when the user revokes the App's authorisation on GitHub or GitHub refuses to refresh the user's token. |
+| Check order | Authentication (`401`) and CSRF (`403 csrf_failed`) are checked before request validation (`422`) and authorisation (`404` / `403 forbidden`). |
 
 ---
 
@@ -520,7 +521,7 @@ While `backfill.status` is not `completed`, counts may be partial; the UI shows 
 
 ### E10 · `GET /predictions/{predictionId}`
 
-The full report. This is what the PR comment summarises; the prediction page renders it in full. Predictions are **immutable**: the same ID always returns the same report (cache with `ETag` forever).
+The full report. This is what the PR comment summarises; the prediction page renders it in full. Predictions are **immutable**: the same ID always returns the same report, except `items[].dismissed`, which reflects the caller's own dismissals. The `ETag` therefore changes after the caller's E12 or E13; revalidate with `If-None-Match` (`304` while nothing changed).
 
 **200** `PredictionReport`
 
@@ -989,19 +990,19 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | E01, E02, E03, E06, E09, E13 (no listed states) | `default.json` (E01/E02: `302`; E03/E13: `204`) |
 | Errors | `401.json`, `403.json`, `404.json`, `422.json`, `429.json`, `500.json`, `501.json` |
 
-**Endpoint status** (Claude Code updates this table when a contract test passes against the live API)
+**Endpoint status** (Claude Code updates this table when a contract test passes against the live API). *Live (local)*: every mock state replays against the real handlers on Postgres 16 and Redis 7 with a fake GitHub (`backend/apps/api/test/contract.live.int.test.ts`). *Live (staging)*: the same against a deployed environment; there is no staging deploy yet.
 
-| Endpoint | Mock ready | Live (staging) | Target milestone |
-| --- | --- | --- | --- |
-| E01–E04 | ☑ | ☐ | B7 |
-| E05–E07 | ☑ | ☐ | B7 |
-| E08–E09 | ☑ | ☐ | B7 |
-| E10 | ☑ | ☐ | B7 |
-| E11 | ☑ | ☐ | B7 |
-| E12–E13 | ☑ | ☐ | B7 / B8 |
-| E14 | ☑ | ☐ | B7 (needs B5 data) |
-| E15–E16 | ☑ | ☐ | B7 |
-| S01–S04 | n/a | ☐ (S01 complete and tested locally, B6) | B6 |
+| Endpoint | Mock ready | Live (local) | Live (staging) | Target milestone |
+| --- | --- | --- | --- | --- |
+| E01–E04 | ☑ | ☑ | ☐ | B7 |
+| E05–E07 | ☑ | ☑ | ☐ | B7 |
+| E08–E09 | ☑ | ☑ | ☐ | B7 |
+| E10 | ☑ | ☑ | ☐ | B7 |
+| E11 | ☑ | ☑ | ☐ | B7 |
+| E12–E13 | ☑ | ☑ | ☐ | B7 / B8 |
+| E14 | ☑ | ☑ | ☐ | B7 (needs B5 data) |
+| E15–E16 | ☑ | ☑ | ☐ | B7 |
+| S01–S04 | n/a | ☑ S01 (B6) | ☐ | B6 |
 
 ---
 
@@ -1021,3 +1022,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.1 | 2026-11-29 | Paths updated for the `frontend/` · `backend/` · `shared/` repo layout; no API changes |
 | 1.2 | 2026-11-29 | Fixture envelope documented; 501 not_implemented added; all mocks ready |
 | 1.3 | 2026-12-06 | S01 handles `check_run.requested_action` (Acknowledge in `required_high` mode); S01 documents its `400 bad_request` and `503 unavailable` responses. Additive |
+| 1.4 | 2026-12-07 | E01–E16 live (local). Wording only, no schema change: E10's `ETag` covers the caller's dismissals (was "cache forever"); `GET`s send `Cache-Control: private, no-cache`; `401`/`403 csrf_failed` are checked before `422`; a revoked GitHub authorisation ends the session. Status table gains a *Live (local)* column |
