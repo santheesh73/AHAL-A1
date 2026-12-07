@@ -17,6 +17,9 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App. U
 | Organization / account permissions | none |
 | Subscribe to events | Check run · Pull request · Push · Workflow run · Deployment status (installation events are always delivered) |
 | Where can it be installed | Only on this account, for the beta |
+| Callback URL (user authorisation, B7) | `https://<api host>/api/v1/auth/github/callback` (E02) |
+| Expire user authorization tokens | **on** (8-hour tokens with single-use refresh tokens; the API refreshes them) |
+| Request user authorization (OAuth) during installation | off (users sign in from the dashboard) |
 
 These are `APP_PERMISSIONS` in `@ahal/github`; the local fake GitHub enforces them on every call. Git fetches use a
 token narrowed further, to the one repository with `contents: read`.
@@ -26,6 +29,7 @@ Then:
 - Generate a **private key** and store the `.pem` outside the repository (for example in a secret manager). Never commit
   it or paste it anywhere.
 - Note the **App ID**.
+- Generate a **client secret** and note the **Client ID** (dashboard login, B7). Treat the secret like the key.
 
 **Handled events.** These are listed in Contract.md §14 S01:
 
@@ -42,6 +46,9 @@ Then:
 | --- | --- | --- |
 | API | `GITHUB_WEBHOOK_SECRET` | Verifies `X-Hub-Signature-256` |
 | API | `GITHUB_APP_ID` | Only the App's own check runs are acted on |
+| API | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Dashboard login (E01–E04). Set both or neither; with both, `/api/v1` is live, otherwise it answers `501` (or the mocks with `API_SERVE_MOCKS=true`) |
+| API | `GITHUB_OAUTH_URL`, `GITHUB_API_URL` | Defaults `https://github.com`, `https://api.github.com` (GHES: `https://<host>`, `https://<host>/api/v3`). `http://` only for localhost |
+| API | `SESSION_SECRET` | Signs the session cookie and derives the key that encrypts stored GitHub user tokens. Rotating it logs everyone out |
 | API, worker | `REDIS_URL` | Webhook dedupe, latest-head keys, queues |
 | worker | `DATABASE_URL`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | Set all three or none. With none, `analyze-pr` and `github-sync` stay stubs. |
 | worker | `GITHUB_API_URL` | Default `https://api.github.com`; for GitHub Enterprise Server, `https://<host>/api/v3`. Must be `https://` (`http://` only for localhost) |
@@ -96,6 +103,21 @@ pnpm --filter @ahal/worker e2e --clone <full clone of trpc> --pin 07180f3a070946
 The first command includes `test/e2e.int.test.ts`, which runs on a small generated repository. The second runs 20
 pushes on a real repository and reports p50/p95/max from webhook to check completed.
 
+**Dashboard against the mock world** (B7; no GitHub): seed the contract's mock data, start a fake GitHub that logs
+everyone in as the mock user, and point the API at it.
+
+```bash
+pnpm db:seed:mock-world
+```
+
+```bash
+pnpm --filter @ahal/api dev:fake-github
+```
+
+Then run the API with `GITHUB_CLIENT_ID=dev-client`, `GITHUB_CLIENT_SECRET=dev-secret`,
+`GITHUB_OAUTH_URL=http://localhost:4010` and `GITHUB_API_URL=http://localhost:4010`, and open
+`http://localhost:4000/api/v1/auth/github/login` (or the web app's login button).
+
 ## 4. The first real end-to-end run (owner: to do)
 
 This is acceptance criterion 1 against real GitHub; B6 measured it only locally. Use your own test repository.
@@ -120,6 +142,11 @@ This is acceptance criterion 1 against real GitHub; B6 measured it only locally.
      worker's sweep redelivers the event (worker log `failed webhook deliveries redelivered`), and the check appears.
 7. Check that the first comment is created without a 403 (the `pull_requests: write` permission). The local fake
    enforces the declared permissions, but only real GitHub proves they are enough.
+8. **Dashboard login (B7).** With `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` set, open
+   `/api/v1/auth/github/login`, approve, and check that `GET /api/v1/me` lists the installation and `GET /api/v1/repos`
+   the test repository. Then revoke the App's authorisation (GitHub → Settings → Applications → Authorized GitHub
+   Apps) and wait 5 minutes: the next request answers `401`. B7 proved the OAuth, refresh and listing calls only
+   against a fake built from GitHub's documentation.
 
 ## 5. Behaviour reference
 
