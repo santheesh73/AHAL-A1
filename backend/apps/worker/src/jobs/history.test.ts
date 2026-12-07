@@ -84,4 +84,61 @@ describe('history processors', () => {
     ).rejects.toThrow('git failed');
     expect(release).toHaveBeenCalledOnce();
   });
+
+  it('backfill-repo records the dashboard backfill state: running, progress, completed', async () => {
+    const states: unknown[] = [];
+    const { d } = deps({
+      backfillState: (tenant, repoId, state) => {
+        states.push({ tenant, repoId, ...state, at: undefined });
+        return Promise.resolve();
+      },
+    });
+    const attempt = (attemptsMade: number) =>
+      ({
+        id: '1',
+        data: { repoId: 'repo_1', installationId: 7 },
+        attemptsMade,
+        opts: { attempts: 3 },
+      }) as unknown as Job<never>;
+    await backfillHistoryProcessor(d)(logger)(attempt(0));
+    const at = { tenant: 'inst_01JD8Y3A1B2C', repoId: 'repo_1', at: undefined };
+    expect(states).toEqual([
+      { ...at, status: 'running' },
+      { ...at, status: 'progress', progress: 0.3 },
+      { ...at, status: 'completed' },
+    ]);
+    // A retry does not restart the clock; mine-history never records backfill state.
+    states.length = 0;
+    await backfillHistoryProcessor(d)(logger)(attempt(1));
+    expect(states[0]).toMatchObject({ status: 'progress' });
+    states.length = 0;
+    await mineHistoryProcessor(d)(logger)(
+      job({ repoId: 'repo_1', installationId: 7, untilSha: SHA }),
+    );
+    expect(states).toEqual([]);
+  });
+
+  it('backfill-repo records a failure only on the last attempt', async () => {
+    const states: { status: string; error?: string }[] = [];
+    const { d } = deps({
+      mine: () => Promise.reject(new Error('git failed')),
+      backfillState: (_t, _r, state) => {
+        states.push(state);
+        return Promise.resolve();
+      },
+    });
+    const attempt = (attemptsMade: number) =>
+      ({
+        id: '1',
+        data: { repoId: 'repo_1', installationId: 7 },
+        attemptsMade,
+        opts: { attempts: 2 },
+      }) as unknown as Job<never>;
+    await expect(backfillHistoryProcessor(d)(logger)(attempt(0))).rejects.toThrow('git failed');
+    expect(states.map((s) => s.status)).toEqual(['running', 'progress']);
+    states.length = 0;
+    await expect(backfillHistoryProcessor(d)(logger)(attempt(1))).rejects.toThrow('git failed');
+    expect(states.map((s) => s.status)).toEqual(['progress', 'failed']);
+    expect(states[1]).toMatchObject({ error: 'git failed' });
+  });
 });

@@ -227,6 +227,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       number: prNumber,
       headSha,
       updatedAt: data.prUpdatedAt ?? null,
+      ...(data.prMeta ? { meta: data.prMeta } : {}),
     };
 
     const tenant = await installationIdFor(db, installationId);
@@ -420,7 +421,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
 
       const newPrediction = await withTenant(db, tenant, async (tx) => {
         await addComputeMs(tx, repoId, analyzeMs, at);
-        return savePrediction(tx, { report, graph, timings });
+        return savePrediction(tx, { installationId: tenant, report, graph, timings });
       });
 
       if (!(await isLatest())) return await supersede('analysis');

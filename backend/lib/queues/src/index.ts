@@ -20,7 +20,20 @@ const GithubId = z.number().int().positive();
 const RepoName = z.object({
   githubRepoId: GithubId,
   fullName: z.string().regex(/^[^/\s]+\/[^/\s]+$/),
+  /** From installation payloads (B7: `Repo.private`); absent where the event does not carry it. */
+  private: z.boolean().optional(),
 });
+
+/** A pull request's display fields for the dashboard (B7, E08); absent fields keep their stored values. */
+export const PrMetaSchema = z.object({
+  title: z.string(),
+  url: z.string(),
+  authorLogin: z.string().min(1),
+  /** Absent when the event carries none; the dashboard then shows GitHub's avatar redirect for the login. */
+  authorAvatarUrl: z.string().optional(),
+  baseRef: z.string().min(1),
+});
+export type PrMeta = z.infer<typeof PrMetaSchema>;
 
 /** GitHub events that change stored state (B6 `github-sync`): DB work happens in the worker, never in the webhook. */
 export const GithubSyncSchema = z.discriminatedUnion('kind', [
@@ -29,6 +42,8 @@ export const GithubSyncSchema = z.discriminatedUnion('kind', [
     action: z.enum(['created', 'deleted', 'suspend', 'unsuspend']),
     installationId: GithubId,
     accountLogin: z.string().min(1),
+    /** `installation.account.type`, lower-cased (B7: `Installation.accountType`). */
+    accountType: z.enum(['organization', 'user']).optional(),
     repos: z.array(RepoName),
   }),
   z.object({
@@ -47,6 +62,7 @@ export const GithubSyncSchema = z.discriminatedUnion('kind', [
     mergedAt: z.string().nullable(),
     /** `pull_request.updated_at`: stored PR state only moves forward in GitHub's time. */
     updatedAt: z.string().min(1),
+    meta: PrMetaSchema.optional(),
   }),
   z.object({
     kind: z.literal('acknowledge'),
@@ -77,6 +93,8 @@ export const JOB_PAYLOADS = {
     receivedAt: z.number().int().nonnegative(),
     /** `pull_request.updated_at` of the event (absent for a check re-run, which carries no PR timestamp). */
     prUpdatedAt: z.string().min(1).optional(),
+    /** The PR's display fields (absent for a check re-run). */
+    prMeta: PrMetaSchema.optional(),
   }),
   /** B6 — installation flow: clone + backfill history for a newly added repo. */
   'backfill-repo': z.object({ ...RepoRef }),

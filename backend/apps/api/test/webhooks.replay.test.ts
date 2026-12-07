@@ -107,10 +107,17 @@ describe('S01 routing', () => {
           prNumber: 1347,
           headSha: HEAD_1,
           baseSha: BASE,
-          repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world' },
+          repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world', private: true },
           deliveryId: 'deliv-1',
           receivedAt: 1_765_000_000_000,
           prUpdatedAt: '2026-12-01T10:00:00Z',
+          // Display fields for the dashboard (B7); the fixture's user has no avatar_url, so none is sent.
+          prMeta: {
+            title: 'Add retry to checkout',
+            url: 'https://github.com/octo-org/hello-world/pull/1347',
+            authorLogin: 'octocat',
+            baseRef: 'main',
+          },
         },
       }),
     ]);
@@ -147,12 +154,18 @@ describe('S01 routing', () => {
           event: {
             kind: 'pr_closed',
             installationId: 42,
-            repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world' },
+            repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world', private: true },
             prNumber: 1347,
             headSha: HEAD_2,
             merged: true,
             mergedAt: '2026-12-01T11:00:00Z',
             updatedAt: '2026-12-01T11:00:00Z',
+            meta: {
+              title: 'Add retry to checkout',
+              url: 'https://github.com/octo-org/hello-world/pull/1347',
+              authorLogin: 'octocat',
+              baseRef: 'main',
+            },
           },
         },
       }),
@@ -206,7 +219,8 @@ describe('S01 routing', () => {
           action: 'created',
           installationId: 42,
           accountLogin: 'octo-org',
-          repos: [{ githubRepoId: 1296269, fullName: 'octo-org/hello-world' }],
+          accountType: 'organization',
+          repos: [{ githubRepoId: 1296269, fullName: 'octo-org/hello-world', private: true }],
         },
       },
       {
@@ -214,7 +228,7 @@ describe('S01 routing', () => {
         event: {
           kind: 'installation_repositories',
           installationId: 42,
-          added: [{ githubRepoId: 1296270, fullName: 'octo-org/spoon-knife' }],
+          added: [{ githubRepoId: 1296270, fullName: 'octo-org/spoon-knife', private: false }],
           removed: [],
         },
       },
@@ -230,7 +244,7 @@ describe('S01 routing', () => {
       event: {
         kind: 'acknowledge',
         installationId: 42,
-        repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world' },
+        repo: { githubRepoId: 1296269, fullName: 'octo-org/hello-world', private: true },
         checkRunId: 4,
         headSha: HEAD_2,
         actor: 'octocat',

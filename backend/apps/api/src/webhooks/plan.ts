@@ -11,6 +11,7 @@ import {
   JOB_PAYLOADS,
   type JobPayload,
   type LatestHead,
+  type PrMeta,
   type QueueName,
 } from '@ahal/queues';
 
@@ -24,7 +25,11 @@ const Repository = z.looseObject({
   default_branch: z.string().optional(),
 });
 const Installation = z.looseObject({ id: Id });
-const RepoEntry = z.looseObject({ id: Id, full_name: z.string().min(3) });
+const RepoEntry = z.looseObject({
+  id: Id,
+  full_name: z.string().min(3),
+  private: z.boolean().optional(),
+});
 
 const PullRequestEvent = z.looseObject({
   action: z.string(),
@@ -37,7 +42,11 @@ const PullRequestEvent = z.looseObject({
     merged: z.boolean().nullish(),
     merged_at: z.string().nullish(),
     head: z.looseObject({ sha: Sha }),
-    base: z.looseObject({ sha: Sha }),
+    base: z.looseObject({ sha: Sha, ref: z.string().optional() }),
+    // Display fields for the dashboard (B7). Optional: their absence never drops an analysis.
+    title: z.string().optional(),
+    html_url: z.string().optional(),
+    user: z.looseObject({ login: z.string(), avatar_url: z.string().optional() }).nullish(),
   }),
 });
 
@@ -77,7 +86,7 @@ const InstallationEvent = z.looseObject({
   action: z.enum(['created', 'deleted', 'suspend', 'unsuspend']),
   installation: z.looseObject({
     id: Id,
-    account: z.looseObject({ login: z.string().min(1) }).nullish(),
+    account: z.looseObject({ login: z.string().min(1), type: z.string().optional() }).nullish(),
   }),
   repositories: z.array(RepoEntry).nullish(),
 });
@@ -127,10 +136,30 @@ function job<N extends QueueName>(queue: N, jobId: string, payload: JobPayload<N
   return { queue, jobId, payload: JOB_PAYLOADS[queue].parse(payload) } as PlannedJob;
 }
 
-const repoName = (r: { id: number; full_name: string }) => ({
+const repoName = (r: { id: number; full_name: string; private?: boolean | undefined }) => ({
   githubRepoId: r.id,
   fullName: r.full_name,
+  ...(r.private === undefined ? {} : { private: r.private }),
 });
+
+/** The PR's display fields, when the payload carries all of them. */
+function prMeta(pr: z.infer<typeof PullRequestEvent>['pull_request']): PrMeta | undefined {
+  if (pr.title === undefined || pr.html_url === undefined || !pr.user || pr.base.ref === undefined)
+    return undefined;
+  return {
+    title: pr.title,
+    url: pr.html_url,
+    authorLogin: pr.user.login,
+    ...(pr.user.avatar_url ? { authorAvatarUrl: pr.user.avatar_url } : {}),
+    baseRef: pr.base.ref,
+  };
+}
+
+/** GitHub's account type ('Organization' | 'User'), lower-cased; anything else is left out. */
+function accountType(type: string | undefined): 'organization' | 'user' | undefined {
+  const t = type?.toLowerCase();
+  return t === 'organization' || t === 'user' ? t : undefined;
+}
 
 /**
  * Plans the jobs for a handled event (`isHandledEvent` already returned true). Throws `WebhookPayloadError` for a
@@ -148,6 +177,7 @@ export function planWebhook(
       const pr = p.pull_request;
       const repoId = repoIdOf(p.repository.id);
       const repo = repoName(p.repository);
+      const meta = prMeta(pr);
       if (p.action === 'closed') {
         // The latest head becomes CLOSED_HEAD: waiting and running analyses of the PR stop posting. A reopen (newer
         // updated_at) moves it back to the head.
@@ -162,6 +192,7 @@ export function planWebhook(
             merged: pr.merged === true,
             mergedAt: pr.merged_at ?? null,
             updatedAt: pr.updated_at,
+            ...(meta ? { meta } : {}),
           },
         });
         return {
@@ -189,6 +220,7 @@ export function planWebhook(
         deliveryId,
         receivedAt,
         prUpdatedAt: pr.updated_at,
+        ...(meta ? { prMeta: meta } : {}),
       });
       return {
         kind: 'enqueue',
@@ -298,6 +330,9 @@ export function planWebhook(
               action: p.action,
               installationId: p.installation.id,
               accountLogin: p.installation.account?.login ?? String(p.installation.id),
+              ...(accountType(p.installation.account?.type)
+                ? { accountType: accountType(p.installation.account?.type) }
+                : {}),
               repos: (p.repositories ?? []).map(repoName),
             },
           }),

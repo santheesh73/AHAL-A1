@@ -129,8 +129,22 @@ describe('GitHub App store against Postgres 16', () => {
         status: 'running',
         checkRun: { id: 5, jobId: 'job-1' },
       });
-      expect(await savePrediction(tx, { report, graph, timings: { totalMs: 1 } })).toBe(true);
-      expect(await savePrediction(tx, { report, graph, timings: { totalMs: 2 } })).toBe(false);
+      expect(
+        await savePrediction(tx, {
+          installationId: INST.id,
+          report,
+          graph,
+          timings: { totalMs: 1 },
+        }),
+      ).toBe(true);
+      expect(
+        await savePrediction(tx, {
+          installationId: INST.id,
+          report,
+          graph,
+          timings: { totalMs: 2 },
+        }),
+      ).toBe(false);
       expect(await loadPrediction(tx, report.id)).toEqual(report);
       expect(await analysisOf(tx, PR.id, PR.headSha)).toEqual({
         status: 'completed',
@@ -157,6 +171,7 @@ describe('GitHub App store against Postgres 16', () => {
     await expect(
       withTenant(client, INST.id, async (tx) => {
         await savePrediction(tx, {
+          installationId: INST.id,
           report: other,
           graph: { ...graph, predictionId: other.id },
           timings: {},
@@ -173,6 +188,7 @@ describe('GitHub App store against Postgres 16', () => {
     await withTenant(client, INST.id, async (tx) => {
       await expect(
         savePrediction(tx, {
+          installationId: INST.id,
           report,
           graph: { ...graph, predictionId: 'pred_0000000000' },
           timings: {},

@@ -3,7 +3,7 @@
 // configured the worker keeps the stub processors for these queues.
 import type { Job } from 'bullmq';
 
-import { installationIdFor, type DbClient } from '@ahal/db';
+import { installationIdFor, type BackfillStateUpdate, type DbClient } from '@ahal/db';
 import { runMineJob, type IssueSource, type MineJobInput } from '@ahal/history';
 import type { Logger } from '@ahal/observability';
 import { JOB_PAYLOADS, type JobPayload } from '@ahal/queues';
@@ -27,7 +27,15 @@ export interface HistoryDeps {
   mine?: typeof runMineJob;
   /** Filter, hotfix and co-change settings (defaults: ADR 0012). */
   config?: Pick<MineJobInput, 'filters' | 'hotfix' | 'cochange'>;
+  /**
+   * Records the backfill state the dashboard shows (B7, `Repo.backfill`) for 'backfill-repo' jobs; omitted → not
+   * recorded. A failed attempt that will be retried stays `running`; the last one records `failed`.
+   */
+  backfillState?: (tenant: string, repoId: string, state: BackfillStateUpdate) => Promise<void>;
 }
+
+/** Progress after the clone or fetch (the rest is mining). */
+const CHECKED_OUT_PROGRESS = 0.3;
 
 export interface HistoryJobResult {
   status: 'mined';
@@ -53,8 +61,20 @@ const processor =
       data.installationId,
     );
     if (!tenant) throw new Error(`unknown installation ${data.installationId}`);
-    const checkout = await deps.checkout.checkout(data);
+    const record =
+      queue === 'backfill-repo' && deps.backfillState
+        ? (state: BackfillStateUpdate) => deps.backfillState!(tenant, data.repoId, state)
+        : null;
+    if (record && job.attemptsMade === 0) await record({ status: 'running', at: new Date() });
+    let checkout: Awaited<ReturnType<RepoCheckout['checkout']>>;
     try {
+      checkout = await deps.checkout.checkout(data);
+    } catch (e) {
+      await recordFailure(record, job, e);
+      throw e;
+    }
+    try {
+      await record?.({ status: 'progress', progress: CHECKED_OUT_PROGRESS });
       const out = await (deps.mine ?? runMineJob)({
         db: deps.db,
         installationId: tenant,
@@ -81,11 +101,26 @@ const processor =
           'GitHub lookups failed; offline tiers used',
         );
       logger.info({ queue, jobId: job.id, repoId: data.repoId, ...result }, `${queue} done`);
+      await record?.({ status: 'completed', at: new Date() });
       return result;
+    } catch (e) {
+      await recordFailure(record, job, e);
+      throw e;
     } finally {
       await checkout.release();
     }
   };
+
+/** On the job's last attempt, the backfill is shown as failed (with a short error; no stack, no paths beyond it). */
+async function recordFailure(
+  record: ((state: BackfillStateUpdate) => Promise<void>) | null,
+  job: Job,
+  e: unknown,
+): Promise<void> {
+  if (!record || job.attemptsMade + 1 < (job.opts.attempts ?? 1)) return;
+  const error = e instanceof Error ? e.message : String(e);
+  await record({ status: 'failed', at: new Date(), error }).catch(() => undefined);
+}
 
 export const mineHistoryProcessor = processor('mine-history');
 export const backfillHistoryProcessor = processor('backfill-repo');

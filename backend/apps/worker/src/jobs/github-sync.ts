@@ -68,12 +68,14 @@ export const githubSyncProcessor =
             id,
             githubInstallationId: event.installationId,
             accountLogin: event.accountLogin,
+            ...(event.accountType ? { accountType: event.accountType } : {}),
           });
           const repos = event.repos.map((r) => ({
             id: repoIdOf(r.githubRepoId),
             githubRepoId: r.githubRepoId,
             fullName: r.fullName,
             defaultBranch: UNKNOWN_BRANCH,
+            ...(r.private === undefined ? {} : { private: r.private }),
           }));
           await withTenant(db, id, (tx) => addRepos(tx, repos));
           for (const r of repos)
@@ -108,6 +110,7 @@ export const githubSyncProcessor =
           githubRepoId: r.githubRepoId,
           fullName: r.fullName,
           defaultBranch: UNKNOWN_BRANCH,
+          ...(r.private === undefined ? {} : { private: r.private }),
         }));
         const removed = event.removed.map((r) => repoIdOf(r.githubRepoId));
         await withTenant(db, tenant, async (tx) => {
@@ -141,6 +144,7 @@ export const githubSyncProcessor =
             merged: event.merged,
             mergedAt: event.mergedAt,
             updatedAt: event.updatedAt,
+            ...(event.meta ? { meta: event.meta } : {}),
           }),
         );
         return { status: 'synced', kind: event.kind, detail: event.merged ? 'merged' : 'closed' };

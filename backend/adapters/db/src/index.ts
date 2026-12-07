@@ -4,3 +4,5 @@ export * from './tenant.js';
 export * from './graph-store.js';
 export * from './backtest-store.js';
 export * from './github-store.js';
+export * from './dashboard-store.js';
+export * from './session-store.js';

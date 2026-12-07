@@ -3,7 +3,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createDb, type DbClient } from '@ahal/db';
+import { createDb, setBackfillState, withTenant, type DbClient } from '@ahal/db';
 import {
   createGitHubAdapter,
   createGitHubAppClient,
@@ -62,7 +62,12 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
       : { token: (r: MirrorRepo) => github.gitToken(r.installationId, r.fullName) }),
   });
   const backfill = createQueue('backfill-repo', options.connection);
-  const history: HistoryDeps = { db, checkout: mirrorCheckout(db, mirrors) };
+  const history: HistoryDeps = {
+    db,
+    checkout: mirrorCheckout(db, mirrors),
+    backfillState: (tenant, repoId, state) =>
+      withTenant(db, tenant, (tx) => setBackfillState(tx, repoId, state)),
+  };
   const app: AppDeps = {
     analyzePr: { db, redis: options.connection, github, mirrors, ...options.analyze },
     githubSync: {
