@@ -21,7 +21,8 @@
     "test": "vitest run",
     "test:int": "vitest run --config vitest.int.config.ts",
     "dev": "tsx watch --conditions=@ahal/source --env-file-if-exists=../../../.env src/server.ts",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "dev:fake-github": "tsx --conditions=@ahal/source --env-file-if-exists=../../../.env test/dev-fake-github.ts"
   },
   "dependencies": {
     "@ahal/config": "workspace:*",

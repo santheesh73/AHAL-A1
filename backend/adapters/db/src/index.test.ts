@@ -12,7 +12,13 @@ import {
 
 describe('@ahal/db', () => {
   it('defines the public tables', () => {
-    expect(Object.keys(schema).sort()).toEqual(['auditLog', 'installations', 'objectIndex', 'sessions', 'users']);
+    expect(Object.keys(schema).sort()).toEqual([
+      'auditLog',
+      'installations',
+      'objectIndex',
+      'sessions',
+      'users',
+    ]);
   });
 
   it('points at the migrations folder', () => {

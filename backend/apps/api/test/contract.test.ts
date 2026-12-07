@@ -1,6 +1,6 @@
-// Contract harness: iterates the registry. In B0 every dashboard route must exist, return 501 by
-// default, and (with API_SERVE_MOCKS) return a body that validates. B7 extends this to replay every
-// mock request against the real handlers.
+// Contract harness: iterates the registry. Without the live dashboard (no OAuth client configured) every dashboard
+// route exists and returns 501, or with API_SERVE_MOCKS a body that validates. The live handlers are replayed against
+// every mock state in contract.live.int.test.ts (B7).
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,7 +19,7 @@ const request = (app: FastifyInstance, e: (typeof endpoints)[number]) =>
     ...(SAMPLE_BODIES[e.id] !== undefined ? { payload: SAMPLE_BODIES[e.id] as object } : {}),
   });
 
-describe('registry routes (default: 501)', () => {
+describe('registry routes without the live dashboard (default: 501)', () => {
   let app: FastifyInstance;
   beforeAll(async () => {
     app = await buildTestApp();

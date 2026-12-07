@@ -9,6 +9,11 @@
       "@ahal/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./mock-world": {
+      "@ahal/source": "./src/mock-world.ts",
+      "types": "./dist/mock-world.d.ts",
+      "default": "./dist/mock-world.js"
     }
   },
   "files": [
@@ -23,7 +28,8 @@
     "test": "vitest run",
     "test:int": "vitest run --config vitest.int.config.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --conditions=@ahal/source --env-file-if-exists=../../../.env src/bin/migrate.ts"
+    "db:migrate": "tsx --conditions=@ahal/source --env-file-if-exists=../../../.env src/bin/migrate.ts",
+    "db:seed:mock-world": "tsx --conditions=@ahal/source --env-file-if-exists=../../../.env src/bin/seed-mock-world.ts"
   },
   "dependencies": {
     "@ahal/config": "workspace:*",

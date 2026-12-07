@@ -21,6 +21,7 @@
     "contracts:check": "pnpm --filter @ahal/contracts run contracts:check",
     "db:generate": "pnpm --filter @ahal/db run db:generate",
     "db:migrate": "pnpm --filter @ahal/db run db:migrate",
+    "db:seed:mock-world": "pnpm --filter @ahal/db run db:seed:mock-world",
     "fixtures:update": "pnpm --filter @ahal/indexer run fixtures --update",
     "bench": "pnpm --filter @ahal/bench run bench",
     "calibration:test": "cd backend/calibration && uv run pytest && uv run ruff check .",
