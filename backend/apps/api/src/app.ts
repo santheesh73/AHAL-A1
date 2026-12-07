@@ -84,10 +84,11 @@ export async function buildApp({
   registerSystemRoutes(app, { config, metrics, checks });
   await registerWebhookRoutes(app, config, webhooks);
   if (config.NODE_ENV !== 'production') await registerDocsRoutes(app);
+  const auth = dashboard ? createAuth(dashboard) : null;
   registerDashboardRoutes(
     app,
     mocks,
-    dashboard ? liveHandlers(dashboard, createAuth(dashboard)) : {},
+    dashboard && auth ? { handlers: liveHandlers(dashboard, auth), auth } : undefined,
   );
 
   return app;

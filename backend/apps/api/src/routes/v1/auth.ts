@@ -10,6 +10,7 @@ import { sealTokens, SESSION_TTL_MS, sessionCookieOptions, type Auth } from '../
 import { permissionKey, reposByInstallation } from '../../auth/visibility.js';
 import { SESSION_COOKIE } from '../../plugins/security.js';
 import { HttpProblem } from '../../problem.js';
+import { authOf } from './access.js';
 import type { DashboardDeps, LiveHandlers } from './types.js';
 
 export const OAUTH_STATE_COOKIE = 'ahal_oauth_state';
@@ -98,15 +99,14 @@ export function authHandlers(deps: DashboardDeps, auth: Auth): LiveHandlers {
       return reply.redirect(`${deps.webOrigin}${returnTo}`, 302);
     },
 
+    // E03/E04: the session (and E03's CSRF token) were checked in the route's onRequest hook.
     E03: async (request, reply) => {
-      const ctx = await auth.authenticate(request, reply);
-      auth.requireCsrf(request, ctx);
-      await auth.endSession(reply, ctx);
+      await auth.endSession(reply, authOf(request));
       return reply.code(204).send();
     },
 
-    E04: async (request, reply) => {
-      const ctx = await auth.authenticate(request, reply);
+    E04: async (request) => {
+      const ctx = authOf(request);
       const v = await ctx.visibility();
       const visible = reposByInstallation(v);
       const installations: MeResponse['installations'] = [];

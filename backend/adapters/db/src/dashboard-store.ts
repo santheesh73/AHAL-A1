@@ -68,10 +68,11 @@ interface RepoDbRow {
   backfill_completed_at: Date | null;
   backfill_error: string | null;
   last_activity_at: Date | null;
+  created_at: Date;
 }
 
 const REPO_COLUMNS = `id, github_repo_id, full_name, default_branch, private, commit_count, backfill_status,
-  backfill_progress, backfill_started_at, backfill_completed_at, backfill_error, last_activity_at`;
+  backfill_progress, backfill_started_at, backfill_completed_at, backfill_error, last_activity_at, created_at`;
 
 /** B3's backfill_status → the contract's BackfillStatus. */
 const BACKFILL_STATUS: Record<string, BackfillStatus> = {
@@ -81,6 +82,31 @@ const BACKFILL_STATUS: Record<string, BackfillStatus> = {
   failed: 'failed',
 };
 
+/**
+ * B3's backfill_status → the contract's RepoBackfill. Rows backfilled before B7 recorded no times or error: their start
+ * falls back to the repository's registration, their completion to the start, and a failure to a generic message, so
+ * the contract's invariants (a started backfill has `startedAt`, a completed one `completedAt`, a failed one `error`)
+ * hold.
+ */
+function backfillOf(r: RepoDbRow): RepoRow['backfill'] {
+  const status = BACKFILL_STATUS[r.backfill_status] ?? 'pending';
+  if (status === 'pending')
+    return { status, progress: 0, startedAt: null, completedAt: null, error: null };
+  const startedAt = r.backfill_started_at ?? r.backfill_completed_at ?? r.created_at;
+  return {
+    status,
+    progress:
+      status === 'completed'
+        ? 1
+        : r.backfill_progress === null
+          ? 0
+          : Math.min(1, Math.round(r.backfill_progress * 1000) / 1000),
+    startedAt: isoTime(startedAt),
+    completedAt: status === 'completed' ? isoTime(r.backfill_completed_at ?? startedAt) : null,
+    error: status === 'failed' ? r.backfill_error || 'History backfill failed.' : null,
+  };
+}
+
 const repoRow = (r: RepoDbRow): RepoRow => ({
   id: r.id,
   githubRepoId: Number(r.github_repo_id),
@@ -88,20 +114,23 @@ const repoRow = (r: RepoDbRow): RepoRow => ({
   defaultBranch: r.default_branch,
   private: r.private ?? true,
   tier: tierForCount(r.commit_count),
-  backfill: {
-    status: BACKFILL_STATUS[r.backfill_status] ?? 'pending',
-    progress:
-      r.backfill_status === 'done'
-        ? 1
-        : r.backfill_progress === null
-          ? 0
-          : Math.round(r.backfill_progress * 1000) / 1000,
-    startedAt: isoOrNull(r.backfill_started_at),
-    completedAt: isoOrNull(r.backfill_completed_at),
-    error: r.backfill_error,
-  },
+  backfill: backfillOf(r),
   lastActivityAt: isoOrNull(r.last_activity_at),
 });
+
+/** One enabled repository of the tenant, or null. */
+export async function repoById(tx: TenantTx, repoId: string): Promise<RepoRow | null> {
+  const { rows } = await tx.query<RepoDbRow>(
+    `SELECT ${REPO_COLUMNS} FROM repos WHERE id = $1 AND disabled_at IS NULL`,
+    [repoId],
+  );
+  return rows[0] ? repoRow(rows[0]) : null;
+}
+
+/** Locks the repository row until the transaction ends (E16: read, check and write settings atomically). */
+export async function lockRepo(tx: TenantTx, repoId: string): Promise<void> {
+  await tx.query('SELECT 1 FROM repos WHERE id = $1 FOR UPDATE', [repoId]);
+}
 
 /** The tenant's enabled repositories among these GitHub repository IDs (what the user's token can see). */
 export async function reposByGithubIds(
