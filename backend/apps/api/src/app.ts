@@ -7,12 +7,15 @@ import type { ApiConfig } from '@ahal/config';
 import { endpoints, type EndpointDef } from '@ahal/contracts';
 import { resolveRequestId, type Logger, type Metrics, createMetrics } from '@ahal/observability';
 
+import { createAuth } from './auth/session.js';
 import { loadServedMocks } from './mocks.js';
 import { registerErrorHandling } from './plugins/errors.js';
 import { registerSecurity } from './plugins/security.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerDocsRoutes } from './routes/docs.js';
 import { registerSystemRoutes, type ReadinessCheck } from './routes/system.js';
+import { liveHandlers } from './routes/v1/index.js';
+import type { DashboardDeps } from './routes/v1/types.js';
 import { registerWebhookRoutes, type WebhookDeps } from './routes/webhooks.js';
 
 declare module 'fastify' {
@@ -29,6 +32,8 @@ export interface BuildAppOptions {
   metrics?: Metrics;
   /** S01's Redis sink (dedupe, supersede, queues). Without it the webhook verifies and acknowledges only. */
   webhooks?: WebhookDeps;
+  /** B7: the live dashboard API. Without it, /api/v1 serves mocks (API_SERVE_MOCKS) or 501. */
+  dashboard?: DashboardDeps;
 }
 
 export async function buildApp({
@@ -37,6 +42,7 @@ export async function buildApp({
   checks,
   metrics = createMetrics('api'),
   webhooks,
+  dashboard,
 }: BuildAppOptions): Promise<FastifyInstance> {
   if (config.API_SERVE_MOCKS && config.NODE_ENV === 'production')
     throw new Error('API_SERVE_MOCKS is refused in production');
@@ -78,7 +84,11 @@ export async function buildApp({
   registerSystemRoutes(app, { config, metrics, checks });
   await registerWebhookRoutes(app, config, webhooks);
   if (config.NODE_ENV !== 'production') await registerDocsRoutes(app);
-  registerDashboardRoutes(app, mocks);
+  registerDashboardRoutes(
+    app,
+    mocks,
+    dashboard ? liveHandlers(dashboard, createAuth(dashboard)) : {},
+  );
 
   return app;
 }

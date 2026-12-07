@@ -10,6 +10,8 @@ import {
   PullRequestIdSchema,
   repoIdOf,
   RepoIdSchema,
+  userIdOf,
+  UserIdSchema,
 } from '../src/index.js';
 
 describe('deterministic GitHub IDs', () => {
@@ -25,6 +27,7 @@ describe('deterministic GitHub IDs', () => {
     expect(repoIdOf(1296269)).toBe('repo_0000017HWD');
     expect(RepoIdSchema.parse(repoIdOf(1296269))).toBeTruthy();
     expect(InstallationIdSchema.parse(installationIdOf(42))).toBe('inst_000000001A');
+    expect(UserIdSchema.parse(userIdOf(583231))).toBe('usr_000000HSHZ');
     expect(PullRequestIdSchema.parse(pullRequestIdOf(1296269, 1347))).toBe('pr_0000017HWD0001A3');
     const pred = predictionIdOf('f'.repeat(64));
     expect(PredictionIdSchema.parse(pred)).toBe(pred);

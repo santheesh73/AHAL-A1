@@ -52,6 +52,19 @@ export const SECRET_VARS = [
   'REDIS_URL',
 ] as const;
 
+/** A GitHub base URL: HTTPS only, except for localhost (tokens travel on it; the local fake GitHub is plain HTTP). */
+const githubUrl = (def: string) =>
+  z.preprocess(
+    (v) => (v === '' || v === undefined ? def : v),
+    z.url().refine((u) => {
+      const { protocol, hostname } = new URL(u);
+      return (
+        protocol === 'https:' ||
+        (protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(hostname))
+      );
+    }, 'must be an https:// URL (http:// only for localhost)'),
+  );
+
 export const ApiEnvSchema = z
   .object({
     ...base,
@@ -63,8 +76,13 @@ export const ApiEnvSchema = z
     GITHUB_APP_ID: optional(z.string().regex(/^\d+$/, 'must be numeric')),
     GITHUB_APP_PRIVATE_KEY_PATH: optional(z.string()),
     GITHUB_WEBHOOK_SECRET: required(z.string().min(1)),
+    /** B7: the dashboard API is live only with the App's OAuth client ID and secret (else 501, or mocks). */
     GITHUB_CLIENT_ID: optional(z.string()),
     GITHUB_CLIENT_SECRET: optional(z.string()),
+    /** OAuth base URL (`/login/oauth/*`): github.com, a GitHub Enterprise Server host, or a local fake. */
+    GITHUB_OAUTH_URL: githubUrl('https://github.com'),
+    /** REST base URL for the user's installation listings. */
+    GITHUB_API_URL: githubUrl('https://api.github.com'),
     API_SERVE_MOCKS: bool(false),
     METRICS_TOKEN: optional(z.string().min(16, 'must be at least 16 characters')),
     /** Number of reverse-proxy hops to trust for the client IP (0 = trust none). */
@@ -79,6 +97,12 @@ export const ApiEnvSchema = z
         code: 'custom',
         path: ['API_SERVE_MOCKS'],
         message: 'must be false when NODE_ENV=production',
+      });
+    if ((env.GITHUB_CLIENT_ID === undefined) !== (env.GITHUB_CLIENT_SECRET === undefined))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GITHUB_CLIENT_ID'],
+        message: 'GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be set together (dashboard login)',
       });
   });
 export type ApiConfig = z.infer<typeof ApiEnvSchema>;
@@ -99,16 +123,7 @@ export const WorkerEnvSchema = z
      * REST base URL (GitHub Enterprise Server, or a local fake in tests). HTTPS only, except for localhost: the App
      * JWT and installation tokens travel on it.
      */
-    GITHUB_API_URL: z.preprocess(
-      (v) => (v === '' || v === undefined ? 'https://api.github.com' : v),
-      z.url().refine((u) => {
-        const { protocol, hostname } = new URL(u);
-        return (
-          protocol === 'https:' ||
-          (protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(hostname))
-        );
-      }, 'must be an https:// URL (http:// only for localhost)'),
-    ),
+    GITHUB_API_URL: githubUrl('https://api.github.com'),
     /** Where repository mirrors and job checkouts live (default: the OS temp directory). */
     AHAL_WORKDIR: optional(z.string()),
   })

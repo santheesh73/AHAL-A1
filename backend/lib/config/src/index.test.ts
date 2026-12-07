@@ -47,6 +47,27 @@ describe('loadApiConfig', () => {
     ).toThrow(/API_SERVE_MOCKS must be false when NODE_ENV=production/);
     expect(loadApiConfig({ ...valid, API_SERVE_MOCKS: 'true' }).API_SERVE_MOCKS).toBe(true);
   });
+
+  it('needs the OAuth client ID and secret together, and https GitHub URLs', () => {
+    const c = loadApiConfig(valid);
+    expect([c.GITHUB_OAUTH_URL, c.GITHUB_API_URL]).toEqual([
+      'https://github.com',
+      'https://api.github.com',
+    ]);
+    expect(() => loadApiConfig({ ...valid, GITHUB_CLIENT_ID: 'Iv1.x' })).toThrow(
+      /must be set together/,
+    );
+    expect(
+      loadApiConfig({ ...valid, GITHUB_CLIENT_ID: 'Iv1.x', GITHUB_CLIENT_SECRET: 's' })
+        .GITHUB_CLIENT_ID,
+    ).toBe('Iv1.x');
+    expect(() => loadApiConfig({ ...valid, GITHUB_OAUTH_URL: 'http://ghe.example.com' })).toThrow(
+      /https/,
+    );
+    expect(
+      loadApiConfig({ ...valid, GITHUB_OAUTH_URL: 'http://localhost:9' }).GITHUB_OAUTH_URL,
+    ).toBe('http://localhost:9');
+  });
 });
 
 describe('loadWorkerConfig', () => {

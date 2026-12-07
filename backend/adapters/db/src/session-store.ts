@@ -10,14 +10,19 @@ export interface UserRecord {
   avatarUrl: string;
 }
 
-/** Creates or refreshes the user from GitHub's `/user` (login, name and avatar can change). */
-export async function upsertUser(client: DbClient, user: UserRecord): Promise<void> {
-  await client.pool.query(
+/**
+ * Creates or refreshes the user from GitHub's `/user` (login, name and avatar can change). Returns the stored user ID:
+ * `user.id` for a new user, the existing ID otherwise (an ID never changes).
+ */
+export async function upsertUser(client: DbClient, user: UserRecord): Promise<string> {
+  const { rows } = await client.pool.query<{ id: string }>(
     `INSERT INTO users (id, github_user_id, login, name, avatar_url) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (github_user_id) DO UPDATE SET login = EXCLUDED.login, name = EXCLUDED.name,
-       avatar_url = EXCLUDED.avatar_url`,
+       avatar_url = EXCLUDED.avatar_url
+     RETURNING id`,
     [user.id, user.githubUserId, user.login, user.name, user.avatarUrl],
   );
+  return rows[0]!.id;
 }
 
 /** GitHub tokens as stored: ciphertext only (the API encrypts and decrypts). */

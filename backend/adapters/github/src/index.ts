@@ -1,5 +1,5 @@
 // @ahal/github — GitHub App adapter: webhook signature verification (B0), check runs, the single PR comment and the
-// pure renderers (B6). OAuth is B7.
+// pure renderers (B6), and the dashboard's OAuth user client (B7).
 import { verify } from '@octokit/webhooks-methods';
 
 export * from './issues.js';
@@ -23,3 +23,4 @@ export * from './render/index.js';
 export { createGitHubAdapter } from './adapter.js';
 export type { CheckRunRef, GitHubAdapter } from './adapter.js';
 export * from './deliveries.js';
+export * from './user-client.js';

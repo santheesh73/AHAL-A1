@@ -34,6 +34,10 @@ const PR_NUMBER_WIDTH = 6;
 export const installationIdOf = (githubInstallationId: number | bigint): string =>
   ID_PREFIXES.installation + base32(githubId(githubInstallationId, 'installation id'), ID_WIDTH);
 
+/** `usr_` + base32(GitHub user ID): a dashboard user's ID on first login (B7). */
+export const userIdOf = (githubUserId: number | bigint): string =>
+  ID_PREFIXES.user + base32(githubId(githubUserId, 'user id'), ID_WIDTH);
+
 /** `repo_` + base32(GitHub repository ID). Stable across renames and transfers. */
 export const repoIdOf = (githubRepoId: number | bigint): string =>
   ID_PREFIXES.repo + base32(githubId(githubRepoId, 'repository id'), ID_WIDTH);

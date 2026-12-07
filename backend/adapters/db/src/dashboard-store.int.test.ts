@@ -360,13 +360,19 @@ describe('dashboard and session stores against Postgres 16', () => {
   });
 
   it('stores sessions by hash, slides and expires them', async () => {
-    await upsertUser(client, {
+    const user = {
       id: 'usr_0000000001',
       githubUserId: 1234567,
       login: 'shreekumar-b',
       name: 'Shreekumar B',
       avatarUrl: 'https://avatars.githubusercontent.com/u/1234567',
-    });
+    };
+    expect(await upsertUser(client, user)).toBe('usr_0000000001');
+    // A returning user keeps their ID; the profile is refreshed.
+    expect(await upsertUser(client, { ...user, id: 'usr_0000000002', name: null })).toBe(
+      'usr_0000000001',
+    );
+    await upsertUser(client, user);
     const now = new Date('2026-12-01T10:00:00Z');
     await createSession(client, {
       idHash: 'h1',

@@ -1,10 +1,13 @@
 // Entry point: `pnpm --filter @ahal/api dev` (watch) or `node dist/server.js`.
 import { ConfigError, loadApiConfig } from '@ahal/config';
 import { createDb } from '@ahal/db';
+import { createGitHubUserClient } from '@ahal/github';
 import { createLogger, initTelemetry } from '@ahal/observability';
 import { createRedisConnection } from '@ahal/queues';
 
 import { buildApp } from './app.js';
+import { createTokenCipher } from './auth/crypto.js';
+import { redisPermissionCache } from './auth/visibility.js';
 import { createRedisWebhookSink } from './webhooks/sink.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -50,6 +53,26 @@ redis.on('ready', () => {
 redis.connect().catch(() => undefined);
 const webhookSink = createRedisWebhookSink(redis);
 
+// B7: the dashboard API is live once the App's OAuth client is configured.
+const dashboard =
+  config.GITHUB_CLIENT_ID && config.GITHUB_CLIENT_SECRET
+    ? {
+        db,
+        github: createGitHubUserClient({
+          clientId: config.GITHUB_CLIENT_ID,
+          clientSecret: config.GITHUB_CLIENT_SECRET,
+          oauthUrl: config.GITHUB_OAUTH_URL,
+          apiUrl: config.GITHUB_API_URL,
+        }),
+        cache: redisPermissionCache(redis),
+        cipher: createTokenCipher(config.SESSION_SECRET),
+        now: () => new Date(),
+        webOrigin: config.WEB_ORIGIN.replace(/\/$/, ''),
+      }
+    : undefined;
+if (!dashboard)
+  logger.warn('GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET not set: /api/v1 serves mocks or 501');
+
 const app = await buildApp({
   config,
   logger,
@@ -60,6 +83,7 @@ const app = await buildApp({
     },
   },
   webhooks: { sink: webhookSink },
+  ...(dashboard ? { dashboard } : {}),
 });
 
 let shuttingDown = false;
