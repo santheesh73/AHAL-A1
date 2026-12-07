@@ -112,7 +112,7 @@ function settingsBody(
   row: SettingsRow,
   gate: Gate,
   now: Date,
-): { body: RepoSettings; etag: string } {
+): { body: RepoSettings; etag: string; version: string } {
   const body: RepoSettings = {
     repoId,
     ...row.settings,
@@ -127,9 +127,18 @@ function settingsBody(
     updatedAt: isoSeconds(row.updatedAt),
     updatedBy: row.updatedBy ? { login: row.updatedBy } : null,
   };
-  // The ETag covers the writable state only: usage changes as PRs are analysed and must not fail an If-Match.
-  return { body, etag: etagOf({ repoId, settings: row.settings, updatedAt: body.updatedAt }) };
+  // ETag "<version>.<body>": `version` covers the writable state, which is all E16's If-Match compares (usage and
+  // eligibility change on their own and must not fail a PATCH); the body part makes E15 revalidate when they change.
+  const version = etagOf({ repoId, settings: row.settings, updatedAt: body.updatedAt }).slice(
+    1,
+    -1,
+  );
+  return { body, version, etag: `"${version}.${etagOf(body).slice(1, -1)}"` };
 }
+
+/** The settings version an If-Match tag names (its part before the dot), or null. */
+const versionOfTag = (tag: string): string | null =>
+  /^(?:W\/)?"([\w-]+)\.[\w-]+"$/.exec(tag.trim())?.[1] ?? null;
 
 const monthKey = (now: Date) => monthStart(now).toISOString().slice(0, 10);
 
@@ -307,7 +316,10 @@ export function repoHandlers(deps: DashboardDeps): LiveHandlers {
         const current = settingsBody(repoId, row, gate, now);
         if (
           ifMatch !== undefined &&
-          !(ifMatch === '*' || ifMatch.split(',').some((t) => t.trim() === current.etag))
+          !(
+            ifMatch.trim() === '*' ||
+            ifMatch.split(',').some((t) => versionOfTag(t) === current.version)
+          )
         )
           throw new HttpProblem(
             'precondition_failed',
@@ -325,18 +337,19 @@ export function repoHandlers(deps: DashboardDeps): LiveHandlers {
             'llmSummary requires budget.llmTokensPerMonth > 0',
           );
         await writeRepoSettings(tx, repoId, { settings: next, at: now, by: ctx.user.login });
+        // Same transaction: a settings change is never kept without its audit entry.
+        const fields = Object.keys(RepoSettingsPatchSchema.parse(patch)).sort().join(',');
+        await writeAudit(tx, {
+          actor: ctx.user.id,
+          action: `settings.update:${fields}`,
+          target: repoId,
+        });
         return settingsBody(
           repoId,
           { ...row, settings: next, updatedAt: now, updatedBy: ctx.user.login },
           gate,
           now,
         );
-      });
-      const fields = Object.keys(RepoSettingsPatchSchema.parse(patch)).sort().join(',');
-      await writeAudit(deps.db, {
-        actor: ctx.user.id,
-        action: `settings.update:${fields}`,
-        target: repoId,
       });
       reply.header('ETag', result.etag);
       return result.body;

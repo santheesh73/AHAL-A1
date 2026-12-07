@@ -226,6 +226,22 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     expect((await rows()).rowCount).toBe(0);
   });
 
+  it('refreshes once when two API instances find the token expired at the same time', async () => {
+    const s = await h.login('mona');
+    const other = await h.otherInstance();
+    h.advance(9 * HOUR);
+    const refreshes = () => h.github.calls.filter((p) => p === '/login/oauth/access_token').length;
+    const before = refreshes();
+    const [a, b] = await Promise.all(
+      [h.app, other].map((app) => app.inject({ url: '/api/v1/me', headers: { cookie: s.cookie } })),
+    );
+    expect([a!.statusCode, b!.statusCode]).toEqual([200, 200]);
+    expect(refreshes()).toBe(before + 1); // the second instance used the token the first one stored
+    expect(
+      (await h.app.inject({ url: '/api/v1/me', headers: { cookie: s.cookie } })).statusCode,
+    ).toBe(200);
+  });
+
   it('refreshes an expired GitHub user token, and ends the session when GitHub revokes it', async () => {
     const s = await h.login('mona');
     const me = () => h.app.inject({ url: '/api/v1/me', headers: { cookie: s.cookie } });

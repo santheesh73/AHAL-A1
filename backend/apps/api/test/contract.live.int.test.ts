@@ -376,7 +376,24 @@ describe('E01–E16 live against the mock world', () => {
   it('E15 default and non-admin', async () => {
     const res = await get(`/repos/${STOREFRONT}/settings`);
     expect(conforms('E15', 'default', res)).toEqual(fixture('E15', 'default').body);
-    expect(res.headers.etag).toMatch(/^"[\w-]{27}"$/);
+    expect(res.headers.etag).toMatch(/^"[\w-]{27}\.[\w-]{27}"$/);
+    // Usage moves on its own: a revalidation sees it (200, new ETag) while the settings version stays.
+    const usage = (ms: number) =>
+      withTenant(h.db, MOCK_WORLD.installation.id, (tx) =>
+        tx.query('UPDATE repo_usage SET compute_ms = compute_ms + $2 WHERE repo_id = $1', [
+          STOREFRONT,
+          ms,
+        ]),
+      );
+    await usage(60_000);
+    const moved = await get(`/repos/${STOREFRONT}/settings`, me, {
+      'if-none-match': res.headers.etag as string,
+    });
+    expect(moved.statusCode).toBe(200);
+    const version = (t: unknown) => String(t).split('.')[0];
+    expect(version(moved.headers.etag)).toBe(version(res.headers.etag));
+    expect(moved.headers.etag).not.toBe(res.headers.etag);
+    await usage(-60_000);
     expect(conforms('E15', 'non-admin', await get(`/repos/${BILLING}/settings`))).toEqual(
       fixture('E15', 'non-admin').body,
     );

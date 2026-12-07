@@ -557,11 +557,13 @@ export async function computeMsThisMonth(tx: TenantTx, repoId: string, at: Date)
 }
 
 /** Audit trail (public schema), e.g. a High-risk acknowledgement. */
+/** Appends to `public.audit_log`; pass a tenant transaction to commit the entry with the change it records. */
 export async function writeAudit(
-  client: DbClient,
+  client: DbClient | TenantTx,
   entry: { actor: string; action: string; target: string },
 ): Promise<void> {
-  await client.pool.query('INSERT INTO audit_log (actor, action, target) VALUES ($1, $2, $3)', [
+  const q = 'pool' in client ? client.pool : client;
+  await q.query('INSERT INTO public.audit_log (actor, action, target) VALUES ($1, $2, $3)', [
     entry.actor,
     entry.action,
     entry.target,

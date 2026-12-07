@@ -17,7 +17,9 @@ const github = await startFakeGitHubOAuth({
 });
 useMockWorld(github);
 
-process.stdout.write(`fake GitHub on ${github.url}: every login is ${MOCK_LOGIN}; callback ${api}\n`);
+process.stdout.write(
+  `fake GitHub on ${github.url}: every login is ${MOCK_LOGIN}; callback ${api}\n`,
+);
 const stop = () => void github.close().then(() => process.exit(0));
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

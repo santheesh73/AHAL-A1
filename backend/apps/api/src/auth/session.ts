@@ -7,7 +7,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   deleteSession,
   findSession,
-  setSessionTokens,
+  withSessionTokensLocked,
   touchSession,
   type DbClient,
   type SessionRow,
@@ -100,39 +100,43 @@ export function createAuth(deps: AuthDeps): Auth {
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 
+  /** A usable access token, from the stored tokens, or null when they need a refresh. */
+  const usable = (t: StoredTokens, now: Date): string | null =>
+    !t.githubTokenExpiresAt || t.githubTokenExpiresAt.getTime() - TOKEN_MARGIN_MS > now.getTime()
+      ? deps.cipher.decrypt(t.githubToken)
+      : null;
+
+  /**
+   * Refreshes under the session row's lock, so API instances never spend the single-use refresh token twice: an
+   * instance that waited on the lock finds the new token already stored and uses it.
+   */
   async function refreshToken(session: SessionRow): Promise<string> {
     const now = deps.now();
-    if (
-      !session.githubRefreshToken ||
-      (session.githubRefreshExpiresAt && session.githubRefreshExpiresAt <= now)
-    )
-      throw unauthenticated();
-    try {
-      const tokens = await deps.github.refresh(
-        deps.cipher.decrypt(session.githubRefreshToken),
-        now,
-      );
-      await setSessionTokens(deps.db, session.idHash, sealTokens(deps.cipher, tokens));
-      return tokens.accessToken;
-    } catch (e) {
-      if (!(e instanceof OAuthGrantError)) throw e;
-      // Another API instance may have refreshed first (the old refresh token is then spent): use its token.
-      const latest = await findSession(deps.db, session.idHash, now);
+    return withSessionTokensLocked(deps.db, session.idHash, async (current) => {
+      if (!current) throw unauthenticated();
+      const fresh = usable(current, now);
+      if (fresh) return { result: fresh };
       if (
-        latest &&
-        latest.githubToken !== session.githubToken &&
-        (!latest.githubTokenExpiresAt ||
-          latest.githubTokenExpiresAt.getTime() - TOKEN_MARGIN_MS > now.getTime())
+        !current.githubRefreshToken ||
+        (current.githubRefreshExpiresAt && current.githubRefreshExpiresAt <= now)
       )
-        return deps.cipher.decrypt(latest.githubToken);
-      throw unauthenticated();
-    }
+        throw unauthenticated();
+      try {
+        const tokens = await deps.github.refresh(
+          deps.cipher.decrypt(current.githubRefreshToken),
+          now,
+        );
+        return { result: tokens.accessToken, store: sealTokens(deps.cipher, tokens) };
+      } catch (e) {
+        if (e instanceof OAuthGrantError) throw unauthenticated();
+        throw e;
+      }
+    });
   }
 
   async function accessToken(session: SessionRow): Promise<string> {
-    const expires = session.githubTokenExpiresAt;
-    if (!expires || expires.getTime() - TOKEN_MARGIN_MS > deps.now().getTime())
-      return deps.cipher.decrypt(session.githubToken);
+    const token = usable(session, deps.now());
+    if (token) return token;
     let pending = refreshing.get(session.idHash);
     if (!pending) {
       pending = refreshToken(session).finally(() => refreshing.delete(session.idHash));

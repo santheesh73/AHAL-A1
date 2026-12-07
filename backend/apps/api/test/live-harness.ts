@@ -28,6 +28,8 @@ export interface LiveHarness {
   advance(ms: number): void;
   /** Logs in through E01 → E02 as this fake GitHub user; returns the session cookie and the CSRF token (E04). */
   login(login: string, returnTo?: string): Promise<Session>;
+  /** Another API instance on the same database, GitHub and clock, with its own memory (permission cache). */
+  otherInstance(): Promise<FastifyInstance>;
   close(): Promise<void>;
 }
 
@@ -52,27 +54,30 @@ export async function startLiveHarness(
     now: () => clock.now.getTime(),
   });
   const cache = memoryPermissionCache(() => clock.now.getTime());
-  const app = await buildTestApp({
-    env: {
-      GITHUB_CLIENT_ID: CLIENT.id,
-      GITHUB_CLIENT_SECRET: CLIENT.secret,
-      GITHUB_OAUTH_URL: github.url,
-      GITHUB_API_URL: github.url,
-    },
-    dashboard: {
-      db,
-      github: createGitHubUserClient({
-        clientId: CLIENT.id,
-        clientSecret: CLIENT.secret,
-        oauthUrl: github.url,
-        apiUrl: github.url,
-      }),
-      cache,
-      cipher: createTokenCipher(testEnv.SESSION_SECRET),
-      now: () => clock.now,
-      webOrigin: testEnv.WEB_ORIGIN,
-    },
-  });
+  const instance = (permissions: typeof cache) =>
+    buildTestApp({
+      env: {
+        GITHUB_CLIENT_ID: CLIENT.id,
+        GITHUB_CLIENT_SECRET: CLIENT.secret,
+        GITHUB_OAUTH_URL: github.url,
+        GITHUB_API_URL: github.url,
+      },
+      dashboard: {
+        db,
+        github: createGitHubUserClient({
+          clientId: CLIENT.id,
+          clientSecret: CLIENT.secret,
+          oauthUrl: github.url,
+          apiUrl: github.url,
+        }),
+        cache: permissions,
+        cipher: createTokenCipher(testEnv.SESSION_SECRET),
+        now: () => clock.now,
+        webOrigin: testEnv.WEB_ORIGIN,
+      },
+    });
+  const app = await instance(cache);
+  const others: Awaited<ReturnType<typeof instance>>[] = [];
 
   async function login(login: string, returnTo = '/repos'): Promise<Session> {
     const start = await app.inject({
@@ -100,7 +105,13 @@ export async function startLiveHarness(
       clock.now = new Date(clock.now.getTime() + ms);
     },
     login,
+    async otherInstance() {
+      const other = await instance(memoryPermissionCache(() => clock.now.getTime()));
+      others.push(other);
+      return other;
+    },
     async close() {
+      for (const o of others) await o.close();
       await app.close();
       await github.close();
       await db.close();

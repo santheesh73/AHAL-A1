@@ -130,6 +130,62 @@ export async function touchSession(
   );
 }
 
+/**
+ * Runs `fn` while holding the session row's lock, so a token refresh happens once across API instances (GitHub
+ * refresh tokens are single-use). `fn` sees the stored tokens (null: no such session) and may return new ones to store
+ * in the same transaction. Keep `fn` short: it holds a database connection while it calls GitHub.
+ */
+export async function withSessionTokensLocked<T>(
+  client: DbClient,
+  idHash: string,
+  fn: (current: StoredTokens | null) => Promise<{ result: T; store?: StoredTokens }>,
+): Promise<T> {
+  const tx = await client.pool.connect();
+  try {
+    await tx.query('BEGIN');
+    const { rows } = await tx.query<{
+      github_token: string;
+      github_token_expires_at: Date | null;
+      github_refresh_token: string | null;
+      github_refresh_expires_at: Date | null;
+    }>(
+      `SELECT github_token, github_token_expires_at, github_refresh_token, github_refresh_expires_at
+       FROM sessions WHERE id_hash = $1 FOR UPDATE`,
+      [idHash],
+    );
+    const r = rows[0];
+    const { result, store } = await fn(
+      r
+        ? {
+            githubToken: r.github_token,
+            githubTokenExpiresAt: r.github_token_expires_at,
+            githubRefreshToken: r.github_refresh_token,
+            githubRefreshExpiresAt: r.github_refresh_expires_at,
+          }
+        : null,
+    );
+    if (store)
+      await tx.query(
+        `UPDATE sessions SET github_token = $2, github_token_expires_at = $3, github_refresh_token = $4,
+           github_refresh_expires_at = $5 WHERE id_hash = $1`,
+        [
+          idHash,
+          store.githubToken,
+          store.githubTokenExpiresAt,
+          store.githubRefreshToken,
+          store.githubRefreshExpiresAt,
+        ],
+      );
+    await tx.query('COMMIT');
+    return result;
+  } catch (error) {
+    await tx.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    tx.release();
+  }
+}
+
 /** After a token refresh. */
 export async function setSessionTokens(
   client: DbClient,
