@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DbClient } from '@ahal/db';
 import type { MineJobInput, MineJobResult } from '@ahal/history';
 
-import { backfillHistoryProcessor, mineHistoryProcessor, type HistoryDeps } from './history.js';
+import {
+  BACKFILL_ERRORS,
+  backfillHistoryProcessor,
+  mineHistoryProcessor,
+  type HistoryDeps,
+} from './history.js';
 
 const logger = pino({ level: 'silent' });
 const SHA = 'b'.repeat(40);
@@ -70,7 +75,7 @@ describe('history processors', () => {
   it('backfill-repo mines in full up to the checkout head', async () => {
     const { d, calls } = deps();
     await backfillHistoryProcessor(d)(logger)(job({ repoId: 'repo_1', installationId: 7 }));
-    expect(calls[0]).toMatchObject({ head: 'a'.repeat(40), mode: 'full' });
+    expect(calls[0]).toMatchObject({ head: 'a'.repeat(40), mode: 'full', trackStatus: false });
   });
 
   it('rejects unknown installations and invalid payloads, and releases the checkout on failure', async () => {
@@ -139,6 +144,7 @@ describe('history processors', () => {
     states.length = 0;
     await expect(backfillHistoryProcessor(d)(logger)(attempt(1))).rejects.toThrow('git failed');
     expect(states.map((s) => s.status)).toEqual(['progress', 'failed']);
-    expect(states[1]).toMatchObject({ error: 'git failed' });
+    // A fixed message for viewers; the raw error stays in the job and the logs.
+    expect(states[1]).toMatchObject({ error: BACKFILL_ERRORS.mine });
   });
 });

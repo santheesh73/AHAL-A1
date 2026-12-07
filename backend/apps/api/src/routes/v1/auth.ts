@@ -18,6 +18,7 @@ import { SESSION_COOKIE } from '../../plugins/security.js';
 import { HttpProblem } from '../../problem.js';
 import { authOf } from './access.js';
 import type { DashboardDeps, LiveHandlers } from './types.js';
+import { cmp } from './util.js';
 
 export const OAUTH_STATE_COOKIE = 'ahal_oauth_state';
 const OAUTH_STATE_PATH = `${API_PREFIX}/auth/github`;
@@ -129,9 +130,7 @@ export function authHandlers(deps: DashboardDeps, auth: Auth): LiveHandlers {
           repoCount,
         });
       }
-      installations.sort(
-        (a, b) => a.accountLogin.localeCompare(b.accountLogin) || a.id.localeCompare(b.id),
-      );
+      installations.sort((a, b) => cmp(a.accountLogin, b.accountLogin) || cmp(a.id, b.id));
       const body: MeResponse = {
         user: {
           id: ctx.user.id,

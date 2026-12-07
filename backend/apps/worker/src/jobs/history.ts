@@ -70,7 +70,7 @@ const processor =
     try {
       checkout = await deps.checkout.checkout(data);
     } catch (e) {
-      await recordFailure(record, job, e);
+      await recordFailure(record, job, 'checkout');
       throw e;
     }
     try {
@@ -84,6 +84,8 @@ const processor =
         mode: queue === 'backfill-repo' ? 'full' : 'incremental',
         issues: deps.issues?.(data),
         ...deps.config,
+        // The dashboard state is recorded here (backfill-repo), not per attempt by the miner.
+        trackStatus: false,
       });
       const result: HistoryJobResult = {
         status: 'mined',
@@ -104,22 +106,32 @@ const processor =
       await record?.({ status: 'completed', at: new Date() });
       return result;
     } catch (e) {
-      await recordFailure(record, job, e);
+      await recordFailure(record, job, 'mine');
       throw e;
     } finally {
       await checkout.release();
     }
   };
 
-/** On the job's last attempt, the backfill is shown as failed (with a short error; no stack, no paths beyond it). */
+/**
+ * What every viewer of the repository sees when the backfill fails (`Repo.backfill.error`): a fixed message per
+ * stage, never the raw error (database, GitHub or git output). The raw error is in the job's failure and the logs.
+ */
+export const BACKFILL_ERRORS = {
+  checkout: 'Fetching the repository from GitHub failed.',
+  mine: 'Mining the repository history failed.',
+} as const;
+
+/** On the job's last attempt, the backfill is shown as failed, with a fixed message for the stage that failed. */
 async function recordFailure(
   record: ((state: BackfillStateUpdate) => Promise<void>) | null,
   job: Job,
-  e: unknown,
+  stage: keyof typeof BACKFILL_ERRORS,
 ): Promise<void> {
   if (!record || job.attemptsMade + 1 < (job.opts.attempts ?? 1)) return;
-  const error = e instanceof Error ? e.message : String(e);
-  await record({ status: 'failed', at: new Date(), error }).catch(() => undefined);
+  await record({ status: 'failed', at: new Date(), error: BACKFILL_ERRORS[stage] }).catch(
+    () => undefined,
+  );
 }
 
 export const mineHistoryProcessor = processor('mine-history');

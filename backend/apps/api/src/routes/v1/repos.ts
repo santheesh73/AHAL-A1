@@ -38,6 +38,7 @@ import {
   rate,
   weekStart,
   weeksBetween,
+  cmp,
 } from './util.js';
 
 const DAY_MS = 24 * 3600_000;
@@ -157,7 +158,8 @@ function compareRepos(a: Repo, b: Repo): number {
     if (b.lastActivityAt === null) return -1;
     return a.lastActivityAt < b.lastActivityAt ? 1 : -1;
   }
-  return a.fullName.localeCompare(b.fullName) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  // Code-point order (not localeCompare): cursors must compare the same on every node, whatever its ICU data.
+  return cmp(a.fullName, b.fullName) || cmp(a.id, b.id);
 }
 
 export function repoHandlers(deps: DashboardDeps): LiveHandlers {

@@ -68,3 +68,6 @@ export function etagMatches(header: string | string[] | undefined, etag: string)
   const strip = (v: string) => v.replace(/^W\//, '');
   return values.some((v) => v === '*' || strip(v) === strip(etag));
 }
+
+/** Code-point string order (locale-independent). */
+export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

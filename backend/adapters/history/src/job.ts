@@ -32,6 +32,11 @@ export interface MineJobInput {
   filters?: FilterConfig;
   hotfix?: HotfixConfig;
   cochange?: CochangeConfig;
+  /**
+   * Whether this run writes `repos.backfill_status` (default true: CLI and B3 jobs). The worker passes false: it
+   * records the dashboard's backfill state itself (B7), once per job rather than once per attempt.
+   */
+  trackStatus?: boolean;
 }
 
 export interface MineJobResult {
@@ -99,6 +104,9 @@ async function mineLocked(job: MineJobInput): Promise<MineJobResult> {
   const input = { ...job, head: await resolveCommit(job.repoPath, job.head) };
   const tenant = <T>(fn: (tx: TenantTx) => Promise<T>) =>
     withTenant(input.db, input.installationId, fn);
+  const track = input.trackStatus ?? true;
+  const status = (tx: TenantTx, st: 'running' | 'done' | 'failed') =>
+    track ? setBackfillStatus(tx, input.repoId, st) : Promise.resolve();
   const base = {
     repo: input.repoPath,
     head: input.head,
@@ -110,18 +118,18 @@ async function mineLocked(job: MineJobInput): Promise<MineJobResult> {
   };
 
   const full = async (rewritten: boolean): Promise<MineJobResult> => {
-    await tenant((tx) => setBackfillStatus(tx, input.repoId, 'running'));
+    await tenant((tx) => status(tx, 'running'));
     try {
       const result = await mineRepo(base);
       const pairs = await tenant(async (tx) => {
         await clearHistory(tx, input.repoId);
         await saveMined(tx, input.repoId, result);
-        await setBackfillStatus(tx, input.repoId, 'done');
+        await status(tx, 'done');
         return refreshHeadCochange(tx, input.repoId, input.cochange ?? DEFAULT_COCHANGE_CONFIG);
       });
       return { mode: 'full', rewritten, stale: false, result, pairs };
     } catch (error) {
-      await tenant((tx) => setBackfillStatus(tx, input.repoId, 'failed')).catch(() => undefined);
+      await tenant((tx) => status(tx, 'failed')).catch(() => undefined);
       throw error;
     }
   };

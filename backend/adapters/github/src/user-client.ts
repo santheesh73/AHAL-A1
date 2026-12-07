@@ -110,7 +110,11 @@ export function createGitHubUserClient(options: GitHubUserClientOptions): GitHub
     accessToken: string,
     url: string,
   ): Promise<{ body: unknown; next: string | null }> {
-    const res = await doFetch(url.startsWith('http') ? url : `${apiUrl}${url}`, {
+    // Pagination links come from GitHub's Link header; the token is only ever sent to the configured API origin.
+    const target = url.startsWith('http') ? url : `${apiUrl}${url}`;
+    if (new URL(target).origin !== new URL(apiUrl).origin)
+      throw new GitHubApiError(`GitHub pagination link left ${new URL(apiUrl).origin}`, 0, null);
+    const res = await doFetch(target, {
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${accessToken}`,

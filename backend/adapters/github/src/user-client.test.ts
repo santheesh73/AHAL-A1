@@ -130,4 +130,16 @@ describe('GitHub user client', () => {
     expect(err).toBeInstanceOf(GitHubApiError);
     expect(err.status).toBe(401);
   });
+
+  it('never sends the token to a pagination link on another origin', async () => {
+    const { c, calls } = client(() =>
+      json(
+        200,
+        { installations: [] },
+        { link: '<https://elsewhere.example/user/installations?page=2>; rel="next"' },
+      ),
+    );
+    await expect(c.installations('t')).rejects.toThrow(/pagination link left/);
+    expect(calls.map((x) => new URL(x.url).host)).toEqual(['localhost:9']);
+  });
 });
