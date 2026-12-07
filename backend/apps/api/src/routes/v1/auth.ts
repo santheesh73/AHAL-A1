@@ -2,7 +2,13 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { userIdOf, API_PREFIX, type MeResponse } from '@ahal/contracts';
-import { createSession, reposByGithubIds, upsertUser, withTenant } from '@ahal/db';
+import {
+  createSession,
+  deleteExpiredSessions,
+  reposByGithubIds,
+  upsertUser,
+  withTenant,
+} from '@ahal/db';
 import { GitHubApiError, OAuthGrantError } from '@ahal/github';
 
 import { randomCsrfToken, randomToken, safeEqual, sha256Hex } from '../../auth/crypto.js';
@@ -93,8 +99,9 @@ export function authHandlers(deps: DashboardDeps, auth: Auth): LiveHandlers {
         expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
         now,
       });
-      // A fresh login reads fresh permissions.
+      // A fresh login reads fresh permissions. Logins also sweep expired sessions (and their sealed tokens).
       await deps.cache.del(permissionKey(userId)).catch(() => undefined);
+      await deleteExpiredSessions(deps.db, now).catch(() => undefined);
       reply.setCookie(SESSION_COOKIE, sessionId, sessionCookieOptions(SESSION_TTL_MS / 1000));
       return reply.redirect(`${deps.webOrigin}${returnTo}`, 302);
     },

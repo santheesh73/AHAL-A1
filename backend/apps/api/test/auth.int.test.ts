@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addRepos, registerInstallation, withTenant } from '@ahal/db';
 
+import { sha256Hex } from '../src/auth/crypto.js';
 import { cookiesOf, startLiveHarness, type LiveHarness } from './live-harness.js';
 
 const HOUR = 3600_000;
@@ -217,6 +218,12 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     expect((await me()).statusCode).toBe(200);
     h.advance(14.5 * DAY);
     expect((await me()).statusCode).toBe(401);
+    // The next login anywhere deletes the expired row, sealed GitHub tokens included.
+    const hash = sha256Hex(decodeURIComponent(s.cookie.split('=')[1]!).split('.')[0]!);
+    const rows = () => h.db.pool.query('SELECT 1 FROM sessions WHERE id_hash = $1', [hash]);
+    expect((await rows()).rowCount).toBe(1);
+    await h.login('octocat');
+    expect((await rows()).rowCount).toBe(0);
   });
 
   it('refreshes an expired GitHub user token, and ends the session when GitHub revokes it', async () => {
