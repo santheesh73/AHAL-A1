@@ -147,6 +147,16 @@ This is acceptance criterion 1 against real GitHub; B6 measured it only locally.
    the test repository. Then revoke the App's authorisation (GitHub → Settings → Applications → Authorized GitHub
    Apps) and wait 5 minutes: the next request answers `401`. B7 proved the OAuth, refresh and listing calls only
    against a fake built from GitHub's documentation.
+9. **CI and outcomes (B8).** Give the test repository a workflow that runs its tests on pushes to the default branch
+   and on PRs, and uploads a JUnit report as an artifact whose name contains `junit`, `test`, `report` or `result`
+   (for Vitest: `--reporter=junit --outputFile=junit.xml`, then `actions/upload-artifact`). Then:
+   - after a run completes, `ci_runs` has a row for it and `ci_tests` the report's cases (file paths relative to the
+     repository, no messages or output). Re-run a failed job: the row's `attempt` goes up and its conclusion follows;
+   - merge a PR AHAL analysed: `outcome_windows` gets a row with the merge commit and `closes_at` 14 days later;
+   - the worker logs `outcome sweep` once a day; `ahal outcomes export --out o.jsonl` lists the window;
+   - a later PR's report shows `estMinutesSaved` once at least 80 % of its test files have a duration.
+   B8 proved the Actions calls (run, jobs, artifacts, the artifact redirect to storage) only against a fake built from
+   GitHub's documentation, so this step is the first check of real payloads and real artifact zips.
 
 ## 5. Behaviour reference
 
@@ -173,6 +183,15 @@ This is acceptance criterion 1 against real GitHub; B6 measured it only locally.
   text); later PRs on that base, in any worker, load it. A structural snapshot (no SCIP) is not reused for a SCIP run.
 - **Budget.** Past the repository's monthly compute minutes (`RepoSettings.budget`), analyses run structural-only (no
   SCIP) with status `over_budget`.
+- **CI ingestion (B8).** `workflow_run.completed` enqueues `ingest-ci` per run attempt. The worker stores a run only
+  when it is on the default branch (not a PR event) or on a PR head AHAL analysed; others are acknowledged and
+  dropped. A later attempt replaces an earlier one. Report artifacts are downloaded in memory (≤ 25 MB per run,
+  ≤ 100 MB unzipped, ≤ 50 XML files, 60 s); the installation token is never sent to the storage redirect. Expired
+  artifacts (`410`) are recorded as `expired`, not retried. Logs are never fetched.
+- **Outcome windows (B8).** A merged PR's latest prediction gets a 14-day window. A daily sweep (one worker, Redis
+  lock) re-links open windows and closes due ones once the mined history covers them; if history is behind GitHub's
+  default branch, it enqueues mining up to the branch head first. Windows still open 24 hours after they were due
+  are logged at error level with `alert: outcome_completeness` (the Prometheus rule is B9).
 - **Uninstall.** The repository mirrors are deleted at once. The installation is marked deleted and its stored data is
   due for deletion in 30 days (the deletion job is B9). Removing a repository from the App also deletes its mirror.
   Suspend and unsuspend pause and resume analysis.

@@ -38,6 +38,7 @@ node backend/apps/cli/dist/bin.js backtest --repo <name> --clone <full clone> --
 
 pnpm --filter @ahal/worker e2e --clone <full clone> [--pin <sha>] [--pushes 20] [--no-scip] [--out dir]   (B6 local E2E: real API + workers, fake GitHub, local bare repo; p50/p95 webhook → check)
 Worker GitHub App env (B6, docs/github-app.md): DATABASE_URL + GITHUB_APP_ID + GITHUB_APP_PRIVATE_KEY_PATH (all or none), GITHUB_API_URL, AHAL_WORKDIR
+node backend/apps/cli/dist/bin.js outcomes export --out outcomes.jsonl [--installation inst_…] [--repo repo_…] [--closed-only]   (B8; needs DATABASE_URL; one JSON line per outcome window, schema in backend/adapters/outcomes/README.md)
 pnpm db:seed:mock-world   (B7: loads the contract mocks into DATABASE_URL; refused in production)
 pnpm --filter @ahal/api dev:fake-github   (B7: fake GitHub OAuth/API on :4010, logs in as the mock user)
 API dashboard env (B7): GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET (both or neither) make /api/v1 live, else mocks or 501; GITHUB_OAUTH_URL, GITHUB_API_URL (http only for localhost)
