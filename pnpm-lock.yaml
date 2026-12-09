@@ -448,9 +448,15 @@ importers:
 
   backend/adapters/outcomes:
     dependencies:
+      '@ahal/db':
+        specifier: workspace:*
+        version: link:../db
       '@ahal/errors':
         specifier: workspace:*
         version: link:../../lib/errors
+      '@ahal/github':
+        specifier: workspace:*
+        version: link:../github
     devDependencies:
       '@ahal/eslint-config':
         specifier: workspace:*
@@ -649,6 +655,9 @@ importers:
       '@ahal/observability':
         specifier: workspace:*
         version: link:../../lib/observability
+      '@ahal/outcomes':
+        specifier: workspace:*
+        version: link:../../adapters/outcomes
       '@ahal/queues':
         specifier: workspace:*
         version: link:../../lib/queues

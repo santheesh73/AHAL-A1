@@ -22,6 +22,7 @@ describe('@ahal/github', () => {
       request: () => Promise.reject(new Error('no')),
       appRequest: () => Promise.reject(new Error('no')),
       appPage: () => Promise.reject(new Error('no')),
+      download: () => Promise.reject(new Error('no')),
     };
     await expect(createGitHubAdapter(client).exchangeOAuthCode('code')).rejects.toThrow(/B7/);
   });

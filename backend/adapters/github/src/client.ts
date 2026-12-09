@@ -69,8 +69,28 @@ export interface GitHubAppClient {
     path: string,
     body?: unknown,
   ): Promise<T>;
+  /**
+   * Downloads a binary as the installation (B8: Actions artifact zips). GitHub answers with a redirect to storage;
+   * the token is sent only to the API's origin, never to the redirect target. Stops at `maxBytes` (`too_large`) and
+   * `timeoutMs` (throws); 404 and 410 (expired) are `gone`.
+   */
+  download(installationId: number, path: string, limits: DownloadLimits): Promise<DownloadResult>;
   readonly baseUrl: string;
 }
+
+export interface DownloadLimits {
+  maxBytes: number;
+  timeoutMs: number;
+}
+
+export type DownloadResult =
+  { status: 'ok'; bytes: Buffer } | { status: 'gone' } | { status: 'too_large' };
+
+/** Redirects followed by `download` (GitHub → storage is one). */
+const MAX_REDIRECTS = 3;
+
+const isLoopback = (u: URL) =>
+  u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
 
 export function createGitHubAppClient(options: GitHubAppOptions): GitHubAppClient {
   const baseUrl = (options.baseUrl ?? 'https://api.github.com').replace(/\/$/, '');
@@ -84,6 +104,90 @@ export function createGitHubAppClient(options: GitHubAppOptions): GitHubAppClien
     throw new Error('GitHub App private key is not a valid PEM key');
   }
   const tokens = new Map<string, { token: string; expiresAt: number }>();
+
+  function apiError(method: string, path: string, res: Response): GitHubApiError {
+    const remaining = res.headers.get('x-ratelimit-remaining');
+    const reset = res.headers.get('x-ratelimit-reset');
+    const retryAfter = res.headers.get('retry-after');
+    const limited =
+      (res.status === 403 || res.status === 429) && (remaining === '0' || retryAfter !== null);
+    return new GitHubApiError(
+      `GitHub ${method} ${path.replace(/\?.*$/, '')} failed with ${res.status}`,
+      res.status,
+      limited ? Number(reset ?? Math.floor(now() / 1000) + Number(retryAfter ?? 60)) : null,
+    );
+  }
+
+  async function download(
+    installationId: number,
+    path: string,
+    limits: DownloadLimits,
+  ): Promise<DownloadResult> {
+    const token = await installationToken(installationId);
+    const api = new URL(baseUrl);
+    const signal = AbortSignal.timeout(limits.timeoutMs);
+    let url = new URL(`${baseUrl}${path}`);
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const toApi = url.origin === api.origin;
+      const res = await doFetch(url, {
+        redirect: 'manual',
+        signal,
+        headers: {
+          'user-agent': 'ahal-github-app',
+          // Storage URLs are pre-signed: the installation token never leaves GitHub's API origin.
+          ...(toApi
+            ? {
+                accept: 'application/vnd.github+json',
+                'x-github-api-version': '2022-11-28',
+                authorization: `token ${token}`,
+              }
+            : {}),
+        },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel();
+        const location = res.headers.get('location');
+        if (!location)
+          throw new GitHubApiError(`GitHub download redirect without a location`, res.status, null);
+        const next = new URL(location, url);
+        // https only (a local fake GitHub on loopback may use http).
+        if (next.protocol !== 'https:' && !(isLoopback(next) && isLoopback(api)))
+          throw new GitHubApiError(
+            'GitHub download redirected to a non-https URL',
+            res.status,
+            null,
+          );
+        url = next;
+        continue;
+      }
+      if (res.status === 404 || res.status === 410) {
+        await res.body?.cancel();
+        return { status: 'gone' };
+      }
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw apiError('GET', toApi ? path : '(artifact storage)', res);
+      }
+      const declared = Number(res.headers.get('content-length'));
+      if (Number.isFinite(declared) && declared > limits.maxBytes) {
+        await res.body?.cancel();
+        return { status: 'too_large' };
+      }
+      const chunks: Buffer[] = [];
+      let total = 0;
+      if (res.body)
+        for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+          total += chunk.byteLength;
+          if (total > limits.maxBytes) {
+            await res.body.cancel().catch(() => undefined);
+            return { status: 'too_large' };
+          }
+          chunks.push(Buffer.from(chunk));
+        }
+      return { status: 'ok', bytes: Buffer.concat(chunks) };
+    }
+    throw new GitHubApiError('GitHub download redirected too many times', 310, null);
+  }
 
   async function call<T>(method: string, path: string, auth: string, body: unknown): Promise<T> {
     return (await callPage<T>(method, path, auth, body)).body;
@@ -107,18 +211,7 @@ export function createGitHubAppClient(options: GitHubAppOptions): GitHubAppClien
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (!res.ok) {
-      const remaining = res.headers.get('x-ratelimit-remaining');
-      const reset = res.headers.get('x-ratelimit-reset');
-      const retryAfter = res.headers.get('retry-after');
-      const limited =
-        (res.status === 403 || res.status === 429) && (remaining === '0' || retryAfter !== null);
-      throw new GitHubApiError(
-        `GitHub ${method} ${path.replace(/\?.*$/, '')} failed with ${res.status}`,
-        res.status,
-        limited ? Number(reset ?? Math.floor(now() / 1000) + Number(retryAfter ?? 60)) : null,
-      );
-    }
+    if (!res.ok) throw apiError(method, path, res);
     const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') ?? '')?.[1] ?? null;
     return {
       body: (res.status === 204 ? null : await res.json()) as T,
@@ -156,6 +249,7 @@ export function createGitHubAppClient(options: GitHubAppOptions): GitHubAppClien
       call(method, path, `Bearer ${appJwt(options.appId, key, now())}`, body),
     appPage: (path) =>
       callPage('GET', path, `Bearer ${appJwt(options.appId, key, now())}`, undefined),
+    download,
     async request(installationId, method, path, body) {
       const token = await installationToken(installationId);
       return call(method, path, `token ${token}`, body);

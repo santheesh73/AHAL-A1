@@ -1,25 +1,8 @@
-// @ahal/outcomes — links predictions to what actually happened (B8): CI failures in the next 10
-// commits, reverts, hotfixes and SZZ labels within a 14-day window.
-import { NotImplementedError } from '@ahal/errors';
-
-export type OutcomeType = 'ci_fail' | 'revert' | 'hotfix' | 'szz' | 'error';
-
-export interface Outcome {
-  predictionId: string;
-  type: OutcomeType;
-  ref: string;
-  files: string[];
-  observedAt: string;
-}
-
-export interface OutcomeLinker {
-  ingestWorkflowRun(input: { repoId: string; workflowRunId: number }): Promise<Outcome[]>;
-  trackOutcomes(input: { repoId: string; predictionId: string }): Promise<Outcome[]>;
-}
-
-export function createOutcomeLinker(): OutcomeLinker {
-  return {
-    ingestWorkflowRun: () => Promise.reject(new NotImplementedError('B8', 'ingestWorkflowRun')),
-    trackOutcomes: () => Promise.reject(new NotImplementedError('B8', 'trackOutcomes')),
-  };
-}
+// @ahal/outcomes — the outcome tracker (B8, ADR 0018): ingests GitHub Actions runs (jobs and JUnit test cases), and
+// links each merged PR's prediction to what happened in the 14 days after the merge — CI failures, reverts, hotfixes
+// and SZZ-attributed fixes — for calibration (B10).
+export type { OutcomeType, OutcomePhase, OutcomeRecord } from '@ahal/db';
+export * from './xml.js';
+export * from './junit.js';
+export * from './zip.js';
+export * from './ingest.js';

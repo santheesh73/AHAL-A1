@@ -32,6 +32,7 @@
     "@ahal/history": "workspace:*",
     "@ahal/indexer": "workspace:*",
     "@ahal/observability": "workspace:*",
+    "@ahal/outcomes": "workspace:*",
     "@ahal/queues": "workspace:*",
     "bullmq": "6.7.10",
     "ioredis": "6.1.0"

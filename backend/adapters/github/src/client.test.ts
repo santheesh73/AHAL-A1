@@ -133,4 +133,64 @@ describe('GitHub App client', () => {
       /^GitHub App private key is not a valid PEM key$/,
     );
   });
+
+  describe('download', () => {
+    const tokenOk = () =>
+      Promise.resolve(json(201, { token: 'tok', expires_at: '2026-12-06T11:00:00Z' }));
+    const setup = (respond: (url: string) => Response) => {
+      const calls: { url: string; auth: string | null }[] = [];
+      const fetchFake = ((url: string | URL, init: RequestInit) => {
+        const u = String(url);
+        if (u.endsWith('/access_tokens')) return tokenOk();
+        calls.push({ url: u, auth: new Headers(init.headers).get('authorization') });
+        return Promise.resolve(respond(u));
+      }) as unknown as typeof fetch;
+      const c = createGitHubAppClient({
+        appId: '1',
+        privateKey: pem,
+        baseUrl: 'https://api.gh.test',
+        fetch: fetchFake,
+        now: () => Date.parse('2026-12-06T10:00:00Z'),
+      });
+      return { c, calls };
+    };
+    const limits = { maxBytes: 10, timeoutMs: 5_000 };
+
+    it('follows the redirect to storage without the token', async () => {
+      const { c, calls } = setup((u) =>
+        u.startsWith('https://api.gh.test')
+          ? new Response(null, { status: 302, headers: { location: 'https://blob.test/a?sig=x' } })
+          : new Response(Buffer.from('PK123')),
+      );
+      const r = await c.download(7, '/repos/o/r/actions/artifacts/5/zip', limits);
+      expect(r).toEqual({ status: 'ok', bytes: Buffer.from('PK123') });
+      expect(calls).toEqual([
+        { url: 'https://api.gh.test/repos/o/r/actions/artifacts/5/zip', auth: 'token tok' },
+        { url: 'https://blob.test/a?sig=x', auth: null },
+      ]);
+    });
+
+    it('stops at the size limit, declared or streamed', async () => {
+      const big = setup(() => new Response(Buffer.alloc(11)));
+      expect(await big.c.download(7, '/x', limits)).toEqual({ status: 'too_large' });
+      const declared = setup(
+        () => new Response(Buffer.alloc(1), { headers: { 'content-length': '999' } }),
+      );
+      expect(await declared.c.download(7, '/x', limits)).toEqual({ status: 'too_large' });
+    });
+
+    it('reports expired artifacts as gone and refuses a non-https redirect', async () => {
+      expect(
+        await setup(() => new Response(null, { status: 410 })).c.download(7, '/x', limits),
+      ).toEqual({
+        status: 'gone',
+      });
+      const plain = setup(
+        () => new Response(null, { status: 302, headers: { location: 'http://blob.test/a' } }),
+      );
+      await expect(plain.c.download(7, '/x', limits)).rejects.toThrow(/non-https/);
+      const err = setup(() => new Response(null, { status: 502 }));
+      await expect(err.c.download(7, '/x', limits)).rejects.toSatisfy(isRetryable);
+    });
+  });
 });

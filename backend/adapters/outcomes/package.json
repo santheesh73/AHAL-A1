@@ -3,12 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Outcome linking: CI results, reverts, hotfixes.",
+  "description": "Outcome tracker (B8): GitHub Actions ingestion, JUnit parsing, outcome linking and export.",
   "exports": {
     ".": {
       "@ahal/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@ahal/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "files": [
@@ -21,7 +26,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ahal/errors": "workspace:*"
+    "@ahal/db": "workspace:*",
+    "@ahal/errors": "workspace:*",
+    "@ahal/github": "workspace:*"
   },
   "devDependencies": {
     "@ahal/eslint-config": "workspace:*",

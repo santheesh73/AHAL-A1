@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { createDb, setBackfillState, withTenant, type DbClient } from '@ahal/db';
 import {
+  createActionsSource,
   createGitHubAdapter,
   createGitHubAppClient,
   type GitHubAdapter,
@@ -71,6 +72,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
   };
   const app: AppDeps = {
     analyzePr: { db, redis: options.connection, github, mirrors, ...options.analyze },
+    ingestCi: { db, actions: createActionsSource(client) },
     githubSync: {
       db,
       github,

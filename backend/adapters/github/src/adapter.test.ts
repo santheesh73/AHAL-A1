@@ -23,6 +23,7 @@ function fakeClient(
     },
     appRequest: () => Promise.reject(new Error('not used')),
     appPage: () => Promise.reject(new Error('not used')),
+    download: () => Promise.reject(new Error('not used')),
     request: <T>(_id: number, method: string, path: string, body?: unknown) => {
       const c = { method, path, ...(body === undefined ? {} : { body }) };
       calls.push(c);
