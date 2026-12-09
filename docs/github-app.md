@@ -184,14 +184,15 @@ This is acceptance criterion 1 against real GitHub; B6 measured it only locally.
 - **Budget.** Past the repository's monthly compute minutes (`RepoSettings.budget`), analyses run structural-only (no
   SCIP) with status `over_budget`.
 - **CI ingestion (B8).** `workflow_run.completed` enqueues `ingest-ci` per run attempt. The worker stores a run only
-  when it is on the default branch (not a PR event) or on a PR head AHAL analysed; others are acknowledged and
-  dropped. A later attempt replaces an earlier one. Report artifacts are downloaded in memory (≤ 25 MB per run,
+  when it is on the default branch (not a PR event) or on the head of a PR AHAL knows; others are acknowledged and
+  dropped. A failed artifact download still stores the run (without test durations). A later attempt replaces an earlier one. Report artifacts are downloaded in memory (≤ 25 MB per run,
   ≤ 100 MB unzipped, ≤ 50 XML files, 60 s); the installation token is never sent to the storage redirect. Expired
   artifacts (`410`) are recorded as `expired`, not retried. Logs are never fetched.
-- **Outcome windows (B8).** A merged PR's latest prediction gets a 14-day window. A daily sweep (one worker, Redis
-  lock) re-links open windows and closes due ones once the mined history covers them; if history is behind GitHub's
-  default branch, it enqueues mining up to the branch head first. Windows still open 24 hours after they were due
-  are logged at error level with `alert: outcome_completeness` (the Prometheus rule is B9).
+- **Outcome windows (B8).** A merged PR's latest prediction gets a 14-day window (PRs into the default branch only).
+  A daily sweep (one worker, Redis lock) re-links open windows and closes due ones, 6 hours after the 14 days, once
+  the mined history covers them; if history is behind GitHub's default branch, it enqueues mining up to the branch
+  head first. Windows still open 72 hours after they were due are logged at error level with
+  `alert: outcome_completeness` (the Prometheus rule is B9).
 - **Uninstall.** The repository mirrors are deleted at once. The installation is marked deleted and its stored data is
   due for deletion in 30 days (the deletion job is B9). Removing a repository from the App also deletes its mirror.
   Suspend and unsuspend pause and resume analysis.

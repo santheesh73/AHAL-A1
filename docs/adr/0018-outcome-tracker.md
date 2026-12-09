@@ -27,16 +27,22 @@ artifacts).
 - S01 enqueues `ingest-ci` with job ID `ci.<repo>.<run>.<attempt>`: a re-run is a new attempt with the same run ID,
   and BullMQ would otherwise drop it as a duplicate of the completed job.
 - The worker reads the run, the jobs of its attempt and its artifacts with the installation token. A run is stored only
-  when it is on the default branch (not a `pull_request*` event) or on the head of a PR AHAL analysed. Every other run
-  is acknowledged and dropped.
+  when it is on the default branch (not a `pull_request*` event) or on the head of a PR AHAL knows: a head it
+  analysed, the PR's current head, or a PR GitHub lists for the run. The PR's head is known once its webhook is
+  synced, before the analysis starts, so a fast workflow that completes first is kept. Every other run is acknowledged
+  and dropped.
 - The latest attempt replaces an earlier one; an older or equal attempt delivered late is `stale`.
 - Artifacts whose names look like reports (`junit|xunit|test|report|result`) are downloaded **in memory** under
   limits (25 MB downloaded, 100 MB unzipped, 50 XML files, 60 s, 100k cases per run). Nothing is written to disk.
 - The artifact URL redirects to storage. The client follows at most 3 redirects, https only (a loopback fake may use
   http), and sends the token **only to the API's origin**. The B8 integration test serves the zip from a second origin
   and asserts that no `Authorization` header reaches it.
-- `404`/`410` (deleted run, expired artifact) is recorded (`tests_status = expired`) and not retried; `429`/`5xx`
-  retry with B6's `isRetryable`.
+- `404`/`410` (deleted run, expired artifact) is recorded (`tests_status = expired`) and not retried. Reading the run,
+  its jobs and its artifact list retries on `429`/`5xx` (B6's `isRetryable`). A failed or timed-out **artifact
+  download** never drops the run: it is stored with its conclusion and jobs, and `tests_status` `error` or
+  `too_large`.
+- Artifacts named like JUnit/xUnit are read first. One too big for the remaining budget is skipped on its own, so a
+  large HTML report does not hide a small JUnit one.
 - **Stored per test case:** file (repository-relative: runner prefixes such as `/home/runner/work/<r>/<r>/` are
   stripped), suite, name, status and duration. **No messages, output or stack traces**, which can quote source.
 
@@ -57,8 +63,9 @@ No new dependency was added in B8.
 - On `pull_request.closed` with `merged`, the merge commit SHA (40 hex, merged PRs only) is stored on the PR, and
   `track-outcomes` is enqueued for the PR's best prediction: the one whose head equals the PR's final head, else the
   latest.
-- The window is `[merged_at, merged_at + 14 days)`. A PR without a prediction, or closed without a merge, has no
-  window. Superseded predictions of the same PR have none: the final one represents the merged code (`head_matches`
+- The window is `[merged_at, merged_at + 14 days)`. A PR without a prediction, closed without a merge, merged into a
+  branch other than the default (its merge commit is never on the mined line), or merged before B8 stored merge
+  commits has no window. Superseded predictions of the same PR have none: the final one represents the merged code (`head_matches`
   records whether it was for the merged head).
 - A window opened for one prediction is moved to a better one while open. A closed window is final.
 
@@ -72,13 +79,14 @@ No new dependency was added in B8.
   the PR (`commits.pr_number` from `(#n)`, or the SZZ PR cache), with `known_at` in `[merged_at, closes_at)`. One
   outcome per method and fix commit. Nothing beyond B3's attribution is inferred.
 
-`track-outcomes` is idempotent: it re-derives a window's outcomes from stored facts and replaces them. Linking and
-saving run on facts re-read inside the saving transaction, under the window's row lock, so a run stored meanwhile is
-not lost on closing.
+`track-outcomes` is idempotent: it re-derives a window's outcomes from stored facts and replaces them. The saving
+transaction first locks the window's row, then re-reads the facts, links and saves, so two jobs of one window (merge,
+sweep, re-run) are serialised and an older read cannot overwrite or close on a newer result.
 
 ### 5. Close only on complete history; CI is not a closing condition
 
-A window closes at or after `closes_at`, and only when the mined history covers it:
+A window closes at or after `closes_at` + 6 hours (`CI_SETTLE_MS`: CI on the window's last commits has time to finish
+and be ingested), and only when the mined history covers it:
 
 - the mined history has a commit at or after `closes_at`; or
 - the mined head equals GitHub's current default-branch head (nothing was pushed since), read with `contents: read`.
@@ -89,15 +97,21 @@ enqueues `mine-history` up to GitHub's head (same job ID as a push's, so it is n
 CI completeness is **not** a closing condition. `[skip ci]` commits, path-filtered workflows and repositories without
 Actions make "all expected CI arrived" undecidable from GitHub's data; waiting for it would keep windows open forever.
 Runs that arrive after a window closed do not change it. This is a known bias, accepted: CI normally completes within
-hours, and the sweep runs at least 24 hours after `closes_at`.
+the 6-hour settle period, and ingest does not take the window lock, so a run committed in the instant between the
+facts read and the close is lost. A delayed artifact download cannot hold a run back (§1).
 
 ### 6. A daily sweep with a completeness check
 
-- One worker per interval wins a Redis lock (`ahal:lock:outcome-sweep`, 24 h), as B6's redelivery sweep does.
+- Every worker ticks hourly; one per interval wins a Redis lock (`ahal:lock:outcome-sweep`, 24 h), as B6's
+  redelivery sweep does. A restart does not delay the next sweep. A failure in one installation is logged
+  (`alert: outcome_sweep_failed`) and the others are still swept.
 - It enqueues `track-outcomes` for every open window and for merged PRs that have a prediction but no window (a lost
   enqueue). The job ID key is the sweep's hour.
-- **Completeness check:** windows not closed 24 hours after `closes_at`, plus merged PRs with a prediction but no
-  window. It sets the gauge `ahal_outcome_windows_overdue` and logs `alert: outcome_completeness` at error level
+- **Completeness check:** windows not closed **72 hours** after `closes_at`, plus merged PRs with a prediction but no
+  window. The normal path closes a window within two sweeps of `closes_at` + 6 h (a close attempt that finds history
+  behind enqueues mining, the next sweep closes), so the grace exceeds two intervals plus the settle time and a
+  healthy window is never reported. Merged PRs without a known merge commit (merged before B8) are counted
+  separately and not alerted on. It sets the gauge `ahal_outcome_windows_overdue` and logs `alert: outcome_completeness` at error level
   when anything is found. `track-outcomes` counts closes in `ahal_outcome_windows_closed_total`.
 - The worker has no `/metrics` endpoint until B9. Until then the metrics live in their own registry and the
   error-level log is the active alert. B9 adds the scrape and the rule `ahal_outcome_windows_overdue > 0 for 1h`.

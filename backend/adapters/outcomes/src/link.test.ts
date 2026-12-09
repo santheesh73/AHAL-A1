@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { OutcomeFacts, RunFact } from '@ahal/db';
 
-import { linkOutcomes, needsBranchHead } from './link.js';
+import { CI_SETTLE_MS, linkOutcomes, needsBranchHead } from './link.js';
 
 const sha = (c: string) => c.repeat(40);
 const run = (over: Partial<RunFact> & Pick<RunFact, 'id' | 'headSha'>): RunFact => ({
@@ -120,6 +120,13 @@ describe('linkOutcomes', () => {
   });
 
   it('closes only when due and history covers the window, or nothing was pushed since', () => {
+    // Due, but CI on the window's last commits gets CI_SETTLE_MS to arrive first.
+    const closesAt = Date.parse('2026-12-15T00:00:00.000Z');
+    expect(linkOutcomes(facts(), { now: closesAt + CI_SETTLE_MS - 1 })).toMatchObject({
+      close: false,
+      pendingReason: null,
+    });
+    expect(linkOutcomes(facts(), { now: closesAt + CI_SETTLE_MS })).toMatchObject({ close: true });
     expect(linkOutcomes(facts(), { now: AFTER })).toMatchObject({
       close: true,
       pendingReason: null,

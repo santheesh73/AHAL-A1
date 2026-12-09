@@ -113,6 +113,8 @@ export function matchDurations(
     const exact = stored.get(file);
     if (exact !== undefined) {
       out[file] = exact;
+      // The stored path is this file's: it cannot also stand for another file by suffix.
+      fits.set(file, [...(fits.get(file) ?? []), file]);
       continue;
     }
     const candidates: string[] = [];

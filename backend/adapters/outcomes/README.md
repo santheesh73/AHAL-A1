@@ -20,10 +20,10 @@ The outcome tracker (B8, ADR 0018): links each prediction to what happened after
 - **`revert`, `hotfix`, `szz`:** B3 bug links whose inducing commit is the merge commit or a commit B3 attributed to
   the PR (`commits.pr_number`, or the SZZ PR cache), known in `[merged_at, closes_at)`. One outcome per method and
   fix commit.
-- **Closing:** at or after `closes_at`, and only when the mined history has a commit at or after `closes_at` or its
+- **Closing:** at or after `closes_at` + 6 h (`CI_SETTLE_MS`, for CI on the last commits), and only when the mined history has a commit at or after `closes_at` or its
   head is GitHub's current default-branch head. Otherwise the window stays open (`pendingReason`
-  `history_missing` / `history_behind`) and the daily sweep reports it 24 hours after it was due. A closed window is
-  final.
+  `history_missing` / `history_behind`) and the daily sweep reports it 72 hours after it was due. A closed window is
+  final. PRs merged into another branch, or without a known merge commit, get no window.
 
 ## Export schema (v1)
 

@@ -340,6 +340,11 @@ describe('test selection', () => {
     expect(estimateMinutesSaved(files, selected, { 'a.test.ts': 1, 'b.test.ts': 1 })).toBeNull();
     expect(estimateMinutesSaved(files, selected, undefined)).toBeNull();
     expect(estimateMinutesSaved(new Set(), selected, d)).toBeNull();
+    // Exactly 80 % of 5 files known (4) is enough; 3 of 5 is not.
+    const five = new Set(['1.t', '2.t', '3.t', '4.t', '5.t']);
+    const known = (n: number) => Object.fromEntries([...five].slice(0, n).map((f) => [f, 60_000]));
+    expect(estimateMinutesSaved(five, new Set(), known(4))).toBe(4);
+    expect(estimateMinutesSaved(five, new Set(), known(3))).toBeNull();
     // Through selectTests: deep.test.ts is the only test file and it is selected, so nothing is saved.
     const s = selectTests({
       ...input().tests,

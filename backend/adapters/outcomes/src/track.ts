@@ -3,6 +3,7 @@
 // replaces an open window's outcomes with the same or newer ones; a closed window is final.
 import {
   ciRepo,
+  lockOutcomeWindow,
   openOutcomeWindow,
   outcomeFacts,
   prOfPrediction,
@@ -73,8 +74,11 @@ export async function trackOutcomes(deps: TrackDeps, input: TrackInput): Promise
     );
   }
 
-  // Link and save on facts read under the window's lock (a run ingested meanwhile is not lost on closing).
+  // Link and save on facts read under the window's row lock: two jobs of one window (merge, sweep, re-run) are
+  // serialised, so one that read older facts cannot save over a newer result or close on them.
   return await withTenant(deps.db, input.tenant, async (tx) => {
+    if (!(await lockOutcomeWindow(tx, window.predictionId)))
+      return { status: 'final' as const, predictionId: window.predictionId, outcomes: 0 };
     const fresh = await outcomeFacts(tx, window.predictionId);
     if (!fresh) return { status: 'final' as const, predictionId: window.predictionId, outcomes: 0 };
     const d = linkOutcomes(fresh, {

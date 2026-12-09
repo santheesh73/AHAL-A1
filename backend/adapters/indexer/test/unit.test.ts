@@ -323,6 +323,7 @@ describe('matchDurations (B8)', () => {
       'packages/one/src/x.test.ts', // two test files fit src/x.test.ts: ambiguous
       'packages/two/src/x.test.ts',
       'lib/notc.test.ts', // not at a '/' boundary
+      'pkg/src/a.test.ts', // src/a.test.ts is another file's exact path: not borrowed
     ];
     expect(matchDurations(stored, files)).toEqual({
       'src/a.test.ts': 1_000,

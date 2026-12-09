@@ -7,11 +7,15 @@
 // - revert / hotfix / szz: B3 bug links inducing in the PR's commits, known within [merged_at, closes_at); one outcome
 //   per fix commit and method. Nothing beyond B3's attribution is guessed (hard rule 2).
 //
-// A window closes only at or after closes_at and only when the mined history is complete for it: a mined commit at or
-// after closes_at, or the mined head is GitHub's current default-branch head (nothing was pushed since).
+// A window closes only CI_SETTLE_MS after closes_at (CI of the last commits in the window has time to complete and be
+// ingested) and only when the mined history is complete for it: a mined commit at or after closes_at, or the mined head
+// is GitHub's current default-branch head (nothing was pushed since).
 import type { OutcomeFacts, OutcomeRecord, RunFact } from '@ahal/db';
 
 export const FAILED_CONCLUSIONS: ReadonlySet<string> = new Set(['failure', 'timed_out']);
+
+/** Time after closes_at for CI on the window's last commits to finish and be ingested before the window closes. */
+export const CI_SETTLE_MS = 6 * 3_600_000;
 
 export type PendingReason = 'history_missing' | 'history_behind';
 
@@ -110,7 +114,7 @@ export function linkOutcomes(
 
   outcomes.sort((a, b) => cmp(a.type, b.type) || cmp(a.phase, b.phase) || cmp(a.ref, b.ref));
 
-  if (input.now < Date.parse(window.closesAt))
+  if (input.now < Date.parse(window.closesAt) + CI_SETTLE_MS)
     return { outcomes, close: false, pendingReason: null };
   const h = facts.history;
   if (!h) return { outcomes, close: false, pendingReason: 'history_missing' };
@@ -126,7 +130,7 @@ export function linkOutcomes(
 
 /** Whether closing needs GitHub's default-branch head (the window is due and mined history alone does not cover it). */
 export const needsBranchHead = (facts: OutcomeFacts, now: number): boolean =>
-  now >= Date.parse(facts.window.closesAt) &&
+  now >= Date.parse(facts.window.closesAt) + CI_SETTLE_MS &&
   facts.history !== null &&
   !(
     facts.history.headCommittedAt !== null && facts.history.headCommittedAt >= facts.window.closesAt
