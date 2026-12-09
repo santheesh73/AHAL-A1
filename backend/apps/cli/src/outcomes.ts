@@ -5,8 +5,6 @@ import { createWriteStream } from 'node:fs';
 
 import type { Command } from 'commander';
 
-import type { Io } from './program.js';
-
 export interface OutcomesDeps {
   /** Writes the export to `out`; returns the number of lines. */
   exportOutcomes(options: {
@@ -15,6 +13,12 @@ export interface OutcomesDeps {
     repoId?: string;
     closedOnly?: boolean;
   }): Promise<number>;
+}
+
+interface Io {
+  out: (line: string) => void;
+  err: (line: string) => void;
+  exit: (code: number) => never;
 }
 
 interface ExportFlags {
