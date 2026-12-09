@@ -1,10 +1,10 @@
 // ingest-ci (B8, ADR 0018): stores a completed GitHub Actions workflow run — its jobs and its JUnit test cases — when
-// it matters to AHAL: the run is on the default branch (post-merge CI, test durations) or on a PR head AHAL
-// analysed. Every other run is acknowledged and dropped. Reports are read in memory under limits; nothing is written
+// it matters to AHAL: the run is on the default branch (post-merge CI, test durations) or on the head of a PR AHAL
+// knows. Every other run is acknowledged and dropped. Reports are read in memory under limits; nothing is written
 // to disk, and no output, message or log text is kept.
 import {
   ciRepo,
-  isAnalysedHead,
+  isPrHeadRun,
   saveCiRun,
   storedRunAttempt,
   withTenant,
@@ -40,6 +40,8 @@ export const DEFAULT_ARTIFACT_LIMITS: ArtifactLimits = {
 
 /** Artifact names that may hold test reports; other artifacts (builds, coverage HTML, …) are not downloaded. */
 export const REPORT_ARTIFACT = /junit|xunit|test|report|result/i;
+/** Report artifacts read first: the name says JUnit / xUnit. */
+export const JUNIT_ARTIFACT = /junit|xunit/i;
 
 export interface IngestDeps {
   db: DbClient;
@@ -73,13 +75,20 @@ export const isDefaultBranchRun = (run: WorkflowRunFacts, defaultBranch: string)
 const ms = (a: string | null, b: string | null) =>
   a && b ? Math.max(0, Date.parse(b) - Date.parse(a)) : null;
 
-async function readReports(
+/** Reads a run's report artifacts (exported for tests). */
+export async function readReports(
   deps: IngestDeps,
   ref: { installationId: number; owner: string; repo: string },
   artifacts: readonly ArtifactFacts[],
   limits: ArtifactLimits,
 ): Promise<{ status: TestsStatus; tests: CiTestRecord[] }> {
-  const candidates = artifacts.filter((a) => REPORT_ARTIFACT.test(a.name));
+  // JUnit-named artifacts first, then by ID (deterministic).
+  const candidates = artifacts
+    .filter((a) => REPORT_ARTIFACT.test(a.name))
+    .sort(
+      (x, y) =>
+        Number(JUNIT_ARTIFACT.test(y.name)) - Number(JUNIT_ARTIFACT.test(x.name)) || x.id - y.id,
+    );
   if (!candidates.length) return { status: 'none', tests: [] };
   const now = deps.now ?? Date.now;
   const deadline = now() + limits.timeoutMs;
@@ -87,21 +96,32 @@ async function readReports(
   let unzipped = 0;
   let files = 0;
   let expired = false;
+  let skipped = false;
   const tests: CiTestRecord[] = [];
-  // In ID order (deterministic); partial results are never kept: a limit or an error marks the whole run.
-  for (const a of [...candidates].sort((x, y) => x.id - y.id)) {
+  // An artifact too big for what is left of the budget is skipped on its own (a large HTML report must not hide a
+  // small JUnit one). Any other limit or error marks the whole run: partial reads are never kept.
+  for (const a of candidates) {
     if (a.expired) {
       expired = true;
       continue;
     }
-    if (downloaded + a.sizeInBytes > limits.maxDownloadBytes)
-      return { status: 'too_large', tests: [] };
+    if (downloaded + a.sizeInBytes > limits.maxDownloadBytes) {
+      skipped = true;
+      continue;
+    }
     const left = deadline - now();
     if (left <= 0) return { status: 'too_large', tests: [] };
-    const got = await deps.actions.downloadArtifact(ref, a.id, {
-      maxBytes: limits.maxDownloadBytes - downloaded,
-      timeoutMs: left,
-    });
+    let got: Awaited<ReturnType<ActionsSource['downloadArtifact']>>;
+    try {
+      got = await deps.actions.downloadArtifact(ref, a.id, {
+        maxBytes: limits.maxDownloadBytes - downloaded,
+        timeoutMs: left,
+      });
+    } catch (e) {
+      // The run's conclusion and jobs still count: a failed download costs only its test durations.
+      const timedOut = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+      return { status: timedOut ? 'too_large' : 'error', tests: [] };
+    }
     if (got.status === 'gone') {
       expired = true;
       continue;
@@ -127,11 +147,11 @@ async function readReports(
           status: /more than \d+ test cases/.test(e.message) ? 'too_large' : 'error',
           tests: [],
         };
-      throw e;
+      return { status: 'error', tests: [] };
     }
   }
   if (tests.length) return { status: 'parsed', tests };
-  return { status: expired ? 'expired' : 'none', tests: [] };
+  return { status: expired ? 'expired' : skipped ? 'too_large' : 'none', tests: [] };
 }
 
 export async function ingestWorkflowRun(
@@ -149,7 +169,7 @@ export async function ingestWorkflowRun(
   if (run.status !== 'completed') return { status: 'in_progress' };
   const onDefaultBranch = isDefaultBranchRun(run, repo.defaultBranch);
   const pre = await withTenant(deps.db, input.tenant, async (tx) => ({
-    relevant: onDefaultBranch || (await isAnalysedHead(tx, input.repoId, run.headSha)),
+    relevant: onDefaultBranch || (await isPrHeadRun(tx, input.repoId, run.headSha, run.prNumbers)),
     stored: await storedRunAttempt(tx, run.id),
   }));
   if (!pre.relevant) return { status: 'irrelevant' };

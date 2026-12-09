@@ -11,7 +11,8 @@ import {
   addRepos,
   closePullRequest,
   createDb,
-  isAnalysedHead,
+  isPrHeadRun,
+  lockOutcomeWindow,
   migrate,
   openOutcomeWindow,
   outcomeCompleteness,
@@ -123,8 +124,11 @@ describe('outcome store against Postgres 16', () => {
 
   it('keeps runs of analysed heads, replaces earlier attempts and drops stale ones', async () => {
     await tenant(async (tx) => {
-      expect(await isAnalysedHead(tx, REPO.id, HEAD_A)).toBe(true);
-      expect(await isAnalysedHead(tx, REPO.id, sha('9'))).toBe(false);
+      expect(await isPrHeadRun(tx, REPO.id, HEAD_A, [])).toBe(true);
+      expect(await isPrHeadRun(tx, REPO.id, sha('9'), [])).toBe(false);
+      // GitHub lists the PR for the run (its head moved, or the analysis has not started): kept.
+      expect(await isPrHeadRun(tx, REPO.id, sha('9'), [PR.number])).toBe(true);
+      expect(await isPrHeadRun(tx, REPO.id, sha('9'), [PR.number + 1000])).toBe(false);
       const first = run({
         id: 501,
         headSha: HEAD_A,
@@ -338,6 +342,40 @@ describe('outcome store against Postgres 16', () => {
           updatedAt: '2026-11-02T00:00:01Z',
         });
       }
+      // Merged before B8 stored merge commits, and merged into a release branch: neither can have a window.
+      for (const [n, id, head, mergeSha] of [
+        [902, 'pr_01JDA1K2M6', sha('7'), undefined],
+        [903, 'pr_01JDA1K2M7', sha('8'), sha('6')],
+      ] as const) {
+        await upsertPullRequest(tx, {
+          id,
+          repoId: REPO.id,
+          number: n,
+          headSha: head,
+          updatedAt: '2026-11-01T00:00:00Z',
+        });
+        const p = prediction(`pred_01JDA1P9${n}`, head, '2026-11-01T00:00:00Z');
+        await savePrediction(tx, {
+          installationId: INST.id,
+          report: { ...p.report, prId: id, prNumber: n },
+          graph: p.graph,
+          timings: {},
+        });
+        await closePullRequest(tx, {
+          id,
+          repoId: REPO.id,
+          number: n,
+          headSha: head,
+          merged: true,
+          mergedAt: '2026-11-02T00:00:00Z',
+          ...(mergeSha ? { mergeCommitSha: mergeSha } : {}),
+          updatedAt: '2026-11-02T00:00:01Z',
+        });
+      }
+      await tx.query(`UPDATE pull_requests SET base_ref = 'release' WHERE id = 'pr_01JDA1K2M7'`);
+      expect(await windowCandidate(tx, 'pr_01JDA1K2M6')).toEqual({ skip: 'no_merge_sha' });
+      expect(await windowCandidate(tx, 'pr_01JDA1K2M7')).toEqual({ skip: 'not_default_base' });
+
       const c = (await windowCandidate(tx, 'pr_01JDA1K2M5')) as WindowCandidate;
       await openOutcomeWindow(tx, c);
       await saveOutcomes(tx, c.predictionId, [], { close: false, pendingReason: 'history_behind' });
@@ -359,7 +397,12 @@ describe('outcome store against Postgres 16', () => {
           },
         ],
         mergedWithoutWindow: ['pr_01JDA1K2M4'],
+        mergedWithoutMergeSha: 1,
       });
+      // The window lock: open → true; a closed window or none → false.
+      expect(await lockOutcomeWindow(tx, 'pred_01JDA1P9901')).toBe(true);
+      expect(await lockOutcomeWindow(tx, 'pred_01JDA1P9QB')).toBe(false);
+      expect(await lockOutcomeWindow(tx, 'pred_unknown')).toBe(false);
     });
   });
 

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import type { DownloadResult } from '@ahal/github';
+
 import {
+  DEFAULT_ARTIFACT_LIMITS,
+  isDefaultBranchRun,
   looksLikeJunit,
   normalizeReportPath,
   parseJunit,
+  readReports,
   readXml,
   readZip,
   ZipError,
@@ -156,5 +161,114 @@ describe('readZip', () => {
     expect(() => readZip(Buffer.from('not a zip at all, really'), () => true, limits)).toThrow(
       /not a zip/,
     );
+  });
+});
+
+describe('readReports', () => {
+  const ref = { installationId: 1, owner: 'o', repo: 'r' };
+  const junit = (name: string) =>
+    makeZip([
+      {
+        name: 'junit.xml',
+        data: `<testsuite name="s"><testcase name="${name}" file="test/a.test.ts" time="1"/></testsuite>`,
+      },
+    ]);
+  const art = (id: number, name: string, sizeInBytes = 100, expired = false) => ({
+    id,
+    name,
+    sizeInBytes,
+    expired,
+  });
+  const deps = (download: (id: number) => Promise<DownloadResult>) =>
+    ({
+      db: {} as never,
+      actions: { downloadArtifact: (_r: unknown, id: number) => download(id) } as never,
+    }) satisfies Parameters<typeof readReports>[0];
+  const ok = (bytes: Buffer): Promise<DownloadResult> => Promise.resolve({ status: 'ok', bytes });
+
+  it('reads JUnit-named artifacts first and skips one too big for the budget', async () => {
+    const order: number[] = [];
+    const got = await readReports(
+      deps((id) => {
+        order.push(id);
+        return ok(junit(`case ${id}`));
+      }),
+      ref,
+      [art(1, 'playwright-report', 500 * 1024 * 1024), art(3, 'test-results'), art(2, 'junit')],
+      DEFAULT_ARTIFACT_LIMITS,
+    );
+    expect(order).toEqual([2, 3]);
+    expect(got.status).toBe('parsed');
+    expect(got.tests.map((t) => t.name)).toEqual(['case 2', 'case 3']);
+    // Only an oversized report: too_large, not none.
+    expect(
+      await readReports(
+        deps(() => ok(junit('x'))),
+        ref,
+        [art(9, 'report', 1e9)],
+        DEFAULT_ARTIFACT_LIMITS,
+      ),
+    ).toEqual({ status: 'too_large', tests: [] });
+  });
+
+  it('maps download failures to a status instead of throwing (the run is still stored)', async () => {
+    const one = [art(1, 'junit')];
+    const fail = (e: Error) => deps(() => Promise.reject(e));
+    const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    expect(await readReports(fail(timeout), ref, one, DEFAULT_ARTIFACT_LIMITS)).toEqual({
+      status: 'too_large',
+      tests: [],
+    });
+    expect(
+      await readReports(fail(new TypeError('fetch failed')), ref, one, DEFAULT_ARTIFACT_LIMITS),
+    ).toEqual({ status: 'error', tests: [] });
+    expect(
+      await readReports(
+        deps(() => Promise.resolve({ status: 'gone' })),
+        ref,
+        one,
+        DEFAULT_ARTIFACT_LIMITS,
+      ),
+    ).toEqual({ status: 'expired', tests: [] });
+    expect(
+      await readReports(
+        deps(() => ok(Buffer.from('not a zip'))),
+        ref,
+        one,
+        DEFAULT_ARTIFACT_LIMITS,
+      ),
+    ).toEqual({ status: 'error', tests: [] });
+    expect(
+      await readReports(
+        deps(() => ok(junit('x'))),
+        ref,
+        [art(1, 'junit', 10, true)],
+        DEFAULT_ARTIFACT_LIMITS,
+      ),
+    ).toEqual({ status: 'expired', tests: [] });
+    expect(
+      await readReports(
+        deps(() => ok(junit('x'))),
+        ref,
+        [art(1, 'dist')],
+        DEFAULT_ARTIFACT_LIMITS,
+      ),
+    ).toEqual({
+      status: 'none',
+      tests: [],
+    });
+  });
+});
+
+describe('isDefaultBranchRun', () => {
+  const run = (headBranch: string | null, event: string) =>
+    ({ headBranch, event }) as Parameters<typeof isDefaultBranchRun>[0];
+  it('is a push-style run on the default branch, never a PR event from a same-named branch', () => {
+    expect(isDefaultBranchRun(run('main', 'push'), 'main')).toBe(true);
+    expect(isDefaultBranchRun(run('main', 'schedule'), 'main')).toBe(true);
+    expect(isDefaultBranchRun(run('main', 'pull_request'), 'main')).toBe(false);
+    expect(isDefaultBranchRun(run('main', 'pull_request_target'), 'main')).toBe(false);
+    expect(isDefaultBranchRun(run('feature', 'push'), 'main')).toBe(false);
+    expect(isDefaultBranchRun(run(null, 'push'), 'main')).toBe(false);
   });
 });

@@ -5,7 +5,7 @@
 //   2. PR #7 is squash-merged as M; pushes bring a fix of M's line (hotfix + SZZ), a revert of M and ten more commits.
 //   3. Post-merge CI: M passes (with a JUnit report), the revert's run fails (position 2), a run at position 11 fails
 //      (outside the ten-commit window).
-//   4. The clock passes closes_at + 24 h: the sweep reports the window overdue (alert), mines the missing history,
+//   4. The clock passes closes_at + 72 h: the sweep reports the window overdue (alert), mines the missing history,
 //      closes the window and then reports complete.
 //   5. A later PR's estMinutesSaved comes from test durations recorded before its base commit (hard rule 5).
 import { execFileSync } from 'node:child_process';
@@ -182,6 +182,8 @@ describe('outcome tracker end to end (local)', () => {
     completedAt: number;
     jobs: { name: string; conclusion: 'success' | 'failure' }[];
     junit?: string;
+    /** PRs GitHub lists for the run (default: #7 for PR events). */
+    prs?: number[];
   }) => {
     h.gh.actions.runs.set(run.id, {
       id: run.id,
@@ -194,7 +196,9 @@ describe('outcome tracker end to end (local)', () => {
       conclusion: run.conclusion,
       run_started_at: iso(run.completedAt - 120),
       updated_at: iso(run.completedAt),
-      pull_requests: run.event === 'pull_request' ? [{ number: PR }] : [],
+      pull_requests: (run.prs ?? (run.event === 'pull_request' ? [PR] : [])).map((number) => ({
+        number,
+      })),
     });
     h.gh.actions.jobs.set(
       `${run.id}.${run.attempt}`,
@@ -321,6 +325,19 @@ describe('outcome tracker end to end (local)', () => {
       conclusion: 'failure',
       completedAt: at,
       jobs: [],
+      prs: [],
+    });
+    // A run GitHub lists for PR #7 on a head AHAL has not analysed yet (a fast workflow beating analyze-pr): kept.
+    await ciRun({
+      id: 504,
+      name: 'Lint',
+      headSha: 'f'.repeat(40),
+      branch: 'feature',
+      event: 'pull_request',
+      attempt: 1,
+      conclusion: 'success',
+      completedAt: at,
+      jobs: [],
     });
 
     const runs = await tx((t) =>
@@ -331,6 +348,7 @@ describe('outcome tracker end to end (local)', () => {
     expect(runs.rows).toEqual([
       { id: '501', attempt: 2, conclusion: 'success' },
       { id: '502', attempt: 1, conclusion: 'failure' },
+      { id: '504', attempt: 1, conclusion: 'success' },
     ]);
   }, 120_000);
 
@@ -420,8 +438,8 @@ describe('outcome tracker end to end (local)', () => {
       { file: 'test/core.test.ts', status: 'skipped', duration_ms: 500 },
     ]);
 
-    // Past closes_at + 24 h. The first sweep sees the window overdue (before its jobs run) and alerts.
-    clock = (MERGED_AT + 15 * DAY + 3600) * 1000;
+    // Past closes_at + 72 h (the overdue grace). The first sweep sees the window overdue (before its jobs run) and alerts.
+    clock = (MERGED_AT + 17 * DAY + 3600) * 1000;
     const first = await sweep();
     expect(first.enqueued).toBe(1);
     expect(first.overdue).toEqual([

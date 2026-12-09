@@ -8,7 +8,7 @@ export const OUTCOME_WINDOW_DAYS = 14;
 /** Default-branch commits after the merge commit whose CI failures are recorded (observed, not claimed caused). */
 export const POST_MERGE_COMMITS = 10;
 /** A window not closed this long after `closes_at` is overdue (the completeness check alerts). */
-export const OVERDUE_GRACE_MS = 24 * 3_600_000;
+export const OVERDUE_GRACE_MS = 72 * 3_600_000;
 
 export type TestsStatus = 'none' | 'parsed' | 'expired' | 'too_large' | 'error';
 export type TestStatus = 'passed' | 'failed' | 'error' | 'skipped';
@@ -64,16 +64,23 @@ export async function ciRepo(
   return r ? { fullName: r.full_name, defaultBranch: r.default_branch } : null;
 }
 
-/** Whether AHAL analysed (or queued) a PR head with this SHA: only such runs, and default-branch runs, are kept. */
-export async function isAnalysedHead(
+/**
+ * Whether a run is on the head of a PR AHAL knows: a head it analysed (or queued), the PR's current head, or one of the
+ * PRs GitHub lists for the run. Only such runs, and default-branch runs, are kept. A PR's head is known as soon as its
+ * webhook is synced, before its analysis starts, so a fast workflow that completes first is not dropped.
+ */
+export async function isPrHeadRun(
   tx: TenantTx,
   repoId: string,
   headSha: string,
+  prNumbers: readonly number[],
 ): Promise<boolean> {
   const { rowCount } = await tx.query(
-    `SELECT 1 FROM analyses a JOIN pull_requests p ON p.id = a.pr_id
-     WHERE p.repo_id = $1 AND a.head_sha = $2 LIMIT 1`,
-    [repoId, headSha],
+    `SELECT 1 FROM pull_requests p WHERE p.repo_id = $1 AND (
+       p.head_sha = $2 OR p.number = ANY($3::int[])
+       OR EXISTS (SELECT 1 FROM analyses a WHERE a.pr_id = p.id AND a.head_sha = $2)
+     ) LIMIT 1`,
+    [repoId, headSha, [...prNumbers]],
   );
   return (rowCount ?? 0) > 0;
 }
@@ -185,7 +192,12 @@ export interface WindowCandidate {
   headMatches: boolean;
 }
 
-export type WindowSkip = 'unknown_pr' | 'not_merged' | 'no_merge_sha' | 'no_prediction';
+export type WindowSkip =
+  | 'unknown_pr'
+  | 'not_merged'
+  | 'no_merge_sha'
+  | 'not_default_base'
+  | 'no_prediction';
 
 /**
  * The prediction a merged PR's window belongs to: the latest prediction of the merged head, else the PR's latest
@@ -202,14 +214,20 @@ export async function windowCandidate(
     head_sha: string;
     merged_at: Date | null;
     merge_commit_sha: string | null;
+    on_default_base: boolean;
   }>(
-    'SELECT repo_id, number, state, head_sha, merged_at, merge_commit_sha FROM pull_requests WHERE id = $1',
+    `SELECT p.repo_id, p.number, p.state, p.head_sha, p.merged_at, p.merge_commit_sha,
+       (p.base_ref IS NULL OR p.base_ref = r.default_branch) AS on_default_base
+     FROM pull_requests p JOIN repos r ON r.id = p.repo_id WHERE p.id = $1`,
     [prId],
   );
   const pr = prs[0];
   if (!pr) return { skip: 'unknown_pr' };
   if (pr.state !== 'merged' || !pr.merged_at) return { skip: 'not_merged' };
   if (!pr.merge_commit_sha) return { skip: 'no_merge_sha' };
+  // Merged into another branch: the merge commit is not on the mined default branch, so post-merge facts would be
+  // silently empty. No window.
+  if (!pr.on_default_base) return { skip: 'not_default_base' };
   const { rows } = await tx.query<{ id: string; head_matches: boolean }>(
     `SELECT id, head_sha = $2 AS head_matches FROM predictions WHERE pr_id = $1
      ORDER BY (head_sha = $2) DESC, created_at DESC, id DESC LIMIT 1`,
@@ -301,6 +319,18 @@ export async function outcomeWindowOf(
     [predictionId],
   );
   return rows[0] ? toWindow(rows[0]) : null;
+}
+
+/**
+ * Locks a window's row for the rest of the transaction (track-outcomes: facts are read and the outcomes saved under it,
+ * so two jobs of one window cannot interleave). Returns whether it is still open.
+ */
+export async function lockOutcomeWindow(tx: TenantTx, predictionId: string): Promise<boolean> {
+  const { rows } = await tx.query<{ closed_at: Date | null }>(
+    'SELECT closed_at FROM outcome_windows WHERE prediction_id = $1 FOR UPDATE',
+    [predictionId],
+  );
+  return rows.length > 0 && rows[0]!.closed_at === null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -547,8 +577,9 @@ export async function windowsToTrack(
      WHERE w.closed_at IS NULL ORDER BY w.closes_at, w.prediction_id`,
   );
   const { rows: unopened } = await tx.query<{ id: string }>(
-    `SELECT p.id FROM pull_requests p
+    `SELECT p.id FROM pull_requests p JOIN repos r ON r.id = p.repo_id
      WHERE p.state = 'merged' AND p.merge_commit_sha IS NOT NULL
+       AND (p.base_ref IS NULL OR p.base_ref = r.default_branch)
        AND EXISTS (SELECT 1 FROM predictions pr WHERE pr.pr_id = p.id)
        AND NOT EXISTS (SELECT 1 FROM outcome_windows w WHERE w.pr_id = p.id)
      ORDER BY p.merged_at, p.id`,
@@ -568,6 +599,11 @@ export interface OutcomeCompleteness {
   overdue: { predictionId: string; closesAt: string; pendingReason: string | null }[];
   /** Merged PRs with a prediction but no window, merged more than OVERDUE_GRACE_MS ago. */
   mergedWithoutWindow: string[];
+  /**
+   * Merged PRs with a prediction whose merge commit is unknown (merged before B8 stored it): they cannot have a
+   * window. Reported, not alerted on.
+   */
+  mergedWithoutMergeSha: number;
 }
 
 /** The completeness check: every prediction of a merged PR due for closure is linked (100% expected). */
@@ -586,9 +622,10 @@ export async function outcomeCompleteness(tx: TenantTx, now: Date): Promise<Outc
      ORDER BY closes_at, prediction_id`,
     [now.toISOString(), OVERDUE_GRACE_MS / 1000],
   );
-  const { rows: missing } = await tx.query<{ id: string }>(
-    `SELECT p.id FROM pull_requests p
+  const { rows: missing } = await tx.query<{ id: string; merge_commit_sha: string | null }>(
+    `SELECT p.id, p.merge_commit_sha FROM pull_requests p JOIN repos r ON r.id = p.repo_id
      WHERE p.state = 'merged' AND p.merged_at + make_interval(secs => $2) < $1::timestamptz
+       AND (p.base_ref IS NULL OR p.base_ref = r.default_branch)
        AND EXISTS (SELECT 1 FROM predictions pr WHERE pr.pr_id = p.id)
        AND NOT EXISTS (SELECT 1 FROM outcome_windows w WHERE w.pr_id = p.id)
      ORDER BY p.merged_at, p.id`,
@@ -602,7 +639,8 @@ export async function outcomeCompleteness(tx: TenantTx, now: Date): Promise<Outc
       closesAt: r.closes_at.toISOString(),
       pendingReason: r.pending_reason,
     })),
-    mergedWithoutWindow: missing.map((r) => r.id),
+    mergedWithoutWindow: missing.filter((r) => r.merge_commit_sha).map((r) => r.id),
+    mergedWithoutMergeSha: missing.filter((r) => !r.merge_commit_sha).length,
   };
 }
 
