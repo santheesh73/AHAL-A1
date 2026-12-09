@@ -106,3 +106,13 @@ export async function installationIdFor(
   );
   return rows[0]?.id ?? null;
 }
+
+/** Live installations (not deleted), for per-tenant sweeps (B8 outcome sweep). Ordered by tenant ID. */
+export async function liveInstallations(
+  client: DbClient,
+): Promise<{ id: string; githubInstallationId: number }[]> {
+  const { rows } = await client.pool.query<{ id: string; github_installation_id: string }>(
+    'SELECT id, github_installation_id FROM installations WHERE deleted_at IS NULL ORDER BY id',
+  );
+  return rows.map((r) => ({ id: r.id, githubInstallationId: Number(r.github_installation_id) }));
+}

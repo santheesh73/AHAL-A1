@@ -11,11 +11,13 @@ import {
   type GitHubAdapter,
   type GitHubAppClient,
 } from '@ahal/github';
+import { createOutcomeMetrics, type OutcomeMetrics } from '@ahal/observability';
 import { createQueue, type Redis } from '@ahal/queues';
 
 import { mirrorCheckout } from './github/checkout.js';
 import { createMirrors, gitRemoteFor, type MirrorRepo, type Mirrors } from './github/mirror.js';
 import type { AnalyzePrDeps } from './jobs/analyze-pr.js';
+import type { GithubSyncDeps } from './jobs/github-sync.js';
 import type { HistoryDeps } from './jobs/history.js';
 import type { AppDeps } from './workers.js';
 
@@ -33,6 +35,8 @@ export interface GithubAppOptions {
   /** Analysis knobs (tests: `scip: false`). */
   analyze?: Pick<AnalyzePrDeps, 'scip' | 'baseCacheSize' | 'dashboardUrl' | 'now'>;
   fetch?: typeof fetch;
+  /** The outcome tracker's clock (tests advance it past a window's 14 days). */
+  outcomesNow?: () => number;
 }
 
 export interface GithubApp {
@@ -43,6 +47,9 @@ export interface GithubApp {
   /** The App client (the redelivery sweep calls App endpoints). */
   client: GitHubAppClient;
   mirrors: Mirrors;
+  /** Enqueues track-outcomes (merge events and the daily outcome sweep). */
+  enqueueTrackOutcomes: NonNullable<GithubSyncDeps['enqueueTrackOutcomes']>;
+  outcomeMetrics: OutcomeMetrics;
   close(): Promise<void>;
 }
 
@@ -64,6 +71,21 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
   });
   const backfill = createQueue('backfill-repo', options.connection);
   const trackOutcomes = createQueue('track-outcomes', options.connection);
+  const mineHistory = createQueue('mine-history', options.connection);
+  const outcomeMetrics = createOutcomeMetrics();
+  const actions = createActionsSource(client);
+  const enqueueTrackOutcomes: GithubApp['enqueueTrackOutcomes'] = async ({
+    repoId,
+    installationId,
+    predictionId,
+    key,
+  }) => {
+    await trackOutcomes.add(
+      'track-outcomes',
+      { repoId, installationId, predictionId },
+      { jobId: `outcomes.${predictionId}.${key}` },
+    );
+  };
   const history: HistoryDeps = {
     db,
     checkout: mirrorCheckout(db, mirrors),
@@ -72,18 +94,26 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
   };
   const app: AppDeps = {
     analyzePr: { db, redis: options.connection, github, mirrors, ...options.analyze },
-    ingestCi: { db, actions: createActionsSource(client) },
+    ingestCi: { db, actions },
+    trackOutcomes: {
+      db,
+      actions,
+      metrics: outcomeMetrics,
+      ...(options.outcomesNow ? { now: options.outcomesNow } : {}),
+      async enqueueMineHistory({ repoId, installationId, untilSha }) {
+        // The same job ID as a push's (S01): a push already queued for this head is not mined twice.
+        await mineHistory.add(
+          'mine-history',
+          { repoId, installationId, untilSha },
+          { jobId: `mine.${repoId}.${untilSha}` },
+        );
+      },
+    },
     githubSync: {
       db,
       github,
       mirrors,
-      async enqueueTrackOutcomes({ repoId, installationId, predictionId, key }) {
-        await trackOutcomes.add(
-          'track-outcomes',
-          { repoId, installationId, predictionId },
-          { jobId: `outcomes.${predictionId}.${key}` },
-        );
-      },
+      enqueueTrackOutcomes,
       async enqueueBackfill({ repoId, installationId, deliveryId }) {
         await backfill.add(
           'backfill-repo',
@@ -100,9 +130,12 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
     github,
     client,
     mirrors,
+    enqueueTrackOutcomes,
+    outcomeMetrics,
     async close() {
       await backfill.close();
       await trackOutcomes.close();
+      await mineHistory.close();
       await db.close();
     },
   };

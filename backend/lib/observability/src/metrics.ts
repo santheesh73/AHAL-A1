@@ -1,4 +1,4 @@
-import { collectDefaultMetrics, Histogram, Registry } from 'prom-client';
+import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from 'prom-client';
 
 export interface Metrics {
   registry: Registry;
@@ -19,4 +19,28 @@ export function createMetrics(service: string): Metrics {
   });
   // TODO(B6/B9): per-stage analysis timings, queue depth, UNRESOLVED rate, check latency (Contract.md S04).
   return { registry, httpRequestDuration };
+}
+
+/** The outcome tracker's completeness metrics (B8, ADR 0018). */
+export interface OutcomeMetrics {
+  /** Outcome windows not closed 24 h after they were due, per the last completeness check. */
+  windowsOverdue: Gauge;
+  /** Windows closed (complete data, outcomes final). */
+  windowsClosed: Counter;
+}
+
+/** On the given registry, or a registry of their own (the worker has no /metrics endpoint before B9). */
+export function createOutcomeMetrics(registry: Registry = new Registry()): OutcomeMetrics {
+  return {
+    windowsOverdue: new Gauge({
+      name: 'ahal_outcome_windows_overdue',
+      help: 'Outcome windows not closed 24 h after closes_at (last completeness check).',
+      registers: [registry],
+    }),
+    windowsClosed: new Counter({
+      name: 'ahal_outcome_windows_closed_total',
+      help: 'Outcome windows closed with complete data.',
+      registers: [registry],
+    }),
+  };
 }

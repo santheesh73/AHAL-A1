@@ -7,6 +7,7 @@ import { createRedisConnection } from '@ahal/queues';
 
 import { startRedeliverySweep } from './github/redeliver.js';
 import { createGithubApp } from './github-app.js';
+import { startOutcomeSweep } from './outcomes/sweep.js';
 import { startWorkers } from './workers.js';
 
 const SHUTDOWN_TIMEOUT_MS = 30_000;
@@ -56,6 +57,17 @@ const stopSweep = githubApp
   ? startRedeliverySweep({ client: githubApp.client, redis: connection, logger })
   : null;
 
+// Outcome windows (B8): re-link open windows, close the due ones, and check completeness once a day.
+const stopOutcomeSweep = githubApp
+  ? startOutcomeSweep({
+      db: githubApp.db,
+      redis: connection,
+      logger,
+      enqueue: githubApp.enqueueTrackOutcomes,
+      metrics: githubApp.outcomeMetrics,
+    })
+  : null;
+
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
@@ -67,6 +79,7 @@ async function shutdown(signal: string) {
   }, SHUTDOWN_TIMEOUT_MS).unref();
   try {
     stopSweep?.();
+    stopOutcomeSweep?.();
     await pool.close();
     await githubApp?.close();
     await telemetry.shutdown();

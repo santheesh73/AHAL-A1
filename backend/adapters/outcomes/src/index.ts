@@ -6,3 +6,5 @@ export * from './xml.js';
 export * from './junit.js';
 export * from './zip.js';
 export * from './ingest.js';
+export * from './link.js';
+export * from './track.js';

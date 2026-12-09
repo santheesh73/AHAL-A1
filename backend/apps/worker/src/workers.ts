@@ -9,7 +9,11 @@ import { processIndexCommit } from './jobs/index-commit.js';
 import { ingestCiProcessor, processIngestCi, type IngestCiDeps } from './jobs/ingest-ci.js';
 import { mineHistoryProcessor, processMineHistory } from './jobs/mine-history.js';
 import { stubProcessor } from './jobs/stub.js';
-import { processTrackOutcomes } from './jobs/track-outcomes.js';
+import {
+  processTrackOutcomes,
+  trackOutcomesProcessor,
+  type TrackOutcomesDeps,
+} from './jobs/track-outcomes.js';
 
 const PROCESSORS = {
   'analyze-pr': processAnalyzePr,
@@ -32,6 +36,7 @@ export interface AppDeps {
   analyzePr: AnalyzePrDeps;
   githubSync: GithubSyncDeps;
   ingestCi: IngestCiDeps;
+  trackOutcomes: TrackOutcomesDeps;
 }
 
 export async function startWorkers(options: {
@@ -59,6 +64,7 @@ export async function startWorkers(options: {
           'analyze-pr': analyzePrProcessor(app.analyzePr),
           'github-sync': githubSyncProcessor(app.githubSync),
           'ingest-ci': ingestCiProcessor(app.ingestCi),
+          'track-outcomes': trackOutcomesProcessor(app.trackOutcomes),
         }
       : {}),
   };

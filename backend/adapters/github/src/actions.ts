@@ -1,5 +1,5 @@
-// GitHub Actions reads for the outcome tracker (B8, ADR 0018): a workflow run, the jobs of one of its attempts, its
-// artifacts, and an artifact's zip. `actions: read` (docs/github-app.md §1) covers all four. Only identifiers, names,
+// GitHub reads for the outcome tracker (B8, ADR 0018): a workflow run, the jobs of one of its attempts, its artifacts
+// and an artifact's zip (`actions: read`), and a branch's head commit (`contents: read`; docs/github-app.md §1). Only identifiers, names,
 // times and conclusions are returned; logs are never fetched.
 import type { DownloadLimits, DownloadResult, GitHubAppClient } from './client.js';
 import { GitHubApiError } from './issues.js';
@@ -51,6 +51,8 @@ export interface ActionsSource {
     artifactId: number,
     limits: DownloadLimits,
   ): Promise<DownloadResult>;
+  /** The branch's head commit SHA, or null when the branch does not exist. */
+  branchHead(r: ActionsRepoRef, branch: string): Promise<string | null>;
 }
 
 /** Pages (100 items each) read of a run's jobs or artifacts. */
@@ -171,5 +173,19 @@ export function createActionsSource(
         `${repoPath(r)}/actions/artifacts/${artifactId}/zip`,
         limits,
       ),
+
+    async branchHead(r, branch) {
+      try {
+        const b = await client.request<{ commit: { sha: string } }>(
+          r.installationId,
+          'GET',
+          `${repoPath(r)}/branches/${encodeURIComponent(branch)}`,
+        );
+        return b.commit.sha;
+      } catch (e) {
+        if (e instanceof GitHubApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
   };
 }
