@@ -62,6 +62,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
       : { token: (r: MirrorRepo) => github.gitToken(r.installationId, r.fullName) }),
   });
   const backfill = createQueue('backfill-repo', options.connection);
+  const trackOutcomes = createQueue('track-outcomes', options.connection);
   const history: HistoryDeps = {
     db,
     checkout: mirrorCheckout(db, mirrors),
@@ -74,6 +75,13 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
       db,
       github,
       mirrors,
+      async enqueueTrackOutcomes({ repoId, installationId, predictionId, key }) {
+        await trackOutcomes.add(
+          'track-outcomes',
+          { repoId, installationId, predictionId },
+          { jobId: `outcomes.${predictionId}.${key}` },
+        );
+      },
       async enqueueBackfill({ repoId, installationId, deliveryId }) {
         await backfill.add(
           'backfill-repo',
@@ -92,6 +100,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
     mirrors,
     async close() {
       await backfill.close();
+      await trackOutcomes.close();
       await db.close();
     },
   };

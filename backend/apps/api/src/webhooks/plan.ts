@@ -41,6 +41,7 @@ const PullRequestEvent = z.looseObject({
     updated_at: z.string().min(1),
     merged: z.boolean().nullish(),
     merged_at: z.string().nullish(),
+    merge_commit_sha: z.string().nullish(),
     head: z.looseObject({ sha: Sha }),
     base: z.looseObject({ sha: Sha, ref: z.string().optional() }),
     // Display fields for the dashboard (B7). Optional: their absence never drops an analysis.
@@ -79,7 +80,7 @@ const PushEvent = z.looseObject({
 const WorkflowRunEvent = z.looseObject({
   installation: Installation,
   repository: Repository,
-  workflow_run: z.looseObject({ id: Id }),
+  workflow_run: z.looseObject({ id: Id, run_attempt: z.number().int().positive().optional() }),
 });
 
 const InstallationEvent = z.looseObject({
@@ -191,6 +192,12 @@ export function planWebhook(
             headSha: pr.head.sha,
             merged: pr.merged === true,
             mergedAt: pr.merged_at ?? null,
+            // Only a merged PR's merge commit is on the base branch; an open PR's is a test merge.
+            ...(pr.merged === true &&
+            pr.merge_commit_sha &&
+            /^[0-9a-f]{40}$/.test(pr.merge_commit_sha)
+              ? { mergeCommitSha: pr.merge_commit_sha }
+              : {}),
             updatedAt: pr.updated_at,
             ...(meta ? { meta } : {}),
           },
@@ -306,10 +313,12 @@ export function planWebhook(
     case 'workflow_run': {
       const p = parse(WorkflowRunEvent, payload, event);
       const repoId = repoIdOf(p.repository.id);
+      // A re-run is a new attempt of the same run ID: its own job, so BullMQ does not drop it as a duplicate.
+      const attempt = p.workflow_run.run_attempt ?? 1;
       return {
         kind: 'enqueue',
         jobs: [
-          job('ingest-ci', `ci.${repoId}.${p.workflow_run.id}`, {
+          job('ingest-ci', `ci.${repoId}.${p.workflow_run.id}.${attempt}`, {
             repoId,
             installationId: p.installation.id,
             workflowRunId: p.workflow_run.id,

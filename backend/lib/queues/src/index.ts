@@ -60,6 +60,8 @@ export const GithubSyncSchema = z.discriminatedUnion('kind', [
     headSha: Sha,
     merged: z.boolean(),
     mergedAt: z.string().nullable(),
+    /** `pull_request.merge_commit_sha` of a merged PR (B8): the commit the merge put on the base branch. */
+    mergeCommitSha: Sha.nullable().optional(),
     /** `pull_request.updated_at`: stored PR state only moves forward in GitHub's time. */
     updatedAt: z.string().min(1),
     meta: PrMetaSchema.optional(),

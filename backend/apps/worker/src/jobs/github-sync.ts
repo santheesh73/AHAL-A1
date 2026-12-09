@@ -13,6 +13,7 @@ import {
   registerInstallation,
   scheduleDeletion,
   setSuspended,
+  windowCandidate,
   withTenant,
   writeAudit,
   type DbClient,
@@ -33,6 +34,17 @@ export interface GithubSyncDeps {
     repoId: string;
     installationId: number;
     deliveryId: string;
+  }): Promise<void>;
+  /**
+   * Enqueue the outcome tracking of a merged PR's prediction (B8): opens its 14-day window. Optional (B6 tests);
+   * the daily outcome sweep also opens windows a missed enqueue left unopened.
+   */
+  enqueueTrackOutcomes?(input: {
+    repoId: string;
+    installationId: number;
+    predictionId: string;
+    /** Keys the job with the prediction (a completed job with the same ID would swallow a re-add). */
+    key: string;
   }): Promise<void>;
 }
 
@@ -135,18 +147,31 @@ export const githubSyncProcessor =
       case 'pr_closed': {
         const tenant = await tenantOf(db, event.installationId);
         const repoId = repoIdOf(event.repo.githubRepoId);
-        await withTenant(db, tenant, (tx) =>
-          closePullRequest(tx, {
-            id: pullRequestIdOf(event.repo.githubRepoId, event.prNumber),
+        const prId = pullRequestIdOf(event.repo.githubRepoId, event.prNumber);
+        const candidate = await withTenant(db, tenant, async (tx) => {
+          await closePullRequest(tx, {
+            id: prId,
             repoId,
             number: event.prNumber,
             headSha: event.headSha,
             merged: event.merged,
             mergedAt: event.mergedAt,
+            mergeCommitSha: event.mergeCommitSha ?? null,
             updatedAt: event.updatedAt,
             ...(event.meta ? { meta: event.meta } : {}),
-          }),
-        );
+          });
+          // The stored state decides (an older redelivery does not reopen a window for a reopened PR).
+          return event.merged ? windowCandidate(tx, prId) : null;
+        });
+        if (candidate && 'predictionId' in candidate && deps.enqueueTrackOutcomes)
+          await deps.enqueueTrackOutcomes({
+            repoId,
+            installationId: event.installationId,
+            predictionId: candidate.predictionId,
+            key: deliveryId,
+          });
+        else if (candidate && 'skip' in candidate)
+          log.info({ prId, skip: candidate.skip }, 'merged PR has no outcome window');
         return { status: 'synced', kind: event.kind, detail: event.merged ? 'merged' : 'closed' };
       }
 

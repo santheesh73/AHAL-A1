@@ -6,7 +6,8 @@
     "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
     "status": "completed",
     "conclusion": "success",
-    "event": "push"
+    "event": "push",
+    "run_attempt": 1
   },
   "repository": {
     "id": 1296269,

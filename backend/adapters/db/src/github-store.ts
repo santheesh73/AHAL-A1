@@ -309,12 +309,20 @@ export async function upsertPullRequest(tx: TenantTx, pr: PullRequestRecord): Pr
 
 export async function closePullRequest(
   tx: TenantTx,
-  pr: PullRequestRecord & { updatedAt: string; merged: boolean; mergedAt: string | null },
+  pr: PullRequestRecord & {
+    updatedAt: string;
+    merged: boolean;
+    mergedAt: string | null;
+    /** The merge commit of a merged PR (B8). */
+    mergeCommitSha?: string | null;
+  },
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO pull_requests (id, repo_id, number, head_sha, state, merged_at, github_updated_at, ${META_COLUMNS})
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    `INSERT INTO pull_requests (id, repo_id, number, head_sha, state, merged_at, github_updated_at, ${META_COLUMNS},
+       merge_commit_sha)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, merged_at = EXCLUDED.merged_at,
+       merge_commit_sha = EXCLUDED.merge_commit_sha,
        head_sha = EXCLUDED.head_sha, github_updated_at = EXCLUDED.github_updated_at, updated_at = now(),
        ${META_UPDATE}
      WHERE ${NOT_OLDER}`,
@@ -327,6 +335,7 @@ export async function closePullRequest(
       pr.mergedAt,
       pr.updatedAt,
       ...metaParams(pr.meta),
+      pr.merged ? (pr.mergeCommitSha ?? null) : null,
     ],
   );
   await touchRepo(tx, pr.repoId, pr.updatedAt);
