@@ -1,6 +1,7 @@
 // B6 end to end, locally: install → backfill → PR pushes → one check per head and one comment, edited in place.
 // Real API, workers, Postgres, Redis and git; a fake GitHub REST API; a small generated repository (no SCIP, for speed).
 // The measured 20-push run on a real repository is `pnpm --filter @ahal/worker e2e` (test/e2e/run.ts).
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -91,22 +92,14 @@ function makeRepo(root: string) {
   return { upstream, base, heads, docsHead };
 }
 
+/** Commits with author and committer dates both `at`, so history is deterministic. */
 function execCommit(cwd: string, message: string, at: number) {
   const date = `${at} +0000`;
-  git(cwd, '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', message, '--date', date);
-  // Committer date too, so history is deterministic.
-  git(
+  execFileSync('git', ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', message], {
     cwd,
-    '-c',
-    'commit.gpgsign=false',
-    'commit',
-    '--quiet',
-    '--amend',
-    '--no-edit',
-    '--date',
-    date,
-    '--reset-author',
-  );
+    env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 const setPrHead = (upstream: string, pr: number, sha: string) =>

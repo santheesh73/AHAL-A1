@@ -43,6 +43,8 @@ export interface Harness {
   tenant: string;
   repoId: string;
   apiUrl: string;
+  /** The workers' GitHub App pipeline (B8: its track-outcomes enqueue and outcome metrics). */
+  githubApp: GithubApp;
   /** Signs and POSTs a webhook to the API; returns the HTTP status. */
   deliver(event: string, payload: object): Promise<number>;
   /** Waits until a queue has no waiting, delayed or active job. */
@@ -65,6 +67,8 @@ export async function startHarness(options: {
   logLevel?: string;
   /** Base indexes kept in the worker process (0: every analysis loads the stored base snapshot, as after a restart). */
   baseCacheSize?: number;
+  /** The outcome tracker's clock (B8: tests move it past a window's 14 days). */
+  outcomesNow?: () => number;
 }): Promise<Harness> {
   const { repo } = options;
   const { privateKey } = generateKeyPairSync('rsa', {
@@ -141,6 +145,7 @@ export async function startHarness(options: {
       connection,
       workdir,
       remoteUrl: () => repo.upstream,
+      ...(options.outcomesNow ? { outcomesNow: options.outcomesNow } : {}),
       analyze: {
         scip: options.scip,
         ...(options.baseCacheSize === undefined ? {} : { baseCacheSize: options.baseCacheSize }),
@@ -159,6 +164,7 @@ export async function startHarness(options: {
     const tenant = installationIdOf(INSTALLATION_ID);
     const repoId = repoIdOf(repo.githubRepoId);
     const fake = gh;
+    const app = githubApp;
 
     const harness: Harness = {
       gh: fake,
@@ -167,6 +173,7 @@ export async function startHarness(options: {
       tenant,
       repoId,
       apiUrl,
+      githubApp: app,
       async deliver(event, payload) {
         const body = JSON.stringify(payload);
         const res = await fetch(`${apiUrl}/webhooks/github`, {
@@ -240,6 +247,8 @@ export function pullRequestPayload(
     headSha: string;
     baseSha: string;
     updatedAt: string;
+    /** A merged close (B8): the merge commit on the default branch and when it landed. */
+    merged?: { sha: string; at: string };
   },
 ): object {
   const repository = {
@@ -256,8 +265,9 @@ export function pullRequestPayload(
       state: input.action === 'closed' ? 'closed' : 'open',
       draft: false,
       updated_at: input.updatedAt,
-      merged: false,
-      merged_at: null,
+      merged: input.merged !== undefined,
+      merged_at: input.merged?.at ?? null,
+      merge_commit_sha: input.merged?.sha ?? null,
       head: { ref: 'feature', sha: input.headSha, repo: repository },
       base: { ref: repo.defaultBranch, sha: input.baseSha, repo: repository },
     },
@@ -301,3 +311,52 @@ export function checkRunPayload(
 /** `pull_request.updated_at` for the i-th push (seconds precision, like GitHub). */
 export const updatedAt = (i: number) =>
   new Date(Date.UTC(2026, 11, 1, 10, 0, i)).toISOString().replace('.000Z', 'Z');
+
+/** A `push` webhook payload for the default branch (S01 enqueues index-commit and mine-history up to `after`). */
+export function pushPayload(repo: HarnessRepo, input: { before: string; after: string }): object {
+  return {
+    ref: `refs/heads/${repo.defaultBranch}`,
+    before: input.before,
+    after: input.after,
+    created: false,
+    deleted: false,
+    forced: false,
+    commits: [],
+    repository: {
+      id: repo.githubRepoId,
+      full_name: repo.fullName,
+      default_branch: repo.defaultBranch,
+      private: true,
+    },
+    installation: { id: INSTALLATION_ID },
+    sender: { login: 'e2e-dev' },
+    pusher: { name: 'e2e-dev' },
+  };
+}
+
+/** A `workflow_run.completed` webhook payload (S01 enqueues ingest-ci, one job per run attempt). */
+export function workflowRunPayload(
+  repo: HarnessRepo,
+  run: { id: number; name: string; headSha: string; attempt: number; conclusion: string },
+): object {
+  return {
+    action: 'completed',
+    workflow_run: {
+      id: run.id,
+      name: run.name,
+      head_sha: run.headSha,
+      status: 'completed',
+      conclusion: run.conclusion,
+      event: 'push',
+      run_attempt: run.attempt,
+    },
+    repository: {
+      id: repo.githubRepoId,
+      full_name: repo.fullName,
+      default_branch: repo.defaultBranch,
+      private: true,
+    },
+    installation: { id: INSTALLATION_ID },
+    sender: { login: 'e2e-dev' },
+  };
+}

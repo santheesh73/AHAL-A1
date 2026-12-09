@@ -1,5 +1,7 @@
 // A fake GitHub REST API (node:http) for the local end-to-end harness (B6). It implements just the calls AHAL makes:
-// installation tokens (the App JWT is verified with the App's public key), check runs, issue comments and PR reads.
+// installation tokens (the App JWT is verified with the App's public key), check runs, issue comments and PR reads,
+// and (B8) GitHub Actions runs, jobs and artifacts, an artifact zip served through a redirect to unauthenticated
+// storage (as GitHub does), and branch heads.
 // Every call's token is checked against the App's declared permissions (APP_PERMISSIONS) and the token's own scope,
 // as GitHub does, and recorded with a timestamp, so tests can assert what was written and when.
 import { createPublicKey, createVerify, type KeyObject } from 'node:crypto';
@@ -41,8 +43,43 @@ export interface FakeComment {
   history: string[];
 }
 
+/** A workflow run as `GET /repos/{o}/{r}/actions/runs/{id}` returns it (the fields AHAL reads). */
+export interface FakeWorkflowRun {
+  id: number;
+  name: string;
+  head_sha: string;
+  head_branch: string;
+  event: string;
+  run_attempt: number;
+  status: 'completed' | 'in_progress';
+  conclusion: string | null;
+  run_started_at: string;
+  updated_at: string;
+  pull_requests: { number: number }[];
+}
+
+export interface FakeJob {
+  id: number;
+  name: string;
+  conclusion: string | null;
+  started_at: string;
+  completed_at: string;
+}
+
+export interface FakeActions {
+  runs: Map<number, FakeWorkflowRun>;
+  /** Jobs per `${runId}.${attempt}`. */
+  jobs: Map<string, FakeJob[]>;
+  artifacts: Map<number, { id: number; name: string; size_in_bytes: number; expired: boolean }[]>;
+  /** Artifact zips, served by a storage origin of their own at `/_blob/{id}` after the API's redirect. */
+  blobs: Map<number, Buffer>;
+}
+
 export interface FakeGitHub {
   url: string;
+  actions: FakeActions;
+  /** Branch heads served by `GET /repos/{o}/{r}/branches/{b}` (unknown → 404). */
+  branches: Map<string, string>;
   calls: RecordedCall[];
   checkRuns: FakeCheckRun[];
   comments: FakeComment[];
@@ -103,6 +140,13 @@ export async function startFakeGitHub(options: {
     { permissions: Record<string, PermissionLevel>; repositories: string[] | null }
   >();
   const pulls = new Map<number, { headSha: string; open: boolean }>();
+  const actions: FakeActions = {
+    runs: new Map(),
+    jobs: new Map(),
+    artifacts: new Map(),
+    blobs: new Map(),
+  };
+  const branches = new Map<string, string>();
   const allows = (granted: PermissionLevel | undefined, need: PermissionLevel) =>
     granted === 'write' || (granted === 'read' && need === 'read');
   const calls: RecordedCall[] = [];
@@ -281,11 +325,69 @@ export async function startFakeGitHub(options: {
       );
     }
 
+    m = /^\/repos\/([^/]+)\/([^/]+)\/actions\/(.+)$/.exec(url.pathname);
+    if (m && method === 'GET') {
+      if (forbidden(m[2]!, 'read', 'actions')) return;
+      const rest = m[3]!;
+      const perPage = Number(url.searchParams.get('per_page') ?? 30);
+      const page = Number(url.searchParams.get('page') ?? 1);
+      const paged = (key: string, items: unknown[]) =>
+        send(res, 200, {
+          total_count: items.length,
+          [key]: items.slice((page - 1) * perPage, page * perPage),
+        });
+      let a = /^runs\/(\d+)$/.exec(rest);
+      if (a) {
+        const run = actions.runs.get(Number(a[1]));
+        return void record(run ? send(res, 200, run) : send(res, 404, { message: 'Not Found' }));
+      }
+      a = /^runs\/(\d+)\/attempts\/(\d+)\/jobs$/.exec(rest);
+      if (a) return void record(paged('jobs', actions.jobs.get(`${a[1]}.${a[2]}`) ?? []));
+      a = /^runs\/(\d+)\/artifacts$/.exec(rest);
+      if (a) return void record(paged('artifacts', actions.artifacts.get(Number(a[1])) ?? []));
+      a = /^artifacts\/(\d+)\/zip$/.exec(rest);
+      if (a) {
+        if (!actions.blobs.has(Number(a[1])))
+          return void record(send(res, 410, { message: 'Artifact has expired' }));
+        res.writeHead(302, { location: `${storageUrl}/_blob/${a[1]}` });
+        res.end();
+        return void record(302);
+      }
+    }
+
+    m = /^\/repos\/([^/]+)\/([^/]+)\/branches\/([^/]+)$/.exec(url.pathname);
+    if (m && method === 'GET') {
+      if (forbidden(m[2]!, 'read', 'contents', 'metadata')) return;
+      const sha = branches.get(decodeURIComponent(m[3]!));
+      if (!sha) return void record(send(res, 404, { message: 'Branch not found' }));
+      return void record(send(res, 200, { name: m[3], commit: { sha } }));
+    }
+
     record(send(res, 404, { message: `fake GitHub has no route for ${method} ${url.pathname}` }));
   }
 
   const commentUrl = (c: FakeComment) =>
     `https://github.test/${c.owner}/${c.repo}/pull/${c.prNumber}#issuecomment-${c.id}`;
+
+  // Artifact storage (B8): another origin, as GitHub's redirect target is. No GitHub token is needed or wanted there —
+  // the request's Authorization header is recorded, so a test can assert the installation token never left the API.
+  const storage: Server = createServer((req, res) => {
+    const path = new URL(req.url ?? '/', 'http://storage').pathname;
+    const m = /^\/_blob\/(\d+)$/.exec(path);
+    const blob = m && req.method === 'GET' ? actions.blobs.get(Number(m[1])) : undefined;
+    calls.push({
+      at: Date.now(),
+      method: req.method ?? 'GET',
+      path,
+      body: { authorization: req.headers.authorization ?? null },
+      status: blob ? 200 : 404,
+    });
+    if (!blob) return void send(res, 404, { message: 'Not Found' });
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-length': blob.length });
+    res.end(blob);
+  });
+  await new Promise<void>((resolve) => storage.listen(0, '127.0.0.1', resolve));
+  const storageUrl = `http://127.0.0.1:${(storage.address() as AddressInfo).port}`;
 
   const server: Server = createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
@@ -297,6 +399,8 @@ export async function startFakeGitHub(options: {
 
   return {
     url: `http://127.0.0.1:${port}`,
+    actions,
+    branches,
     calls,
     checkRuns,
     comments,
@@ -331,6 +435,11 @@ export async function startFakeGitHub(options: {
         });
       });
     },
-    close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
+    close: async () => {
+      await new Promise<void>((resolve) => storage.close(() => resolve()));
+      await new Promise<void>((resolve, reject) =>
+        server.close((e) => (e ? reject(e) : resolve())),
+      );
+    },
   };
 }
