@@ -12,6 +12,7 @@ import {
 } from '@ahal/contracts';
 import {
   applySettingsPatch,
+  ciRunAllMinutes,
   latestBacktestForDashboard,
   lockRepo,
   predictionStats,
@@ -96,6 +97,26 @@ const dismissal = (stats: readonly PredictionStat[]) => {
   const dismissed = stats.reduce((n, s) => n + s.dismissedItems, 0);
   return { shown, rate: shown < MIN_SHOWN_ITEMS ? null : rate(dismissed, shown) };
 };
+
+/**
+ * E07 `ciMinutesSaved` (B8): null until a CI run was ingested. `total` sums the window's per-prediction estimates;
+ * `percentVsRunAll` compares it with running every test file (today's median full-suite minutes) for each prediction
+ * that has an estimate. Selection is not enforced before B11, so the minutes are an estimate (`enforced: false`).
+ */
+export function ciMinutesSaved(
+  stats: readonly PredictionStat[],
+  ci: { ingested: boolean; runAllMinutes: number },
+): RepoOverview['ciMinutesSaved'] {
+  if (!ci.ingested) return null;
+  const estimates = stats.flatMap((s) => (s.estMinutesSaved === null ? [] : [s.estMinutesSaved]));
+  const total = estimates.reduce((n, m) => n + m, 0);
+  const runAll = ci.runAllMinutes * estimates.length;
+  return {
+    total: Math.round(total * 10) / 10,
+    percentVsRunAll: runAll > 0 ? Math.min(1, Math.round((total / runAll) * 1_000) / 1_000) : 0,
+    enforced: false,
+  };
+}
 
 const byWeek = (stats: readonly PredictionStat[]) => {
   const out = new Map<string, PredictionStat[]>();
@@ -230,9 +251,10 @@ export function repoHandlers(deps: DashboardDeps): LiveHandlers {
       const access = await repoForUser(deps, authOf(request), repoId);
       const now = deps.now();
       const from = new Date(now.getTime() - WINDOW_DAYS[window] * DAY_MS);
-      const { stats, bt } = await inTenant(access, async (tx) => ({
+      const { stats, bt, ci } = await inTenant(access, async (tx) => ({
         stats: await predictionStats(tx, repoId, { from, to: now }),
         bt: await latestBacktestForDashboard(tx, repoId),
+        ci: await ciRunAllMinutes(tx, repoId, now),
       }));
       const byBand = { low: 0, medium: 0, high: 0 };
       for (const s of stats) byBand[s.band] += 1;
@@ -245,8 +267,7 @@ export function repoHandlers(deps: DashboardDeps): LiveHandlers {
         predictions: { total: stats.length, byBand },
         dismissalRate: dismissal(stats).rate,
         unresolvedRate: unresolvedRate(stats),
-        // CI runs are ingested from B8 on: until then there is nothing to compare with.
-        ciMinutesSaved: null,
+        ciMinutesSaved: ciMinutesSaved(stats, ci),
         accuracy: {
           recallAt25: completed?.methods.find((m) => m.method === 'ahal')?.recallAt25 ?? null,
           calibrated: stats.at(-1)?.calibrated ?? false,

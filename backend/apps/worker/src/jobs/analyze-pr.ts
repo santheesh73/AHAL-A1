@@ -30,6 +30,7 @@ import {
   setCheckConclusion,
   setCommentId,
   storedSnapshotInfo,
+  testFileDurations,
   upsertPullRequest,
   withTenant,
   type DbClient,
@@ -386,6 +387,11 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
                     commitCount: h.view.commitCount,
                   };
                 }),
+          // Hard rule 5: CI durations only from default-branch runs that completed before the base commit (B8).
+          durations: () =>
+            withTenant(db, tenant, (tx) =>
+              testFileDurations(tx, repoId, new Date(baseTime * 1000)),
+            ),
           meta: {
             id: PENDING_ID,
             repoId,

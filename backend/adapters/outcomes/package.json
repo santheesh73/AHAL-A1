@@ -26,9 +26,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ahal/contracts": "workspace:*",
+    "@ahal/core-graph": "workspace:*",
     "@ahal/db": "workspace:*",
     "@ahal/errors": "workspace:*",
-    "@ahal/github": "workspace:*"
+    "@ahal/github": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@ahal/eslint-config": "workspace:*",

@@ -636,3 +636,90 @@ export async function testFileDurations(
   );
   return new Map(rows.map((r) => [r.file, Number(r.ms)]));
 }
+
+/**
+ * Whether any CI run of the repository was ingested, and the minutes a full test run takes now: the sum of every test
+ * file's median duration (E07's run-all baseline).
+ */
+export async function ciRunAllMinutes(
+  tx: TenantTx,
+  repoId: string,
+  before: Date,
+): Promise<{ ingested: boolean; runAllMinutes: number }> {
+  const { rowCount } = await tx.query('SELECT 1 FROM ci_runs WHERE repo_id = $1 LIMIT 1', [repoId]);
+  if (!rowCount) return { ingested: false, runAllMinutes: 0 };
+  let ms = 0;
+  for (const v of (await testFileDurations(tx, repoId, before)).values()) ms += v;
+  return { ingested: true, runAllMinutes: ms / 60_000 };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Export (calibration, B10)
+
+export interface OutcomeExportRow {
+  repoId: string;
+  repoFullName: string;
+  prId: string;
+  prNumber: number;
+  window: OutcomeWindow;
+  /** The stored prediction report (contract PredictionReport). */
+  report: unknown;
+  outcomes: OutcomeRecord[];
+  dismissals: {
+    itemId: string;
+    reason: string;
+    userId: string;
+    createdAt: string;
+    undoneAt: string | null;
+  }[];
+}
+
+/** Every window (or only closed ones) with its prediction, outcomes and dismissals, by repo, merge time and ID. */
+export async function outcomeExportRows(
+  tx: TenantTx,
+  filter: { repoId?: string; closedOnly?: boolean } = {},
+): Promise<OutcomeExportRow[]> {
+  const { rows } = await tx.query<
+    WindowRow & { repo_id: string; full_name: string; number: number; report: unknown }
+  >(
+    `SELECT w.*, p.repo_id, r.full_name, p.number, pr.report
+     FROM outcome_windows w
+     JOIN pull_requests p ON p.id = w.pr_id
+     JOIN repos r ON r.id = p.repo_id
+     JOIN predictions pr ON pr.id = w.prediction_id
+     WHERE ($1::text IS NULL OR p.repo_id = $1) AND (NOT $2 OR w.closed_at IS NOT NULL)
+     ORDER BY p.repo_id COLLATE "C", w.merged_at, w.prediction_id COLLATE "C"`,
+    [filter.repoId ?? null, filter.closedOnly === true],
+  );
+  const out: OutcomeExportRow[] = [];
+  for (const r of rows) {
+    const { rows: dis } = await tx.query<{
+      item_id: string;
+      reason: string;
+      user_id: string;
+      created_at: Date;
+      undone_at: Date | null;
+    }>(
+      `SELECT item_id, reason, user_id, created_at, undone_at FROM dismissals WHERE prediction_id = $1
+       ORDER BY created_at, id COLLATE "C"`,
+      [r.prediction_id],
+    );
+    out.push({
+      repoId: r.repo_id,
+      repoFullName: r.full_name,
+      prId: r.pr_id,
+      prNumber: r.number,
+      window: toWindow(r),
+      report: r.report,
+      outcomes: await outcomesOf(tx, r.prediction_id),
+      dismissals: dis.map((d) => ({
+        itemId: d.item_id,
+        reason: d.reason,
+        userId: d.user_id,
+        createdAt: d.created_at.toISOString(),
+        undoneAt: iso(d.undone_at),
+      })),
+    });
+  }
+  return out;
+}

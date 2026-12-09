@@ -34,6 +34,7 @@ import { withJobDir } from './job-dir.js';
 import {
   localPredictionIds,
   NO_HISTORY_WARNING,
+  matchDurations,
   readTestConfig,
   reportContext,
   tierOf,
@@ -71,6 +72,12 @@ export interface ReportOptions {
     baseSha: string;
     changedFiles: readonly string[];
   }) => Promise<{ history: HistoryInput; commitCount: number } | null>;
+  /**
+   * Median CI duration (ms) per test file from default-branch runs completed before the base commit (B8). Hard rule 5:
+   * the implementation reads only runs that predate the base. Keys are paths as the CI reports named them; they are
+   * matched to the head's test files (`matchDurations`). Absent or null → `estMinutesSaved` is null.
+   */
+  durations?: (input: { baseSha: string }) => Promise<ReadonlyMap<string, number> | null>;
   /** Overrides the tier derived from the history's commit count (`low_history` without history). */
   tier?: RepoTier;
   weights?: RiskWeights;
@@ -223,12 +230,20 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
             history,
             repoStats: repoStats(base.snapshot),
             weights: r.weights ?? V0_HANDSET,
-            tests: await readTestConfig(
-              headTree,
-              head.layout.files,
-              head.layout.workspacePackages,
-              diff,
-            ),
+            tests: await (async () => {
+              const config = await readTestConfig(
+                headTree,
+                head.layout.files,
+                head.layout.workspacePackages,
+                diff,
+              );
+              const stored = r.durations ? await r.durations({ baseSha }) : null;
+              if (!stored?.size) return config;
+              const testFiles = [
+                ...new Set(head.snapshot.symbols.filter((s) => s.isTest).map((s) => s.file)),
+              ];
+              return { ...config, durations: matchDurations(stored, testFiles) };
+            })(),
             ...(r.graphLimit ? { graphLimit: r.graphLimit } : {}),
           },
           reportContext(r.repoFullName, headSha),

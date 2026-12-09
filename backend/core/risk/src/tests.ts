@@ -54,6 +54,33 @@ export interface TestSelectionConfig {
   packageManager: PackageManager | null;
   coverage?: readonly CoverageEntry[];
   workspace?: WorkspaceNarrowing | null;
+  /**
+   * Median duration (ms) of each test file in default-branch CI runs that completed **before the base commit** (B8;
+   * hard rule 5: the adapter passes only such data). Keys are test-file paths at the head.
+   */
+  durations?: Readonly<Record<string, number>>;
+}
+
+/** Share of the head's test files that need a known duration for `estMinutesSaved` to be estimated. */
+export const DURATION_COVERAGE = 0.8;
+
+/**
+ * Minutes the selection saves against running every test file: the summed durations of the unselected files with a
+ * known duration, to 0.1 min. null without durations for at least {@link DURATION_COVERAGE} of the head's test files
+ * (an estimate needs data; nothing is guessed).
+ */
+export function estimateMinutesSaved(
+  testFiles: ReadonlySet<string>,
+  selected: ReadonlySet<string>,
+  durations: Readonly<Record<string, number>> | undefined,
+): number | null {
+  if (!durations || testFiles.size === 0) return null;
+  const all = [...testFiles].sort(compareStrings);
+  const known = all.filter((f) => Object.hasOwn(durations, f) && Number.isFinite(durations[f]));
+  if (known.length < DURATION_COVERAGE * all.length) return null;
+  let ms = 0;
+  for (const f of known) if (!selected.has(f)) ms += Math.max(0, durations[f]!);
+  return Math.round(ms / 6_000) / 10;
 }
 
 export interface TestSelectionInput extends TestSelectionConfig {
@@ -228,7 +255,7 @@ export function selectTests(input: TestSelectionInput): TestSelectionOutput {
       totalTestFiles: testFilesAtHead.size,
       command: testCommand(runner, input.packageManager, files),
       runner,
-      estMinutesSaved: null,
+      estMinutesSaved: estimateMinutesSaved(testFilesAtHead, new Set(files), input.durations),
       narrowedFrom: workspace?.tool ?? null,
     },
     testedChanged,

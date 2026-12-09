@@ -12,6 +12,7 @@ import {
   discoverTsProjects,
   discoverWorkspacePackages,
   installCommand,
+  matchDurations,
   isSourcePath,
   packageManagerEnv,
   parseVmHwm,
@@ -304,6 +305,28 @@ describe('file-system helpers', () => {
       expect(await readFile(join(root, 'bin/yarn'), 'utf8')).toContain(
         shellQuote(join(root, '.yarn/releases/yarn.cjs')),
       );
+    });
+  });
+});
+
+describe('matchDurations (B8)', () => {
+  it('matches exact paths, else one unambiguous suffix at a path boundary', () => {
+    const stored = new Map([
+      ['src/a.test.ts', 1_000],
+      ['b.test.ts', 2_000],
+      ['src/x.test.ts', 3_000],
+      ['c.test.ts', 4_000],
+    ]);
+    const files = [
+      'src/a.test.ts', // exact
+      'packages/p/b.test.ts', // unique suffix
+      'packages/one/src/x.test.ts', // two test files fit src/x.test.ts: ambiguous
+      'packages/two/src/x.test.ts',
+      'lib/notc.test.ts', // not at a '/' boundary
+    ];
+    expect(matchDurations(stored, files)).toEqual({
+      'src/a.test.ts': 1_000,
+      'packages/p/b.test.ts': 2_000,
     });
   });
 });

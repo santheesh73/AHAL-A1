@@ -18,6 +18,7 @@ import {
   repoStats,
   runnerOf,
   scoreRisk,
+  estimateMinutesSaved,
   selectTests,
   shellQuote,
   TERM_NAMES,
@@ -329,6 +330,47 @@ describe('test selection', () => {
     });
     expect([...s.testedChanged]).toEqual(['src/core.ts#price']);
     expect(s.gaps.map((g) => g.symbolId)).toEqual(['src/core.ts#tax']);
+  });
+
+  it('estimates minutes saved from pre-base CI durations, only with durations for 80% of test files', () => {
+    const files = new Set(['a.test.ts', 'b.test.ts', 'c.test.ts', 'd.test.ts', 'e.test.ts']);
+    const selected = new Set(['a.test.ts']);
+    const d = { 'a.test.ts': 60_000, 'b.test.ts': 90_000, 'c.test.ts': 30_000, 'd.test.ts': 6_000 };
+    expect(estimateMinutesSaved(files, selected, d)).toBe(2.1); // b + c + d; e unknown
+    expect(estimateMinutesSaved(files, selected, { 'a.test.ts': 1, 'b.test.ts': 1 })).toBeNull();
+    expect(estimateMinutesSaved(files, selected, undefined)).toBeNull();
+    expect(estimateMinutesSaved(new Set(), selected, d)).toBeNull();
+    // Through selectTests: deep.test.ts is the only test file and it is selected, so nothing is saved.
+    const s = selectTests({
+      ...input().tests,
+      durations: { 'test/deep.test.ts': 120_000 },
+      base,
+      head,
+      impact,
+      diff,
+    });
+    expect(s.tests.estMinutesSaved).toBe(0);
+  });
+
+  it('property: minutes saved lie between 0 and running every file, and shrink as more is selected', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.string({ minLength: 1, maxLength: 6 }), { minLength: 1, maxLength: 20 }),
+        fc.array(fc.integer({ min: 0, max: 3_600_000 }), { minLength: 20, maxLength: 20 }),
+        fc.array(fc.boolean(), { minLength: 20, maxLength: 20 }),
+        (names, ms, pick) => {
+          const files = new Set(names);
+          const durations = Object.fromEntries(names.map((n, i) => [n, ms[i]!]));
+          const selected = new Set(names.filter((_, i) => pick[i]));
+          const all = estimateMinutesSaved(files, new Set(), durations)!;
+          const some = estimateMinutesSaved(files, selected, durations)!;
+          const none = estimateMinutesSaved(files, files, durations)!;
+          expect(none).toBe(0);
+          expect(some).toBeGreaterThanOrEqual(0);
+          expect(some).toBeLessThanOrEqual(all + 1e-9);
+        },
+      ),
+    );
   });
 
   it('unions coverage, narrows to affected projects and runs changed test files', () => {

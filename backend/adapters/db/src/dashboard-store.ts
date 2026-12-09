@@ -474,6 +474,8 @@ export interface PredictionStat {
   unresolved: number;
   /** Resolved static edges in the stored graph. */
   resolvedEdges: number;
+  /** The report's test-selection estimate (B8), null without CI durations. */
+  estMinutesSaved: number | null;
 }
 
 export async function predictionStats(
@@ -489,8 +491,10 @@ export async function predictionStats(
     dismissed: number;
     unresolved: number;
     resolved: string;
+    est_minutes_saved: number | null;
   }>(
     `SELECT p.created_at, p.band, (p.report->'risk'->>'calibrated')::boolean AS calibrated,
+       (p.report->'tests'->>'estMinutesSaved')::double precision AS est_minutes_saved,
        jsonb_array_length(p.report->'items') AS shown,
        (SELECT count(DISTINCT d.item_id)::int FROM dismissals d
           WHERE d.prediction_id = p.id AND d.undone_at IS NULL
@@ -514,6 +518,7 @@ export async function predictionStats(
     dismissedItems: Math.min(r.dismissed, r.shown),
     unresolved: r.unresolved,
     resolvedEdges: Number(r.resolved),
+    estMinutesSaved: r.est_minutes_saved === null ? null : Number(r.est_minutes_saved),
   }));
 }
 

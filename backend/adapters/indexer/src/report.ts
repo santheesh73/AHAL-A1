@@ -97,6 +97,38 @@ export async function readTestConfig(
   return { manifests, packageManager, workspace };
 }
 
+/**
+ * Assigns CI durations (keyed by the paths reports named) to the head's test files: an exact path, else the one stored
+ * path that is a suffix of the test file at a '/' boundary (a runner that reports package-relative paths). A stored
+ * path that would fit several test files, or a test file several stored paths fit, is left out: nothing is guessed.
+ */
+export function matchDurations(
+  stored: ReadonlyMap<string, number>,
+  testFiles: readonly string[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const fits = new Map<string, string[]>(); // stored path → test files it is a suffix of
+  const pending: { file: string; candidates: string[] }[] = [];
+  for (const file of [...testFiles].sort()) {
+    const exact = stored.get(file);
+    if (exact !== undefined) {
+      out[file] = exact;
+      continue;
+    }
+    const candidates: string[] = [];
+    for (const p of stored.keys())
+      if (file.endsWith(`/${p}`)) {
+        candidates.push(p);
+        fits.set(p, [...(fits.get(p) ?? []), file]);
+      }
+    pending.push({ file, candidates });
+  }
+  for (const { file, candidates } of pending)
+    if (candidates.length === 1 && fits.get(candidates[0]!)!.length === 1)
+      out[file] = stored.get(candidates[0]!)!;
+  return out;
+}
+
 /** Repository tier from the mined commit count (Contract.md: ≥ 2,000 full, 500–2,000 standard, < 500 low). */
 export const tierOf = (commitCount: number): RepoTier =>
   commitCount >= 2_000 ? 'full' : commitCount >= 500 ? 'standard' : 'low_history';

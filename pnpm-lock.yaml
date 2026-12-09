@@ -448,6 +448,12 @@ importers:
 
   backend/adapters/outcomes:
     dependencies:
+      '@ahal/contracts':
+        specifier: workspace:*
+        version: link:../../../shared/contracts
+      '@ahal/core-graph':
+        specifier: workspace:*
+        version: link:../../core/graph
       '@ahal/db':
         specifier: workspace:*
         version: link:../db
@@ -457,6 +463,9 @@ importers:
       '@ahal/github':
         specifier: workspace:*
         version: link:../github
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@ahal/eslint-config':
         specifier: workspace:*
@@ -603,6 +612,9 @@ importers:
       '@ahal/indexer':
         specifier: workspace:*
         version: link:../../adapters/indexer
+      '@ahal/outcomes':
+        specifier: workspace:*
+        version: link:../../adapters/outcomes
       commander:
         specifier: 15.1.0
         version: 15.1.0

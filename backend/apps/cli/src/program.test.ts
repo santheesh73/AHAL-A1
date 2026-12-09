@@ -126,6 +126,7 @@ function run(args: string[], overrides: Partial<Deps> = {}) {
     writeFile: vi.fn(() => Promise.resolve()),
     history: () => Promise.reject(new Error('history deps not used here')),
     backtest: () => Promise.reject(new Error('backtest deps not used here')),
+    outcomes: () => Promise.reject(new Error('outcomes deps not used here')),
     ...overrides,
   };
   const program = buildProgram(
@@ -153,6 +154,25 @@ function run(args: string[], overrides: Partial<Deps> = {}) {
 describe('ahal CLI', () => {
   it('prints its version', async () => {
     expect(await run(['--version'])).toMatchObject({ out: ['0.0.0'], code: 0 });
+  });
+
+  it('outcomes export passes its filters and reports the line count', async () => {
+    const exportOutcomes = vi.fn(() => Promise.resolve(3));
+    const r = await run(
+      ['outcomes', 'export', '--out', 'o.jsonl', '--repo', 'repo_1', '--closed-only'],
+      { outcomes: () => Promise.resolve({ exportOutcomes }) },
+    );
+    expect(r).toMatchObject({ code: 0, out: ['3 outcome window(s) → o.jsonl'] });
+    expect(exportOutcomes).toHaveBeenCalledWith({
+      out: 'o.jsonl',
+      repoId: 'repo_1',
+      closedOnly: true,
+    });
+    const missing = await run(['outcomes', 'export', '--out', 'o.jsonl']);
+    expect(missing).toMatchObject({
+      code: FAILURE_EXIT_CODE,
+      err: ['error: outcomes deps not used here'],
+    });
   });
 
   it('backtest requires a clone and a mined history file', async () => {
