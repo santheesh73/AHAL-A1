@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: AHAL API
-  version: 1.4.0
+  version: 1.5.0
   description: AHAL dashboard API (v1) and system endpoints. Generated from the Zod schemas in shared/contracts; see Contract.md.
 servers:
   - url: http://localhost:4000/api/v1

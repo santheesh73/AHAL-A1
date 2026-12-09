@@ -1,6 +1,6 @@
 {
   "name": "@ahal/contracts",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "AHAL API contract: Zod schemas, endpoint registry, OpenAPI, generated types and mock fixtures.",

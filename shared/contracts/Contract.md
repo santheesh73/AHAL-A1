@@ -1,6 +1,6 @@
 # AHAL AI — API Contract (v1)
 
-> **Status:** Draft v1.4 · 2026-12-07
+> **Status:** Draft v1.5 · 2026-12-09
 > **Location:** `shared/contracts/Contract.md`
 > **Owner:** Claude Code (`backend/`). **Consumer:** Antigravity (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.
@@ -222,11 +222,14 @@ type TestSelection = {
   totalTestFiles: number;
   command: string;          // e.g. "pnpm vitest run src/billing/__tests__/invoice.test.ts ..."
   runner: 'jest' | 'vitest' | 'unknown';
-  estMinutesSaved: number | null;
+  estMinutesSaved: number | null;   // null without CI test durations (below)
   narrowedFrom: 'nx' | 'turborepo' | null;
 };
 
 type TestGap = { ref: SymbolRef; kind: ItemKind };
+// TestSelection.estMinutesSaved: the summed median durations of the test files NOT selected, from JUnit reports of
+// default-branch CI runs completed before the PR's base commit (latest 20 runs). null when under 80% of the test
+// files at head have a duration (an estimate, not a guess), or when no such CI data exists.
 
 type Unresolved = {
   count: number;
@@ -439,7 +442,7 @@ An empty `data` with no installations means the user should be shown the "Instal
 | Field | Null when |
 | --- | --- |
 | `dismissalRate` | fewer than 20 shown items in the window |
-| `ciMinutesSaved` | no CI data ingested yet. When `enforced` is `false`, minutes are an **estimate** (what selection would have saved). |
+| `ciMinutesSaved` | no CI run of the repo ingested yet. When `enforced` is `false`, minutes are an **estimate** (what selection would have saved): `total` sums the window's predictions' `tests.estMinutesSaved` (rounded to 0.1); `percentVsRunAll` is `total` ÷ (full-suite minutes × predictions), capped at 1, where full-suite minutes are the sum of each test file's median duration in recent default-branch CI. |
 | `accuracy.recallAt25` | no completed backtest for this repo |
 
 While `backfill.status` is not `completed`, counts may be partial; the UI shows the backfilling state.
@@ -1022,4 +1025,5 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.1 | 2026-11-29 | Paths updated for the `frontend/` · `backend/` · `shared/` repo layout; no API changes |
 | 1.2 | 2026-11-29 | Fixture envelope documented; 501 not_implemented added; all mocks ready |
 | 1.3 | 2026-12-06 | S01 handles `check_run.requested_action` (Acknowledge in `required_high` mode); S01 documents its `400 bad_request` and `503 unavailable` responses. Additive |
+| 1.5 | 2026-12-09 | Wording only, no schema change: `tests.estMinutesSaved` (E10) and E07 `ciMinutesSaved` are now populated from ingested CI test durations (B8) and their null rules are documented |
 | 1.4 | 2026-12-07 | E01–E16 live (local). Wording only, no schema change: E10's `ETag` covers the caller's dismissals (was "cache forever"); `GET`s send `Cache-Control: private, no-cache`; `401`/`403 csrf_failed` are checked before `422`; a revoked GitHub authorisation ends the session. Status table gains a *Live (local)* column |
