@@ -7,6 +7,7 @@ import { createRedisConnection } from '@ahal/queues';
 
 import { startRedeliverySweep } from './github/redeliver.js';
 import { createGithubApp } from './github-app.js';
+import { startLifecycleSweep } from './lifecycle/sweep.js';
 import { startMetricsServer, startQueueSampler } from './metrics-server.js';
 import { startOutcomeSweep } from './outcomes/sweep.js';
 import { startWorkers } from './workers.js';
@@ -86,6 +87,11 @@ const stopOutcomeSweep = githubApp
     })
   : null;
 
+// Data lifecycle (B9, ADR 0019): purge uninstalled installations when due, and apply retention, once a day.
+const stopLifecycleSweep = githubApp
+  ? startLifecycleSweep({ db: githubApp.db, redis: connection, logger, metrics })
+  : null;
+
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
@@ -98,6 +104,7 @@ async function shutdown(signal: string) {
   try {
     stopSweep?.();
     stopOutcomeSweep?.();
+    stopLifecycleSweep?.();
     await sampler.stop();
     await metricsServer?.close();
     await pool.close();

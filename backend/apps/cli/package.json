@@ -41,6 +41,7 @@
     "@ahal/eslint-config": "workspace:*",
     "@ahal/tsconfig": "workspace:*",
     "@ahal/vitest-config": "workspace:*",
+    "@testcontainers/postgresql": "12.2.2",
     "@testcontainers/redis": "12.2.2",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",

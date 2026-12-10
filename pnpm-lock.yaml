@@ -631,6 +631,9 @@ importers:
       '@ahal/vitest-config':
         specifier: workspace:*
         version: link:../../../tooling/vitest
+      '@testcontainers/postgresql':
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
       '@testcontainers/redis':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)

@@ -492,6 +492,8 @@ describe('report rendering', () => {
       ),
       retryDeadLetter: vi.fn(() => Promise.resolve('j.retry1')),
       dropDeadLetter: vi.fn(() => Promise.resolve(false)),
+      deleteInstallationData: vi.fn(),
+      reprocess: vi.fn(),
       close,
     };
     const list = await run(['dlq', 'list', '--limit', '5'], { ops: () => Promise.resolve(ops) });
@@ -508,5 +510,69 @@ describe('report rendering', () => {
     expect(close).toHaveBeenCalledTimes(3);
     const bad = await run(['dlq', 'list', '--limit', '0'], { ops: () => Promise.resolve(ops) });
     expect(bad.err).toEqual(['error: --limit must be a positive integer']);
+  });
+
+  it('data delete needs --confirm and prints the tombstone', async () => {
+    const tombstone = {
+      installationId: 'inst_X',
+      githubInstallationId: 7,
+      deletedAt: '2026-01-01T00:00:00.000Z',
+      purgedAt: '2026-01-31T00:00:00.000Z',
+      counts: { predictions: 2 },
+    };
+    const deleteInstallationData = vi.fn(() => Promise.resolve(tombstone));
+    const ops = {
+      listDeadLetters: vi.fn(),
+      retryDeadLetter: vi.fn(),
+      dropDeadLetter: vi.fn(),
+      deleteInstallationData,
+      reprocess: vi.fn(),
+      close: vi.fn(() => Promise.resolve()),
+    };
+    const deps = { ops: () => Promise.resolve(ops) };
+    const refused = await run(['data', 'delete', '--installation', 'inst_X'], deps);
+    expect(refused).toMatchObject({
+      code: 1,
+      err: ['error: refusing without --confirm: deletion cannot be undone'],
+    });
+    expect(deleteInstallationData).not.toHaveBeenCalled();
+    const done = await run(
+      ['data', 'delete', '--installation', '7', '--confirm', '--even-if-installed'],
+      deps,
+    );
+    expect(deleteInstallationData).toHaveBeenCalledWith('7', { evenIfInstalled: true });
+    expect(JSON.parse(done.out.join('\n'))).toEqual(tombstone);
+  });
+
+  it('reprocess validates its SHAs and enqueues', async () => {
+    const reprocess = vi.fn(() =>
+      Promise.resolve({
+        jobId: 'repo_1.3.abc.reprocess1',
+        headSha: 'b'.repeat(40),
+        baseRef: 'main',
+      }),
+    );
+    const ops = {
+      listDeadLetters: vi.fn(),
+      retryDeadLetter: vi.fn(),
+      dropDeadLetter: vi.fn(),
+      deleteInstallationData: vi.fn(),
+      reprocess,
+      close: vi.fn(() => Promise.resolve()),
+    };
+    const deps = { ops: () => Promise.resolve(ops) };
+    const args = ['reprocess', '--installation', 'inst_X', '--repo', 'o/r', '--pr', '3'];
+    const bad = await run([...args, '--base', 'main'], deps);
+    expect(bad.err).toEqual(['error: --base must be a full 40-character commit SHA']);
+    const ok = await run([...args, '--base', 'a'.repeat(40)], deps);
+    expect(reprocess).toHaveBeenCalledWith({
+      installation: 'inst_X',
+      repo: 'o/r',
+      pr: 3,
+      baseSha: 'a'.repeat(40),
+    });
+    expect(ok.out).toEqual([
+      `enqueued repo_1.3.abc.reprocess1 (head ${'b'.repeat(40)}, base branch main)`,
+    ]);
   });
 });
