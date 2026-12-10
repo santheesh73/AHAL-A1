@@ -36,6 +36,23 @@ import {
 /** Source files larger than this are skipped by the semantic indexer (their failures are `parse_timeout`). */
 const SEMANTIC_MAX_FILE_BYTES = 1_000_000;
 
+let shared: Promise<TsParser> | undefined;
+/**
+ * The process's one tree-sitter parser. Every `createParser` loads both grammars into the single web-tree-sitter
+ * module, and nothing unloads them: about 3.4 MiB and a block of function-table slots per call, so a worker that
+ * made one per analysis crashed (`table index is out of bounds`) after roughly 800 analyses (B9 load test).
+ * Parsing is synchronous (`parseFiles` parses and frees each tree before yielding), so concurrent jobs can share it.
+ */
+export function sharedParser(): Promise<TsParser> {
+  shared ??= loadGrammarBytes()
+    .then((bytes) => createParser(bytes))
+    .catch((err: unknown) => {
+      shared = undefined;
+      throw err;
+    });
+  return shared;
+}
+
 export interface RepoLayout {
   /** Every tracked file at the commit, sorted. */
   files: string[];
@@ -206,7 +223,7 @@ export async function indexRepo(checkout: string, options: IndexOptions): Promis
     timings.readMs = now() - t;
 
     t = now();
-    const parser = options.parser ?? (await createParser(await loadGrammarBytes()));
+    const parser = options.parser ?? (await sharedParser());
     const scip = scipBytes ? decodeScipIndex(scipBytes) : null;
     const semanticSkipped = new Set(
       read.files
@@ -287,7 +304,7 @@ export async function indexChanged(
   timings.readMs = now() - t;
 
   t = now();
-  const parser = options.parser ?? (await createParser(await loadGrammarBytes()));
+  const parser = options.parser ?? (await sharedParser());
   const snapshot = refreshSnapshot({
     base: base.snapshot,
     files: read.files,

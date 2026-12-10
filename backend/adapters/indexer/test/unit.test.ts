@@ -22,6 +22,7 @@ import {
   discoverCustomConditions,
   prNumberFromSubject,
   readSourceFiles,
+  sharedParser,
   shellQuote,
   skippedFilesWarning,
   stripJsonc,
@@ -361,5 +362,19 @@ describe('matchDurations (B8)', () => {
       'src/a.test.ts': 1_000,
       'packages/p/b.test.ts': 2_000,
     });
+  });
+});
+
+describe('sharedParser (B9 load-test fix)', () => {
+  it('is created once per process and survives many parses without leaking grammar loads', async () => {
+    const [a, b] = await Promise.all([sharedParser(), sharedParser()]);
+    expect(a).toBe(b);
+    expect(await sharedParser()).toBe(a);
+    // Before the fix every analysis loaded both grammars again (~3.4 MiB each); 2,000 parses on the shared parser
+    // must not grow the heap by anything close to that.
+    const before = process.memoryUsage().rss;
+    for (let i = 0; i < 2_000; i++) a.parse(`f${i}.ts`, `export const x${i} = ${i};`)?.delete();
+    const grownMiB = (process.memoryUsage().rss - before) / 2 ** 20;
+    expect(grownMiB).toBeLessThan(200);
   });
 });
