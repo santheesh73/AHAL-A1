@@ -1,0 +1,103 @@
+# AHAL alert rules (B9). Scrape jobs: `ahal-api` (API /metrics, S04) and `ahal-worker` (worker ops port 9465).
+# Every metric carries `service` (api | worker). Each alert links its runbook section in docs/runbooks/alerts.md.
+# Thresholds: NFR-01 from the kickoff (check p95 ≤ 90 s); NFR-06 (API p95 ≤ 500 ms, errors < 1 %) is inferred —
+# confirm against the PRD (docs/progress/private-beta-gate.md).
+# Tested by ahal.rules.test.yml: `pnpm alerts:check` (promtool check + test rules).
+groups:
+  - name: ahal-pipeline
+    rules:
+      - alert: CheckLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(ahal_check_latency_seconds_bucket[15m]))) > 90
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: 'PR check p95 latency {{ $value | humanizeDuration }} is above 90 s (NFR-01)'
+          runbook: docs/runbooks/alerts.md#checklatencyp95high
+
+      - alert: AnalyzeQueueBacklog
+        expr: sum(ahal_queue_jobs{queue="analyze-pr", state="waiting"}) > 200
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: '{{ $value }} analyze-pr jobs waiting for 10 minutes'
+          runbook: docs/runbooks/alerts.md#analyzequeuebacklog
+
+      # Final outcomes only: retries and dead-letter bookkeeping are not results.
+      - alert: JobErrorRateHigh
+        expr: |
+          sum by (queue) (rate(ahal_jobs_total{result="failed"}[10m]))
+            / sum by (queue) (rate(ahal_jobs_total{result=~"completed|failed|superseded|skipped"}[10m]))
+            > 0.05
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: '{{ $labels.queue }}: {{ $value | humanizePercentage }} of jobs failed'
+          runbook: docs/runbooks/alerts.md#joberrorratehigh
+
+      - alert: JobsDeadLettered
+        expr: sum by (queue) (increase(ahal_jobs_total{result="dead_lettered"}[15m])) > 0
+        labels: { severity: ticket }
+        annotations:
+          summary: '{{ $labels.queue }}: jobs were dead-lettered in the last 15 minutes'
+          runbook: docs/runbooks/alerts.md#jobsdeadlettered
+
+  - name: ahal-api
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(ahal_http_request_duration_seconds_count{service="api", status=~"5.."}[10m]))
+            / sum(rate(ahal_http_request_duration_seconds_count{service="api"}[10m]))
+            > 0.01
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: 'API 5xx rate {{ $value | humanizePercentage }} (NFR-06, inferred: < 1 %)'
+          runbook: docs/runbooks/alerts.md#apierrorratehigh
+
+      - alert: ApiLatencyP95High
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(ahal_http_request_duration_seconds_bucket{service="api", route=~"/api/v1/.*"}[10m]))
+          ) > 0.5
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Dashboard API p95 {{ $value | humanizeDuration }} (NFR-06, inferred: ≤ 500 ms)'
+          runbook: docs/runbooks/alerts.md#apilatencyp95high
+
+  - name: ahal-data
+    rules:
+      - alert: OutcomeWindowsOverdue
+        expr: max(ahal_outcome_windows_overdue) > 0
+        for: 1h
+        labels: { severity: ticket }
+        annotations:
+          summary: '{{ $value }} outcome window(s) not closed in time (B8 completeness)'
+          runbook: docs/runbooks/alerts.md#outcomewindowsoverdue
+
+      # The gauge is seeded from lifecycle_runs at worker start, so a restart does not reset it.
+      - alert: RetentionOrDeletionStale
+        expr: time() - max by (kind) (ahal_lifecycle_last_success_timestamp_seconds) > 36 * 3600
+        labels: { severity: ticket }
+        annotations:
+          summary: 'No successful {{ $labels.kind }} run for {{ $value | humanizeDuration }}'
+          runbook: docs/runbooks/alerts.md#retentionordeletionstale
+
+      - alert: RetentionOrDeletionNeverRan
+        expr: absent(ahal_lifecycle_last_success_timestamp_seconds{kind="retention"})
+        for: 36h
+        labels: { severity: ticket }
+        annotations:
+          summary: 'No successful lifecycle run recorded for 36 hours'
+          runbook: docs/runbooks/alerts.md#retentionordeletionstale
+
+  - name: ahal-targets
+    rules:
+      - alert: TargetDown
+        expr: up{job=~"ahal-.*"} == 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: '{{ $labels.job }} {{ $labels.instance }} is not answering scrapes'
+          runbook: docs/runbooks/alerts.md#targetdown

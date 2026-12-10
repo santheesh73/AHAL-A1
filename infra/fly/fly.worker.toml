@@ -1,14 +1,48 @@
-# Fly.io config for @ahal/worker — PLACEHOLDER (deploys are wired up in B9).
-# TODO(B9): autoscale on queue depth (plan §10); one temp working directory per job; locked-down container.
-app = "ahal-worker-staging"       # TODO(B9)
-primary_region = "fra"            # TODO(B9)
+# Fly.io config for @ahal/worker (B9). Not deployed: staging needs the owner's go-ahead (docs/runbooks/deploy.md).
+# OWNER: confirm the app name and region. Secrets via `fly secrets set` (DATABASE_URL, REDIS_URL, GITHUB_APP_ID,
+# METRICS_TOKEN, GITHUB_APP_PRIVATE_KEY = the PEM base64-encoded, mounted as a file below); never commit them.
+app = "ahal-worker-staging"       # OWNER: confirm
+primary_region = "fra"            # OWNER: confirm
 
 [build]
   dockerfile = "../docker/Dockerfile.worker"
 
 [env]
   NODE_ENV = "production"
-  WORKER_CONCURRENCY = "4"
+  # Slots per machine: one analysis is CPU-bound (SCIP); match the VM's CPUs (B9 load run).
+  WORKER_CONCURRENCY = "2"
+  WORKER_METRICS_PORT = "9465"
+  AHAL_WORKDIR = "/tmp/ahal"      # one temp working directory per job beneath it; machine-local, wiped on restart
+  ANALYSIS_DEADLINE_MS = "480000"
+  ANALYSIS_MAX_SOURCE_BYTES = "100000000"
+  GITHUB_APP_PRIVATE_KEY_PATH = "/run/secrets/github-app.pem"
+
+# The App private key as a file (docs/runbooks/rotate-secrets.md), from the base64 secret GITHUB_APP_PRIVATE_KEY.
+[[files]]
+  guest_path = "/run/secrets/github-app.pem"
+  secret_name = "GITHUB_APP_PRIVATE_KEY"
+
+# No [[services]] / [http_service]: nothing about the worker is reachable from the internet. The ops port (9465:
+# /healthz, /metrics) is reachable only on Fly's private network, where the health check and the metrics scraper run;
+# /metrics still requires METRICS_TOKEN when it is set (set it in production).
+[checks]
+  [checks.alive]
+    type = "http"
+    port = 9465
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[metrics]
+  port = 9465
+  path = "/metrics"
 
 [[vm]]
-  size = "shared-cpu-2x"          # TODO(B9)
+  # Sizing (evaluation/reports/load): slots = peak checks/s × 2 headroom × mean analysis seconds. 20,000 a day with
+  # 10× bursts is 2.3 checks/s at peak; at ~2 s per analysis that is ~10 slots → 5 machines of 2 CPUs. Scale on the
+  # analyze-pr queue depth (alert AnalyzeQueueBacklog) and re-measure analysis time on staging's real repositories.
+  # Machine count is set with `fly scale count 5`, not in this file.
+  size = "performance-2x"
+  memory = "4096mb"
+

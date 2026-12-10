@@ -1,8 +1,8 @@
-# Fly.io config for @ahal/api — PLACEHOLDER (deploys are wired up in B9).
-# TODO(B9): set the real app name, region and VM size; store secrets with `fly secrets set`
-#           (SESSION_SECRET, GITHUB_*, DATABASE_URL, REDIS_URL, METRICS_TOKEN); never commit them.
-app = "ahal-api-staging"          # TODO(B9)
-primary_region = "fra"            # TODO(B9)
+# Fly.io config for @ahal/api (B9). Not deployed: staging needs the owner's go-ahead (docs/runbooks/deploy.md).
+# OWNER: confirm the app name and region. Secrets go in with `fly secrets set` (SESSION_SECRET, GITHUB_WEBHOOK_SECRET,
+# GITHUB_APP_ID, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, DATABASE_URL, REDIS_URL, METRICS_TOKEN); never commit them.
+app = "ahal-api-staging"          # OWNER: confirm
+primary_region = "fra"            # OWNER: confirm (next to Postgres and Redis)
 
 [build]
   dockerfile = "../docker/Dockerfile.api"
@@ -10,16 +10,22 @@ primary_region = "fra"            # TODO(B9)
 [env]
   NODE_ENV = "production"
   API_PORT = "4000"
-  TRUST_PROXY = "1"               # Fly's edge proxy is one hop
+  TRUST_PROXY = "1"               # Fly's edge proxy is one hop: req.ip is the client, not the proxy
 
 [deploy]
   release_command = "node node_modules/@ahal/db/dist/bin/migrate.js"
+  strategy = "rolling"
 
 [http_service]
   internal_port = 4000
   force_https = true
   auto_stop_machines = "off"
   min_machines_running = 2        # plan §10: 2+ instances
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 400
 
   [[http_service.checks]]
     grace_period = "15s"
@@ -28,5 +34,14 @@ primary_region = "fra"            # TODO(B9)
     path = "/readyz"
     timeout = "3s"
 
+# /metrics (S04) is served on the public port: it answers only with METRICS_TOKEN (set it in production) or to a
+# private address, and with TRUST_PROXY=1 a public client's address is its own, never the proxy's.
+[metrics]
+  port = 4000
+  path = "/metrics"
+
 [[vm]]
-  size = "shared-cpu-1x"          # TODO(B9): size from the NFR-06 load test
+  # The B9 dashboard load run (50 VUs, evaluation/reports/load) needed well under one shared CPU; two machines give
+  # failover. Revisit with staging numbers.
+  size = "shared-cpu-1x"
+  memory = "512mb"

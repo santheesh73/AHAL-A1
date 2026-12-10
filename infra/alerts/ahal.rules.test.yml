@@ -1,0 +1,188 @@
+# promtool unit tests for ahal.rules.yml (run by `pnpm alerts:check`).
+rule_files:
+  - ahal.rules.yml
+evaluation_interval: 1m
+
+tests:
+  # NFR-01: every check takes 100 s (bucket 120) → p95 > 90 s; fires after 15 m of it.
+  - interval: 1m
+    input_series:
+      - series: 'ahal_check_latency_seconds_bucket{service="worker", le="90"}'
+        values: '0+0x40'
+      - series: 'ahal_check_latency_seconds_bucket{service="worker", le="120"}'
+        values: '0+10x40'
+      - series: 'ahal_check_latency_seconds_bucket{service="worker", le="+Inf"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CheckLatencyP95High
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: CheckLatencyP95High
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 'PR check p95 latency 1m 58s is above 90 s (NFR-01)'
+              runbook: docs/runbooks/alerts.md#checklatencyp95high
+
+  # Fast checks never alert.
+  - interval: 1m
+    input_series:
+      - series: 'ahal_check_latency_seconds_bucket{service="worker", le="30"}'
+        values: '0+10x40'
+      - series: 'ahal_check_latency_seconds_bucket{service="worker", le="+Inf"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: CheckLatencyP95High
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'ahal_queue_jobs{service="worker", queue="analyze-pr", state="waiting"}'
+        values: '250x20'
+      - series: 'ahal_queue_jobs{service="worker", queue="index-commit", state="waiting"}'
+        values: '900x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AnalyzeQueueBacklog
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: AnalyzeQueueBacklog
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: '250 analyze-pr jobs waiting for 10 minutes'
+              runbook: docs/runbooks/alerts.md#analyzequeuebacklog
+
+  # 10 % failures on analyze-pr; retries and dead letters do not count as results.
+  - interval: 1m
+    input_series:
+      - series: 'ahal_jobs_total{service="worker", queue="analyze-pr", result="completed"}'
+        values: '0+9x40'
+      - series: 'ahal_jobs_total{service="worker", queue="analyze-pr", result="failed"}'
+        values: '0+1x40'
+      - series: 'ahal_jobs_total{service="worker", queue="analyze-pr", result="dead_lettered"}'
+        values: '0+1x40'
+      - series: 'ahal_jobs_total{service="worker", queue="index-commit", result="completed"}'
+        values: '0+10x40'
+      - series: 'ahal_jobs_total{service="worker", queue="index-commit", result="retried"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: JobErrorRateHigh
+        exp_alerts:
+          - exp_labels: { severity: page, queue: analyze-pr }
+            exp_annotations:
+              summary: 'analyze-pr: 10% of jobs failed'
+              runbook: docs/runbooks/alerts.md#joberrorratehigh
+      - eval_time: 25m
+        alertname: JobsDeadLettered
+        exp_alerts:
+          - exp_labels: { severity: ticket, queue: analyze-pr }
+            exp_annotations:
+              summary: 'analyze-pr: jobs were dead-lettered in the last 15 minutes'
+              runbook: docs/runbooks/alerts.md#jobsdeadlettered
+
+  - interval: 1m
+    input_series:
+      - series: 'ahal_http_request_duration_seconds_count{service="api", route="/api/v1/repos", status="200"}'
+        values: '0+95x30'
+      - series: 'ahal_http_request_duration_seconds_count{service="api", route="/api/v1/repos", status="503"}'
+        values: '0+5x30'
+      - series: 'ahal_http_request_duration_seconds_bucket{service="api", route="/api/v1/repos", le="0.5"}'
+        values: '0+50x30'
+      - series: 'ahal_http_request_duration_seconds_bucket{service="api", route="/api/v1/repos", le="1"}'
+        values: '0+100x30'
+      - series: 'ahal_http_request_duration_seconds_bucket{service="api", route="/api/v1/repos", le="+Inf"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ApiErrorRateHigh
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 'API 5xx rate 5% (NFR-06, inferred: < 1 %)'
+              runbook: docs/runbooks/alerts.md#apierrorratehigh
+      - eval_time: 25m
+        alertname: ApiLatencyP95High
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: 'Dashboard API p95 950ms (NFR-06, inferred: ≤ 500 ms)'
+              runbook: docs/runbooks/alerts.md#apilatencyp95high
+
+  # Webhook latency does not count towards the dashboard NFR.
+  - interval: 1m
+    input_series:
+      - series: 'ahal_http_request_duration_seconds_bucket{service="api", route="/webhooks/github", le="1"}'
+        values: '0+100x30'
+      - series: 'ahal_http_request_duration_seconds_bucket{service="api", route="/webhooks/github", le="+Inf"}'
+        values: '0+100x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ApiLatencyP95High
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'ahal_outcome_windows_overdue{service="worker"}'
+        values: '0x20 1x100'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OutcomeWindowsOverdue
+        exp_alerts: []
+      - eval_time: 85m
+        alertname: OutcomeWindowsOverdue
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: '1 outcome window(s) not closed in time (B8 completeness)'
+              runbook: docs/runbooks/alerts.md#outcomewindowsoverdue
+
+  # Retention last succeeded at t=0; deletion keeps succeeding (its gauge moves with time).
+  - interval: 1h
+    input_series:
+      - series: 'ahal_lifecycle_last_success_timestamp_seconds{service="worker", kind="retention"}'
+        values: '0x40'
+      - series: 'ahal_lifecycle_last_success_timestamp_seconds{service="worker", kind="deletion"}'
+        values: '0+3600x40'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: RetentionOrDeletionStale
+        exp_alerts: []
+      - eval_time: 37h
+        alertname: RetentionOrDeletionStale
+        exp_alerts:
+          - exp_labels: { severity: ticket, kind: retention }
+            exp_annotations:
+              summary: 'No successful retention run for 1d 13h 0m 0s'
+              runbook: docs/runbooks/alerts.md#retentionordeletionstale
+
+  - interval: 1h
+    input_series:
+      - series: 'up{job="ahal-worker", instance="w1"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 37h
+        alertname: RetentionOrDeletionNeverRan
+        exp_alerts:
+          - exp_labels: { severity: ticket, kind: retention }
+            exp_annotations:
+              summary: 'No successful lifecycle run recorded for 36 hours'
+              runbook: docs/runbooks/alerts.md#retentionordeletionstale
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="ahal-worker", instance="w1"}'
+        values: '1 1 0 0 0 0 0 0 0 0'
+      - series: 'up{job="ahal-api", instance="a1"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: ahal-worker, instance: w1 }
+            exp_annotations:
+              summary: 'ahal-worker w1 is not answering scrapes'
+              runbook: docs/runbooks/alerts.md#targetdown

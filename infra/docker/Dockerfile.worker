@@ -25,5 +25,6 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
 USER node
-# No HTTP port: liveness is the process itself (BullMQ stalled-job detection covers hung jobs).
+# Ops port 9465 (WORKER_METRICS_PORT): /healthz and /metrics, private network only (infra/fly/fly.worker.toml).
+EXPOSE 9465
 CMD ["node", "dist/main.js"]

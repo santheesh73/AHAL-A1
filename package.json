@@ -24,6 +24,7 @@
     "db:seed:mock-world": "pnpm --filter @ahal/db run db:seed:mock-world",
     "fixtures:update": "pnpm --filter @ahal/indexer run fixtures --update",
     "bench": "pnpm --filter @ahal/bench run bench",
+    "alerts:check": "sh infra/scripts/alerts-check.sh",
     "calibration:test": "cd backend/calibration && uv run pytest && uv run ruff check .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
