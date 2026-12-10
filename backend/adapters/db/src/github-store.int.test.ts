@@ -8,12 +8,14 @@ import { GraphResponseSchema, PredictionReportSchema } from '@ahal/contracts';
 
 import {
   addComputeMs,
+  addLlmTokens,
   addRepos,
   analysisOf,
   acknowledgeCheck,
   closePullRequest,
   commentIdOf,
   computeMsThisMonth,
+  llmTokensThisMonth,
   createDb,
   disableRepos,
   installationIdFor,
@@ -98,7 +100,13 @@ describe('GitHub App store against Postgres 16', () => {
         defaultBranch: 'trunk',
         disabled: false,
         commitCount: 321,
-        settings: { mode: 'advisory', commentThreshold: 30, computeMinutesPerMonth: 600 },
+        settings: {
+          mode: 'advisory',
+          commentThreshold: 30,
+          computeMinutesPerMonth: 600,
+          llmSummary: false,
+          llmTokensPerMonth: 0,
+        },
       });
       await tx.query(`UPDATE repos SET settings = $2 WHERE id = $1`, [
         REPO.id,
@@ -279,6 +287,12 @@ describe('GitHub App store against Postgres 16', () => {
       await addComputeMs(tx, REPO.id, 500, at);
       expect(await computeMsThisMonth(tx, REPO.id, at)).toBe(2000);
       expect(await computeMsThisMonth(tx, REPO.id, new Date('2027-01-02T00:00:00Z'))).toBe(0);
+      // B9: LLM tokens share the month row and never touch compute.
+      await addLlmTokens(tx, REPO.id, 120, at);
+      await addLlmTokens(tx, REPO.id, 30.6, at);
+      expect(await llmTokensThisMonth(tx, REPO.id, at)).toBe(151);
+      expect(await computeMsThisMonth(tx, REPO.id, at)).toBe(2000);
+      expect(await llmTokensThisMonth(tx, REPO.id, new Date('2027-01-02T00:00:00Z'))).toBe(0);
     });
     await writeAudit(client, { actor: 'octocat', action: 'check.acknowledge', target: PR.id });
     const { rows } = await client.pool.query<{ n: string }>('SELECT count(*) AS n FROM audit_log');

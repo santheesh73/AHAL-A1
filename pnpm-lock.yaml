@@ -670,6 +670,9 @@ importers:
       '@ahal/indexer':
         specifier: workspace:*
         version: link:../../adapters/indexer
+      '@ahal/llm':
+        specifier: workspace:*
+        version: link:../../adapters/llm
       '@ahal/observability':
         specifier: workspace:*
         version: link:../../lib/observability

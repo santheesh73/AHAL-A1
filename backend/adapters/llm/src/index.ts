@@ -3,23 +3,7 @@
 import type { GraphResponse, PredictionReport, PredictionSummary } from '@ahal/contracts';
 import { NotImplementedError } from '@ahal/errors';
 
-export interface LlmRequest {
-  system: string;
-  prompt: string;
-  maxTokens: number;
-}
-
-export interface LlmResponse {
-  text: string;
-  inputTokens: number;
-  outputTokens: number;
-}
-
-/** Provider-neutral interface; one implementation per provider SDK, selected by config (B10). */
-export interface LlmProvider {
-  readonly name: string;
-  complete(request: LlmRequest): Promise<LlmResponse>;
-}
+export * from './types.js';
 
 export interface VerificationResult {
   /** null when no sentence survived verification. */
@@ -38,3 +22,5 @@ export function verifySummaryAgainstGraph(
 ): VerificationResult {
   throw new NotImplementedError('B10', 'verifySummaryAgainstGraph');
 }
+
+export * from './gate.js';

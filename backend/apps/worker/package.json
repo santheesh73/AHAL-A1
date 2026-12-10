@@ -31,6 +31,7 @@
     "@ahal/github": "workspace:*",
     "@ahal/history": "workspace:*",
     "@ahal/indexer": "workspace:*",
+    "@ahal/llm": "workspace:*",
     "@ahal/observability": "workspace:*",
     "@ahal/outcomes": "workspace:*",
     "@ahal/queues": "workspace:*",

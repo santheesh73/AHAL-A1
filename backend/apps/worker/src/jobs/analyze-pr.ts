@@ -20,6 +20,8 @@ import {
   analysisOf,
   commentIdOf,
   computeMsThisMonth,
+  addLlmTokens,
+  llmTokensThisMonth,
   installationIdFor,
   isSuspended,
   loadSnapshot,
@@ -53,6 +55,7 @@ import {
   loadHistoryState,
 } from '@ahal/history';
 import { analyzeRepo, listFiles, storedBaseIndex, type IndexedRepo } from '@ahal/indexer';
+import { createLlmGate, summaryRequest, type LlmGate } from '@ahal/llm';
 import type { Logger, WorkerMetrics } from '@ahal/observability';
 import {
   JOB_PAYLOADS,
@@ -90,7 +93,15 @@ export interface AnalyzePrDeps {
   deadlineMs?: number;
   /** Bytes of head source read per analysis (B9, default 100 MB); files past it give a `parse_timeout` warning. */
   maxSourceBytes?: number;
+  /**
+   * The LLM gate (B9). Default: no provider, so every opted-in repository gets `disabled` and no summary; B10
+   * configures a provider and the verifier. The report ships whatever the gate decides.
+   */
+  llm?: LlmGate;
 }
+
+/** No provider until B10: the gate answers `disabled`, and nothing is ever sent. */
+const NO_LLM: LlmGate = createLlmGate({ provider: null, verify: () => null });
 
 export const DEFAULT_ANALYSIS_DEADLINE_MS = 8 * 60_000;
 export const DEFAULT_MAX_SOURCE_BYTES = 100_000_000;
@@ -456,11 +467,27 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const id = predictionIdFor(prId, built.inputHash);
       // SCIP ran on the base but failed: the graph is structural only.
       const semanticFailed = scip && result.stats.base.scipRan && !result.stats.base.scipOk;
-      const report: PredictionReport = {
+      let report: PredictionReport = {
         ...built.report,
         id,
         status: statusOf(built.report, overBudget, semanticFailed),
       };
+      // LLM summary through the gate (B9): only for repositories that opted in, never over the compute budget
+      // (structural only), and never at the cost of the report: the gate does not throw.
+      let llmTokens = 0;
+      if (state.settings.llmSummary && !overBudget) {
+        const decision = await (deps.llm ?? NO_LLM).summarize(summaryRequest(report), {
+          enabled: true,
+          tokensPerMonth: state.settings.llmTokensPerMonth,
+          tokensThisMonth: await withTenant(db, tenant, (tx) => llmTokensThisMonth(tx, repoId, at)),
+        });
+        deps.metrics?.llmRequests.inc({ result: decision.result });
+        if (decision.result === 'over_budget') deps.metrics?.budgetExceeded.inc({ kind: 'llm' });
+        if (decision.result === 'provider_down' || decision.result === 'error')
+          log.warn({ llm: decision.result }, 'LLM unavailable: report ships without a summary');
+        llmTokens = decision.tokens;
+        if (decision.summary) report = { ...report, summary: decision.summary };
+      }
       const graph = { ...built.graph, predictionId: id };
       const analyzeMs = Math.round(performance.now() - started);
       const timings = {
@@ -476,6 +503,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
 
       const newPrediction = await withTenant(db, tenant, async (tx) => {
         await addComputeMs(tx, repoId, analyzeMs, at);
+        if (llmTokens > 0) await addLlmTokens(tx, repoId, llmTokens, at);
         return savePrediction(tx, { installationId: tenant, report, graph, timings });
       });
 

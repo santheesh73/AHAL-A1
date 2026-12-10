@@ -186,11 +186,16 @@ export interface AnalysisSettings {
   mode: RepoMode;
   commentThreshold: number;
   computeMinutesPerMonth: number;
+  /** The repository opted in to LLM summaries (B9 gate; generation is B10). */
+  llmSummary: boolean;
+  llmTokensPerMonth: number;
 }
 export const DEFAULT_ANALYSIS_SETTINGS: AnalysisSettings = {
   mode: 'advisory',
   commentThreshold: 30,
   computeMinutesPerMonth: 600,
+  llmSummary: false,
+  llmTokensPerMonth: 0,
 };
 
 export interface RepoState {
@@ -230,6 +235,9 @@ export async function repoState(tx: TenantTx, repoId: string): Promise<RepoState
       commentThreshold: patch.commentThreshold ?? DEFAULT_ANALYSIS_SETTINGS.commentThreshold,
       computeMinutesPerMonth:
         patch.budget?.computeMinutesPerMonth ?? DEFAULT_ANALYSIS_SETTINGS.computeMinutesPerMonth,
+      llmSummary: patch.llmSummary ?? DEFAULT_ANALYSIS_SETTINGS.llmSummary,
+      llmTokensPerMonth:
+        patch.budget?.llmTokensPerMonth ?? DEFAULT_ANALYSIS_SETTINGS.llmTokensPerMonth,
     },
   };
 }
@@ -563,6 +571,28 @@ export async function computeMsThisMonth(tx: TenantTx, repoId: string, at: Date)
     [repoId, monthOf(at)],
   );
   return rows[0] ? Number(rows[0].compute_ms) : 0;
+}
+
+/** Charges LLM tokens to the repository's month (B9 gate). */
+export async function addLlmTokens(
+  tx: TenantTx,
+  repoId: string,
+  tokens: number,
+  at: Date,
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO repo_usage (repo_id, month, llm_tokens) VALUES ($1, $2, $3)
+     ON CONFLICT (repo_id, month) DO UPDATE SET llm_tokens = repo_usage.llm_tokens + EXCLUDED.llm_tokens`,
+    [repoId, monthOf(at), Math.max(0, Math.round(tokens))],
+  );
+}
+
+export async function llmTokensThisMonth(tx: TenantTx, repoId: string, at: Date): Promise<number> {
+  const { rows } = await tx.query<{ llm_tokens: string }>(
+    'SELECT llm_tokens FROM repo_usage WHERE repo_id = $1 AND month = $2',
+    [repoId, monthOf(at)],
+  );
+  return rows[0] ? Number(rows[0].llm_tokens) : 0;
 }
 
 /** Audit trail (public schema), e.g. a High-risk acknowledgement. */

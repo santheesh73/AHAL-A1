@@ -193,11 +193,7 @@ export interface WindowCandidate {
 }
 
 export type WindowSkip =
-  | 'unknown_pr'
-  | 'not_merged'
-  | 'no_merge_sha'
-  | 'not_default_base'
-  | 'no_prediction';
+  'unknown_pr' | 'not_merged' | 'no_merge_sha' | 'not_default_base' | 'no_prediction';
 
 /**
  * The prediction a merged PR's window belongs to: the latest prediction of the merged head, else the PR's latest

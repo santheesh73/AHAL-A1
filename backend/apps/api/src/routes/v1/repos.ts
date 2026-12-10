@@ -142,8 +142,8 @@ function settingsBody(
     enforceTestSelectionEligible: gate.eligible,
     usage: {
       computeMinutesThisMonth: Math.round(row.computeMsThisMonth / 6_000) / 10,
-      // LLM summaries are not generated yet (adapters/llm, later milestone): no tokens are spent.
-      llmTokensThisMonth: 0,
+      // Charged by the LLM gate (B9); summaries are generated from B10.
+      llmTokensThisMonth: row.llmTokensThisMonth,
       periodStart: isoSeconds(monthStart(now)),
     },
     updatedAt: isoSeconds(row.updatedAt),

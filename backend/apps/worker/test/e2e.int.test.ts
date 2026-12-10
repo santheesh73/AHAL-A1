@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pullRequestIdOf } from '@ahal/contracts';
 import { withTenant } from '@ahal/db';
+import { createLlmGate } from '@ahal/llm';
 import { createDeadLetterQueue, DeadLetterSchema } from '@ahal/queues';
 
 import {
@@ -29,6 +30,8 @@ const CLOSED_PR = 10;
 const DEADLINE_PR = 11;
 const BUDGET_PR = 12;
 const COMPUTE_PR = 13;
+const LLM_DOWN_PR = 14;
+const LLM_OK_PR = 15;
 const WAIT = 60_000;
 
 /** A small TypeScript repository with history, and a PR branch of five pushes. */
@@ -483,6 +486,74 @@ describe('GitHub App end to end (local)', () => {
         /ahal_budget_exceeded_total\{kind="compute"[^}]*\} [1-9]/,
       );
     } finally {
+      await withTenant(h.db, h.tenant, (tx) => tx.query('DELETE FROM repo_usage'));
+    }
+  });
+
+  it('LLM provider down: the report still ships without a summary, nothing is charged', async () => {
+    const deps = h.githubApp.app.analyzePr;
+    await h.setSettings({ llmSummary: true, budget: { llmTokensPerMonth: 10_000 } });
+    deps.llm = createLlmGate({
+      provider: { name: 'down', complete: () => Promise.reject(new Error('503 from provider')) },
+      verify: () => null,
+    });
+    try {
+      const head = r.heads[4]!;
+      expect(await push(LLM_DOWN_PR, 63, head, 'opened')).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+      expect(lastCheck(head).conclusion).toBe('neutral');
+      expect(await analysisOf(LLM_DOWN_PR, head)).toMatchObject([{ status: 'completed' }]);
+      expect(await h.githubApp.metrics.registry.metrics()).toMatch(
+        /ahal_llm_requests_total\{result="error"[^}]*\} 1/,
+      );
+      const usage = await withTenant(h.db, h.tenant, (tx) =>
+        tx.query<{ llm: string }>('SELECT coalesce(sum(llm_tokens), 0) AS llm FROM repo_usage'),
+      );
+      expect(Number(usage.rows[0]!.llm)).toBe(0);
+    } finally {
+      delete deps.llm;
+      await h.setSettings({});
+    }
+  });
+
+  it('LLM answering: the verified summary is stored and its tokens are charged to the month', async () => {
+    const deps = h.githubApp.app.analyzePr;
+    await h.setSettings({ llmSummary: true, budget: { llmTokensPerMonth: 10_000 } });
+    const prompts: string[] = [];
+    deps.llm = createLlmGate({
+      provider: {
+        name: 'fake',
+        complete: (req) => {
+          prompts.push(req.prompt);
+          return Promise.resolve({ text: 'draft', inputTokens: 70, outputTokens: 30 });
+        },
+      },
+      verify: () => ({ text: 'Risk is driven by the changed core module.', verified: true }),
+    });
+    try {
+      const head = r.heads[4]!;
+      expect(await push(LLM_OK_PR, 64, head, 'opened')).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+      const rows = await withTenant(h.db, h.tenant, (tx) =>
+        tx.query<{ summary: unknown }>(
+          `SELECT p.report->'summary' AS summary FROM analyses a JOIN predictions p ON p.id = a.prediction_id
+           WHERE a.pr_id = $1`,
+          [pullRequestIdOf(repo.githubRepoId, LLM_OK_PR)],
+        ),
+      );
+      expect(rows.rows).toEqual([
+        { summary: { text: 'Risk is driven by the changed core module.', verified: true } },
+      ]);
+      const usage = await withTenant(h.db, h.tenant, (tx) =>
+        tx.query<{ llm: string }>('SELECT coalesce(sum(llm_tokens), 0) AS llm FROM repo_usage'),
+      );
+      expect(Number(usage.rows[0]!.llm)).toBe(100);
+      // Computed facts only: no file contents in what was sent.
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]).not.toContain('export function');
+    } finally {
+      delete deps.llm;
+      await h.setSettings({});
       await withTenant(h.db, h.tenant, (tx) => tx.query('DELETE FROM repo_usage'));
     }
   });

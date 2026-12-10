@@ -558,6 +558,7 @@ export interface SettingsRow {
   updatedAt: Date;
   updatedBy: string | null;
   computeMsThisMonth: number;
+  llmTokensThisMonth: number;
 }
 
 export function applySettingsPatch(base: StoredSettings, patch: unknown): StoredSettings {
@@ -586,8 +587,9 @@ export async function repoSettings(
     settings_updated_by: string | null;
     created_at: Date;
     compute_ms: string | null;
+    llm_tokens: string | null;
   }>(
-    `SELECT r.settings, r.settings_updated_at, r.settings_updated_by, r.created_at, u.compute_ms
+    `SELECT r.settings, r.settings_updated_at, r.settings_updated_by, r.created_at, u.compute_ms, u.llm_tokens
      FROM repos r LEFT JOIN repo_usage u ON u.repo_id = r.id AND u.month = $2
      WHERE r.id = $1 AND r.disabled_at IS NULL`,
     [repoId, month],
@@ -602,6 +604,7 @@ export async function repoSettings(
     updatedAt: r.settings_updated_at ?? r.created_at,
     updatedBy: r.settings_updated_by,
     computeMsThisMonth: r.compute_ms === null ? 0 : Number(r.compute_ms),
+    llmTokensThisMonth: r.llm_tokens === null ? 0 : Number(r.llm_tokens),
   };
 }
 
