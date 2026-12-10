@@ -11,7 +11,7 @@ import {
   type GitHubAdapter,
   type GitHubAppClient,
 } from '@ahal/github';
-import { createOutcomeMetrics, type OutcomeMetrics } from '@ahal/observability';
+import { createWorkerMetrics, type OutcomeMetrics, type WorkerMetrics } from '@ahal/observability';
 import { createQueue, type Redis } from '@ahal/queues';
 
 import { mirrorCheckout } from './github/checkout.js';
@@ -37,6 +37,8 @@ export interface GithubAppOptions {
   fetch?: typeof fetch;
   /** The outcome tracker's clock (tests advance it past a window's 14 days). */
   outcomesNow?: () => number;
+  /** The worker's metrics (B9); default a registry of its own. */
+  metrics?: WorkerMetrics;
 }
 
 export interface GithubApp {
@@ -50,6 +52,7 @@ export interface GithubApp {
   /** Enqueues track-outcomes (merge events and the daily outcome sweep). */
   enqueueTrackOutcomes: NonNullable<GithubSyncDeps['enqueueTrackOutcomes']>;
   outcomeMetrics: OutcomeMetrics;
+  metrics: WorkerMetrics;
   close(): Promise<void>;
 }
 
@@ -72,7 +75,8 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
   const backfill = createQueue('backfill-repo', options.connection);
   const trackOutcomes = createQueue('track-outcomes', options.connection);
   const mineHistory = createQueue('mine-history', options.connection);
-  const outcomeMetrics = createOutcomeMetrics();
+  const metrics = options.metrics ?? createWorkerMetrics();
+  const outcomeMetrics: OutcomeMetrics = metrics;
   const actions = createActionsSource(client);
   const enqueueTrackOutcomes: GithubApp['enqueueTrackOutcomes'] = async ({
     repoId,
@@ -93,7 +97,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
       withTenant(db, tenant, (tx) => setBackfillState(tx, repoId, state)),
   };
   const app: AppDeps = {
-    analyzePr: { db, redis: options.connection, github, mirrors, ...options.analyze },
+    analyzePr: { db, redis: options.connection, github, mirrors, metrics, ...options.analyze },
     ingestCi: { db, actions },
     trackOutcomes: {
       db,
@@ -132,6 +136,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
     mirrors,
     enqueueTrackOutcomes,
     outcomeMetrics,
+    metrics,
     async close() {
       await backfill.close();
       await trackOutcomes.close();

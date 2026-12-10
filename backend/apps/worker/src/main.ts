@@ -2,11 +2,12 @@
 import { readFile } from 'node:fs/promises';
 
 import { ConfigError, loadWorkerConfig } from '@ahal/config';
-import { createLogger, initTelemetry } from '@ahal/observability';
+import { createLogger, createWorkerMetrics, initTelemetry } from '@ahal/observability';
 import { createRedisConnection } from '@ahal/queues';
 
 import { startRedeliverySweep } from './github/redeliver.js';
 import { createGithubApp } from './github-app.js';
+import { startMetricsServer, startQueueSampler } from './metrics-server.js';
 import { startOutcomeSweep } from './outcomes/sweep.js';
 import { startWorkers } from './workers.js';
 
@@ -33,6 +34,7 @@ const telemetry = await initTelemetry({
   endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
 });
 const connection = createRedisConnection(config.REDIS_URL);
+const metrics = createWorkerMetrics();
 // The GitHub App pipeline (B6) runs when the database and App credentials are configured (validated together).
 const githubApp =
   config.DATABASE_URL && config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH
@@ -42,6 +44,7 @@ const githubApp =
         privateKey: await readFile(config.GITHUB_APP_PRIVATE_KEY_PATH, 'utf8'),
         apiUrl: config.GITHUB_API_URL,
         connection,
+        metrics,
         ...(config.AHAL_WORKDIR ? { workdir: config.AHAL_WORKDIR } : {}),
       })
     : null;
@@ -49,8 +52,19 @@ const pool = await startWorkers({
   connection,
   concurrency: config.WORKER_CONCURRENCY,
   logger,
+  metrics,
   ...(githubApp ? { app: githubApp.app, history: githubApp.history } : {}),
 });
+const sampler = startQueueSampler({ connection, metrics, logger });
+const metricsServer =
+  config.WORKER_METRICS_PORT > 0
+    ? await startMetricsServer({
+        metrics,
+        port: config.WORKER_METRICS_PORT,
+        logger,
+        ...(config.METRICS_TOKEN ? { token: config.METRICS_TOKEN } : {}),
+      })
+    : null;
 
 // GitHub does not retry failed webhook deliveries; the App redelivers its own (one worker per interval).
 const stopSweep = githubApp
@@ -80,6 +94,8 @@ async function shutdown(signal: string) {
   try {
     stopSweep?.();
     stopOutcomeSweep?.();
+    await sampler.stop();
+    await metricsServer?.close();
     await pool.close();
     await githubApp?.close();
     await telemetry.shutdown();

@@ -160,6 +160,13 @@ describe('GitHub App end to end (local)', () => {
     expect(check.conclusion).toBe('neutral');
     expect(check.title).toMatch(/risk · \d+\/100/);
     expect(commentsOf(LOW_PR)).toHaveLength(0);
+    // B9: the analysis feeds the worker's metrics (check latency, stage timings, job results).
+    await h.drain('analyze-pr', WAIT);
+    const text = await h.githubApp.metrics.registry.metrics();
+    expect(text).toMatch(/ahal_check_latency_seconds_count\{[^}]*\} [1-9]/);
+    expect(text).toMatch(/ahal_analysis_stage_seconds_count\{[^}]*stage="head_index"[^}]*\} [1-9]/);
+    expect(text).toMatch(/ahal_analysis_stage_seconds_count\{[^}]*stage="publish"[^}]*\} [1-9]/);
+    expect(text).toMatch(/ahal_jobs_total\{queue="analyze-pr",result="completed"[^}]*\} [1-9]/);
   });
 
   it('the base is indexed once, stored, and a stored base gives the same prediction as a fresh index', async () => {

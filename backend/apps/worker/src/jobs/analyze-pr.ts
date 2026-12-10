@@ -53,7 +53,7 @@ import {
   loadHistoryState,
 } from '@ahal/history';
 import { analyzeRepo, listFiles, storedBaseIndex, type IndexedRepo } from '@ahal/indexer';
-import type { Logger } from '@ahal/observability';
+import type { Logger, WorkerMetrics } from '@ahal/observability';
 import {
   JOB_PAYLOADS,
   readLatestHead,
@@ -80,6 +80,8 @@ export interface AnalyzePrDeps {
   /** Base indexes kept in this process (same base, next push: no re-index). */
   baseCacheSize?: number;
   now?: () => Date;
+  /** Stage timings, check latency, UNRESOLVED counts and budget hits (B9). */
+  metrics?: WorkerMetrics;
 }
 
 export type AnalyzePrResult =
@@ -97,6 +99,21 @@ export type AnalyzePrResult =
     }
   | { status: 'superseded' | 'skipped'; reason: string }
   | { status: 'failed'; error: string };
+
+/** `fetchMs` → stage `fetch`, `baseIndexMs` → `base_index`, … (`ahal_analysis_stage_seconds`). */
+const stageOf = (key: string) =>
+  key.replace(/Ms$/, '').replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+function observeAnalysis(
+  metrics: WorkerMetrics | undefined,
+  a: { latencyMs: number; timings: Record<string, number>; unresolved: number },
+) {
+  if (!metrics) return;
+  metrics.checkLatency.observe(Math.max(0, a.latencyMs) / 1000);
+  for (const [key, ms] of Object.entries(a.timings))
+    metrics.stageSeconds.observe({ stage: stageOf(key) }, ms / 1000);
+  metrics.unresolved.observe(a.unresolved);
+}
 
 /** A prediction ID until the report's inputHash is known (contract-shaped; replaced before anything is stored). */
 const PENDING_ID = 'pred_0000000000';
@@ -323,6 +340,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const at = now();
       const spentMs = await withTenant(db, tenant, (tx) => computeMsThisMonth(tx, repoId, at));
       const overBudget = spentMs >= state.settings.computeMinutesPerMonth * 60_000;
+      if (overBudget) deps.metrics?.budgetExceeded.inc({ kind: 'compute' });
       const scip = scipEnabled && !overBudget;
       const cacheKey = `${repoId}@${base}@${scip ? 'scip' : 'structural'}`;
 
@@ -433,8 +451,14 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       if (!(await isLatest())) return await supersede('analysis');
       const dashboardUrl = deps.dashboardUrl?.(repoId, prNumber) ?? null;
       stage = 'check';
+      const publishStarted = performance.now();
       await complete(renderCheck(report, { mode: state.settings.mode, dashboardUrl }));
       const latencyMs = Date.now() - data.receivedAt;
+      observeAnalysis(deps.metrics, {
+        latencyMs,
+        timings: { ...timings, publishMs: Math.round(performance.now() - publishStarted) },
+        unresolved: report.unresolved.count,
+      });
 
       // One comment per PR, edited in place. Below the threshold none is created, but an earlier one (found by its
       // stored ID or by the App's marker) is replaced by a short note. A per-PR lock keeps a push and a re-run of the

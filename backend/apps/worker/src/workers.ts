@@ -1,4 +1,4 @@
-import type { Logger } from '@ahal/observability';
+import type { JobResult, Logger, WorkerMetrics } from '@ahal/observability';
 import { createWorker, QUEUE_NAMES, type QueueName, type Redis, type Worker } from '@ahal/queues';
 
 import { analyzePrProcessor, processAnalyzePr, type AnalyzePrDeps } from './jobs/analyze-pr.js';
@@ -25,6 +25,17 @@ const PROCESSORS = {
   'github-sync': stubProcessor('github-sync'),
 } satisfies Record<QueueName, unknown>;
 
+/** A processor's own outcome (`{ status: 'superseded' | 'skipped' | 'failed' }`) counts as that result. */
+function resultOf(value: unknown): JobResult {
+  const status =
+    typeof value === 'object' && value !== null
+      ? (value as { status?: unknown }).status
+      : undefined;
+  return status === 'superseded' || status === 'skipped' || status === 'failed'
+    ? status
+    : 'completed';
+}
+
 export interface WorkerPool {
   workers: Worker[];
   /** Closes every worker (waiting for active jobs), then the shared connection. */
@@ -49,6 +60,8 @@ export async function startWorkers(options: {
   app?: AppDeps;
   /** Queues to run (default: all). */
   queues?: readonly QueueName[];
+  /** Job results per queue (`ahal_jobs_total`, B9). */
+  metrics?: WorkerMetrics;
 }): Promise<WorkerPool> {
   const { connection, concurrency, logger, history, app } = options;
   const processors = {
@@ -72,9 +85,14 @@ export async function startWorkers(options: {
   const workers = names.map((name) => {
     const processor = processors[name](logger) as Parameters<typeof createWorker>[1];
     const worker = createWorker(name, processor, { connection, concurrency });
-    worker.on('failed', (job, err) =>
-      logger.error({ queue: name, jobId: job?.id, err: err.message }, 'job failed'),
+    worker.on('completed', (_job, result) =>
+      options.metrics?.jobs.inc({ queue: name, result: resultOf(result) }),
     );
+    worker.on('failed', (job, err) => {
+      const final = !job || job.attemptsMade >= (job.opts.attempts ?? 1);
+      options.metrics?.jobs.inc({ queue: name, result: final ? 'failed' : 'retried' });
+      logger.error({ queue: name, jobId: job?.id, err: err.message, final }, 'job failed');
+    });
     worker.on('error', (err) => logger.error({ queue: name, err: err.message }, 'worker error'));
     return worker;
   });

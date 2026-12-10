@@ -126,6 +126,13 @@ export const WorkerEnvSchema = z
     GITHUB_API_URL: githubUrl('https://api.github.com'),
     /** Where repository mirrors and job checkouts live (default: the OS temp directory). */
     AHAL_WORKDIR: optional(z.string()),
+    /** B9 ops port: GET /metrics and /healthz (0 = off). Internal only. */
+    WORKER_METRICS_PORT: z.preprocess(
+      (v) => (v === '' || v === undefined ? 9465 : v),
+      z.coerce.number().int().min(0).max(65535),
+    ),
+    /** Bearer token for /metrics from outside the private network (same rule as the API's S04). */
+    METRICS_TOKEN: optional(z.string().min(16, 'must be at least 16 characters')),
   })
   .superRefine((env, ctx) => {
     const set = [env.DATABASE_URL, env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY_PATH].filter(

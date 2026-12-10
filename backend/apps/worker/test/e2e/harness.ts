@@ -157,6 +157,7 @@ export async function startHarness(options: {
       logger,
       app: githubApp.app,
       history: githubApp.history,
+      metrics: githubApp.metrics,
     });
 
     const probe = createRedisConnection(redisUrl);

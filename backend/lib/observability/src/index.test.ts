@@ -73,3 +73,41 @@ describe('URL redaction in request logs', () => {
     expect(redactUrl('/health')).toBe('/health');
   });
 });
+
+describe('metrics access (S04 and the worker ops port)', () => {
+  it('allows private peers, or the bearer token from anywhere', async () => {
+    const { metricsAccessAllowed, isPrivateAddress } = await import('./metrics-access.js');
+    expect(isPrivateAddress('10.1.2.3')).toBe(true);
+    expect(isPrivateAddress('::ffff:192.168.1.1')).toBe(true);
+    expect(isPrivateAddress('8.8.8.8')).toBe(false);
+    expect(isPrivateAddress('not an ip')).toBe(false);
+    const token = 'a'.repeat(16);
+    expect(metricsAccessAllowed('127.0.0.1', undefined, undefined)).toBe(true);
+    expect(metricsAccessAllowed('8.8.8.8', undefined, token)).toBe(false);
+    expect(metricsAccessAllowed('8.8.8.8', `Bearer ${token}`, token)).toBe(true);
+    expect(metricsAccessAllowed('8.8.8.8', `Bearer ${token}x`, token)).toBe(false);
+    expect(metricsAccessAllowed('8.8.8.8', `Bearer ${token}`, undefined)).toBe(false);
+    expect(metricsAccessAllowed(undefined, undefined, token)).toBe(false);
+  });
+});
+
+describe('worker metrics', () => {
+  it('registers the B9 series and the outcome metrics on one registry', async () => {
+    const { createWorkerMetrics } = await import('./metrics.js');
+    const m = createWorkerMetrics('test');
+    m.checkLatency.observe(12);
+    m.stageSeconds.observe({ stage: 'fetch' }, 0.2);
+    m.jobs.inc({ queue: 'analyze-pr', result: 'completed' });
+    m.windowsOverdue.set(2);
+    const text = await m.registry.metrics();
+    for (const name of [
+      'ahal_check_latency_seconds_bucket',
+      'ahal_analysis_stage_seconds_bucket{le="0.25",service="test",stage="fetch"} 1',
+      'ahal_jobs_total{queue="analyze-pr",result="completed",service="test"} 1',
+      'ahal_outcome_windows_overdue{service="test"} 2',
+      'ahal_queue_jobs',
+      'ahal_lifecycle_last_success_timestamp_seconds',
+    ])
+      expect(text).toContain(name);
+  });
+});
