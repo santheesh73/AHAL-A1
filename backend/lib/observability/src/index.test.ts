@@ -44,6 +44,24 @@ describe('logger redaction', () => {
     expect(out).not.toContain('deadbeef');
     expect(out).toContain('[redacted]');
   });
+
+  it('redacts credential-shaped fields (B9)', () => {
+    const lines: string[] = [];
+    const sink = new Writable({
+      write: (chunk: Buffer, _e, cb) => (lines.push(chunk.toString()), cb()),
+    });
+    const log = pino({ redact: { paths: REDACT_PATHS, censor: '[redacted]' } }, sink);
+    log.info({
+      token: 'ghs_top',
+      install: { token: 'ghs_nested', privateKey: '-----BEGIN KEY' },
+      oauth: { access_token: 'gho_a', refresh_token: 'ghr_b', clientSecret: 'cs' },
+      user: { password: 'pw', login: 'visible-login' },
+    });
+    const out = lines.join('');
+    for (const secret of ['ghs_top', 'ghs_nested', 'BEGIN KEY', 'gho_a', 'ghr_b', '"cs"', '"pw"'])
+      expect(out).not.toContain(secret);
+    expect(out).toContain('visible-login');
+  });
 });
 
 describe('metrics', () => {

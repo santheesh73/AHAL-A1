@@ -21,6 +21,20 @@ export const REDACT_PATHS = [
   'headers.cookie',
   'headers["set-cookie"]',
   'headers["x-hub-signature-256"]',
+  // B9 security review: credential-shaped fields, at the top level and one level down (defence in depth: no code logs
+  // them today). Pino's `*` matches one level.
+  ...[
+    'token',
+    'accessToken',
+    'refreshToken',
+    'access_token',
+    'refresh_token',
+    'privateKey',
+    'clientSecret',
+    'client_secret',
+    'secret',
+    'password',
+  ].flatMap((k) => [k, `*.${k}`]),
 ];
 
 /** Query parameters whose values never reach logs (the OAuth callback's code and state, B7). */
