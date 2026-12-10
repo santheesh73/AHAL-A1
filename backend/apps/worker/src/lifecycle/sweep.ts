@@ -8,6 +8,7 @@
 import {
   applyRetention,
   dueDeletions,
+  lastLifecycleSuccess,
   liveInstallations,
   purgeInstallation,
   recordLifecycleRun,
@@ -155,6 +156,18 @@ async function finish(
   if (ok) o.metrics?.lifecycleLastSuccess.set({ kind }, finishedAt.getTime() / 1000);
 }
 
+/**
+ * Sets the last-success gauge from lifecycle_runs, so a restarted worker (or one that never wins the lock) still
+ * reports when the last run succeeded and the staleness alert does not depend on which process swept.
+ */
+export async function seedLifecycleGauge(o: LifecycleSweepOptions): Promise<void> {
+  if (!o.metrics) return;
+  for (const kind of ['deletion', 'retention'] as const) {
+    const at = await lastLifecycleSuccess(o.db, kind);
+    if (at) o.metrics.lifecycleLastSuccess.set({ kind }, at.getTime() / 1000);
+  }
+}
+
 /** Starts the daily sweep; returns a function that stops it. */
 export function startLifecycleSweep(o: LifecycleSweepOptions): () => void {
   const run = () =>
@@ -166,6 +179,13 @@ export function startLifecycleSweep(o: LifecycleSweepOptions): () => void {
     );
   const timer = setInterval(() => void run(), o.tickMs ?? LIFECYCLE_SWEEP_TICK_MS);
   timer.unref();
-  void run();
+  void seedLifecycleGauge(o)
+    .catch((e: unknown) =>
+      o.logger.warn(
+        { err: e instanceof Error ? e.message : String(e) },
+        'could not read the last lifecycle run',
+      ),
+    )
+    .then(run);
   return () => clearInterval(timer);
 }

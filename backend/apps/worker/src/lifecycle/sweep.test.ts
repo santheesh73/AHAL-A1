@@ -34,13 +34,15 @@ vi.mock('@ahal/db', () => ({
     failingRetention.has(id)
       ? Promise.reject(new Error(`${id} is broken`))
       : Promise.resolve({ ci_runs: 2 }),
+  lastLifecycleSuccess: (_db: unknown, kind: string) =>
+    Promise.resolve(kind === 'retention' ? new Date(1_700_000_000_000) : null),
   recordLifecycleRun: (_db: unknown, run: (typeof runs)[number]) => {
     runs.push(run);
     return Promise.resolve();
   },
 }));
 
-const { lifecycleSweepOnce } = await import('./sweep.js');
+const { lifecycleSweepOnce, seedLifecycleGauge } = await import('./sweep.js');
 
 function fakeRedis(): Redis {
   const keys = new Set<string>();
@@ -89,5 +91,20 @@ describe('lifecycleSweepOnce', () => {
 
     // Another worker in the same interval does nothing.
     expect(await lifecycleSweepOnce(opts)).toBeNull();
+  });
+
+  it('seeds the last-success gauge from lifecycle_runs', async () => {
+    const metrics = createWorkerMetrics();
+    await seedLifecycleGauge({
+      db: {} as DbClient,
+      redis: fakeRedis(),
+      logger: pino({ level: 'silent' }),
+      metrics,
+    });
+    const text = await metrics.registry.metrics();
+    expect(text).toMatch(
+      /ahal_lifecycle_last_success_timestamp_seconds\{kind="retention",service="worker"\} 1700000000/,
+    );
+    expect(text).not.toMatch(/kind="deletion"/);
   });
 });
