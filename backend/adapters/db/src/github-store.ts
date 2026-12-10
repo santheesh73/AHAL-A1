@@ -35,7 +35,7 @@ export async function registerInstallation(
     `INSERT INTO installations (id, github_installation_id, account_login, account_type) VALUES ($1, $2, $3, $4)
      ON CONFLICT (github_installation_id) DO UPDATE SET account_login = EXCLUDED.account_login,
        account_type = COALESCE(EXCLUDED.account_type, installations.account_type),
-       deleted_at = NULL, deletion_due_at = NULL, suspended_at = NULL`,
+       deleted_at = NULL, deletion_due_at = NULL, suspended_at = NULL, purged_at = NULL, purge_counts = NULL`,
     [inst.id, inst.githubInstallationId, inst.accountLogin, inst.accountType ?? null],
   );
   await createTenantSchema(client, inst.id);

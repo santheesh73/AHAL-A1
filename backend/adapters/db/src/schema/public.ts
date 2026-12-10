@@ -1,7 +1,16 @@
 // Shared `public` schema (plan §6): installations, users, audit_log; B7: sessions and object_index.
 // Per-tenant tables (repos, commits, graph_snapshots, …) live in one schema per installation (B2/B6).
 import { sql } from 'drizzle-orm';
-import { bigint, bigserial, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  bigserial,
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 export const installations = pgTable('installations', {
   /** inst_… */
@@ -16,8 +25,15 @@ export const installations = pgTable('installations', {
     .default(sql`now()`),
   /** Set when the App is uninstalled; data deletion follows within 30 days (B9). */
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
-  /** When the tenant's data must be deleted (deleted_at + 30 days); the deletion job is B9. */
+  /** When the tenant's data must be deleted (deleted_at + 30 days, or now on request); B9 lifecycle job. */
   deletionDueAt: timestamp('deletion_due_at', { withTimezone: true }),
+  /**
+   * When the tenant's data was deleted (B9, ADR 0019). The row stays as a tombstone: IDs, dates and row counts,
+   * with the account login replaced. Cleared if the App is installed again.
+   */
+  purgedAt: timestamp('purged_at', { withTimezone: true }),
+  /** Rows deleted per table at purge time (numbers only). */
+  purgeCounts: jsonb('purge_counts'),
   /** Set while the installation is suspended on GitHub: no analysis runs. */
   suspendedAt: timestamp('suspended_at', { withTimezone: true }),
 });
@@ -91,4 +107,20 @@ export const auditLog = pgTable(
       .default(sql`now()`),
   },
   (t) => [index('audit_log_target_created_at_idx').on(t.target, t.createdAt)],
+);
+
+/** One run of a lifecycle job (B9): deletions and retention. The staleness alert reads the last successful run. */
+export const lifecycleRuns = pgTable(
+  'lifecycle_runs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    /** 'deletion' | 'retention' */
+    kind: text('kind').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+    ok: boolean('ok').notNull(),
+    /** Rows or installations handled (numbers only). */
+    counts: jsonb('counts').notNull(),
+  },
+  (t) => [index('lifecycle_runs_kind_finished_idx').on(t.kind, t.finishedAt)],
 );
