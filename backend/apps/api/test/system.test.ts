@@ -79,6 +79,25 @@ describe('S04 /metrics', () => {
     expect(right.statusCode).toBe(200);
   });
 
+  it('behind one trusted proxy hop (Fly), a spoofed X-Forwarded-For does not make a public client private', async () => {
+    app = await buildTestApp({ env: { TRUST_PROXY: '1' } });
+    // The edge proxy (a private address) appends the real client after whatever the client sent.
+    const spoofed = await app.inject({
+      method: 'GET',
+      url: '/metrics',
+      remoteAddress: 'fdaa:0:1::3',
+      headers: { 'x-forwarded-for': '10.0.0.1, 203.0.113.7' },
+    });
+    expect(spoofed.statusCode).toBe(404);
+    // Fly's metrics scraper reaches the machine directly over the private network (no forwarding header).
+    const scraper = await app.inject({
+      method: 'GET',
+      url: '/metrics',
+      remoteAddress: 'fdaa:0:1::9',
+    });
+    expect(scraper.statusCode).toBe(200);
+  });
+
   it('classifies private addresses', () => {
     for (const ip of [
       '127.0.0.1',

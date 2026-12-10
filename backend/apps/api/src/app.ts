@@ -60,6 +60,14 @@ export async function buildApp({
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
+  // B9 security review: a route that is not classified fails at startup instead of shipping (assertRouteClassified).
+  const inventory: string[] = [];
+  app.decorate('routeInventory', inventory);
+  app.addHook('onRoute', (route) => {
+    assertRouteClassified(route);
+    for (const m of [route.method].flat()) inventory.push(`${m} ${route.url}`);
+  });
+
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Request-Id', request.id);
   });
@@ -92,4 +100,33 @@ export async function buildApp({
   );
 
   return app;
+}
+
+/** Swagger UI and the OpenAPI document: registered only outside production (routes/docs.ts). */
+export const isDocsRoute = (url: string): boolean =>
+  url === '/docs' || url.startsWith('/docs/') || url === '/api/v1/openapi.json';
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Every registered route as `METHOD url` (B9 route inventory). */
+    routeInventory: readonly string[];
+  }
+}
+
+/**
+ * Every route is a contract endpoint, which carries its auth class (none, webhook HMAC, metrics token, session,
+ * session + CSRF, admin), the CORS preflight, or one of the non-production docs routes. Throws otherwise.
+ */
+export function assertRouteClassified(route: {
+  method: string | string[];
+  url: string;
+  config?: unknown;
+}): void {
+  const endpoint = (route.config as { endpoint?: unknown } | undefined)?.endpoint;
+  // CORS preflight (@fastify/cors): answers OPTIONS with the allowed origin and methods only.
+  const preflight = route.method === 'OPTIONS' && route.url === '*';
+  if (endpoint || preflight || isDocsRoute(route.url)) return;
+  throw new Error(
+    `route ${[route.method].flat().join(',')} ${route.url} has no contract endpoint (config.endpoint): its auth is unclassified`,
+  );
 }
