@@ -88,6 +88,25 @@ export async function migrateTenant(client: DbClient, installationId: string): P
   });
 }
 
+/**
+ * Brings every existing tenant schema up to date (the release command runs it after the public migrations, B9):
+ * without it, a tenant created before a new tenant migration would never get it. Purged installations have no
+ * schema and are skipped. Returns the migrations applied per tenant (only tenants that changed).
+ */
+export async function migrateAllTenants(client: DbClient): Promise<Record<string, string[]>> {
+  const { rows } = await client.pool.query<{ id: string }>(
+    `SELECT i.id FROM installations i
+     WHERE i.purged_at IS NULL AND EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname = 'tenant_' || lower(i.id))
+     ORDER BY i.id`,
+  );
+  const applied: Record<string, string[]> = {};
+  for (const { id } of rows) {
+    const names = await migrateTenant(client, id);
+    if (names.length) applied[id] = names;
+  }
+  return applied;
+}
+
 /** Creates the tenant's schema (idempotent) and brings it up to date. */
 export async function createTenantSchema(client: DbClient, installationId: string): Promise<void> {
   const schema = quoteSchema(installationId);

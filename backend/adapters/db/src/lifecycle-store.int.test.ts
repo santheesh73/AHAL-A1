@@ -19,6 +19,7 @@ import {
   indexObject,
   lastLifecycleSuccess,
   migrate,
+  migrateAllTenants,
   purgeInstallation,
   PURGED_LOGIN,
   recordLifecycleRun,
@@ -345,5 +346,25 @@ describe('data lifecycle against Postgres 16', () => {
     });
     expect(await lastLifecycleSuccess(client, 'retention')).toEqual(t('1'));
     expect(await lastLifecycleSuccess(client, 'deletion')).toBeNull();
+  });
+
+  it('migrateAllTenants brings existing tenants up to date and skips purged ones', async () => {
+    const inst = { id: 'inst_000000000M', githubInstallationId: 601, accountLogin: 'm' };
+    await registerInstallation(client, inst);
+    // As if the tenant was created before 0006: drop its column and forget the migration.
+    await withTenant(client, inst.id, async (tx) => {
+      await tx.query('ALTER TABLE repo_usage DROP COLUMN llm_tokens');
+      await tx.query("DELETE FROM tenant_migrations WHERE name = '0006_llm_usage.sql'");
+    });
+    const applied = await migrateAllTenants(client);
+    expect(applied).toEqual({ [inst.id]: ['0006_llm_usage.sql'] });
+    const col = await client.pool.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'repo_usage'
+         AND column_name = 'llm_tokens'`,
+      [tenantSchemaName(inst.id)],
+    );
+    expect(col.rowCount).toBe(1);
+    // Idempotent, and purged installations (no schema) are skipped.
+    expect(await migrateAllTenants(client)).toEqual({});
   });
 });
