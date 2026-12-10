@@ -26,6 +26,8 @@ export interface ReadResult {
   files: SourceFile[];
   /** Over `maxBytes` (→ parse_timeout). */
   tooLarge: string[];
+  /** Not read: the analysis byte budget (`totalBytes`) was spent before them (→ parse_timeout). */
+  overBudget: string[];
   /** Symlinks, paths escaping the checkout, non-files, unreadable. */
   rejected: string[];
   bytes: number;
@@ -57,15 +59,25 @@ export async function readInside(
   }
 }
 
+/**
+ * Reads `paths` in the given order. `maxBytes` caps one file; `totalBytes` caps the whole read (B9): once a file
+ * would take the total past it, that file and every later one are listed in `overBudget` and not read. The order
+ * is the caller's, so which files fall outside the budget is deterministic for the same inputs.
+ */
 export async function readSourceFiles(
   root: string,
   paths: readonly string[],
-  options: { maxBytes?: number } = {},
+  options: { maxBytes?: number; totalBytes?: number } = {},
 ): Promise<ReadResult> {
   const maxBytes = options.maxBytes ?? 2_000_000;
-  const out: ReadResult = { files: [], tooLarge: [], rejected: [], bytes: 0 };
-  for (const path of paths) {
+  const totalBytes = options.totalBytes ?? Number.POSITIVE_INFINITY;
+  const out: ReadResult = { files: [], tooLarge: [], overBudget: [], rejected: [], bytes: 0 };
+  for (const [i, path] of paths.entries()) {
     const read = await readInside(root, path, maxBytes);
+    if (read.kind === 'text' && out.bytes + Buffer.byteLength(read.text) > totalBytes) {
+      out.overBudget.push(...paths.slice(i));
+      break;
+    }
     if (read.kind === 'rejected') out.rejected.push(path);
     else if (read.kind === 'too-large') out.tooLarge.push(path);
     else {

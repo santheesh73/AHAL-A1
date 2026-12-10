@@ -57,6 +57,11 @@ export interface IndexOptions {
   parseConfig?: Partial<ParseConfig>;
   scipTimeoutMs?: number;
   maxOldSpaceMb?: number;
+  /**
+   * Bytes of source read for one index (B9 analysis budget). Files past it are not parsed and are reported
+   * (`stats.overBudget`, a `parse_timeout` warning on the report). Default: no limit.
+   */
+  maxSourceBytes?: number;
 }
 
 export interface IndexTimings {
@@ -72,6 +77,8 @@ export interface IndexStats {
   sourceFiles: number;
   /** Files over the size budget: kept out of the graph. */
   tooLarge: number;
+  /** Files not read because the index's byte budget (`maxSourceBytes`) was spent. */
+  overBudget: number;
   scipRan: boolean;
   scipOk: boolean;
   scipDocuments: number;
@@ -110,6 +117,7 @@ export function storedBaseIndex(input: {
     stats: {
       sourceFiles: new Set(snapshot.symbols.map((x) => x.file)).size,
       tooLarge: 0,
+      overBudget: 0,
       scipRan: input.semantic,
       scipOk: input.semantic,
       scipDocuments: 0,
@@ -192,7 +200,9 @@ export async function indexRepo(checkout: string, options: IndexOptions): Promis
     }
 
     t = now();
-    const read = await readSourceFiles(checkout, layout.files.filter(isSourcePath));
+    const read = await readSourceFiles(checkout, layout.files.filter(isSourcePath), {
+      ...(options.maxSourceBytes === undefined ? {} : { totalBytes: options.maxSourceBytes }),
+    });
     timings.readMs = now() - t;
 
     t = now();
@@ -224,6 +234,7 @@ export async function indexRepo(checkout: string, options: IndexOptions): Promis
       stats: countStats(snapshot, {
         sourceFiles: read.files.length,
         tooLarge: read.tooLarge.length,
+        overBudget: read.overBudget.length,
         scipRan,
         scipOk,
         scipDocuments: scip?.documentCount ?? 0,
@@ -263,7 +274,16 @@ export async function indexChanged(
   timings.layoutMs = now() - t;
 
   t = now();
-  const read = await readSourceFiles(checkout, layout.files.filter(isSourcePath));
+  // The changed files first: under a byte budget they are the last to be left out.
+  const sources = layout.files.filter(isSourcePath);
+  const changed = new Set(files.changed);
+  const read = await readSourceFiles(
+    checkout,
+    [...sources.filter((f) => changed.has(f)), ...sources.filter((f) => !changed.has(f))],
+    { ...(options.maxSourceBytes === undefined ? {} : { totalBytes: options.maxSourceBytes }) },
+  );
+  // refreshSnapshot sees files in path order whatever order they were read in.
+  read.files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   timings.readMs = now() - t;
 
   t = now();
@@ -287,6 +307,7 @@ export async function indexChanged(
     stats: countStats(snapshot, {
       sourceFiles: read.files.length,
       tooLarge: read.tooLarge.length,
+      overBudget: read.overBudget.length,
       scipRan: false,
       scipOk: false,
       scipDocuments: 0,

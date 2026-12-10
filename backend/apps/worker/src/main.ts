@@ -45,6 +45,10 @@ const githubApp =
         apiUrl: config.GITHUB_API_URL,
         connection,
         metrics,
+        analyze: {
+          deadlineMs: config.ANALYSIS_DEADLINE_MS,
+          maxSourceBytes: config.ANALYSIS_MAX_SOURCE_BYTES,
+        },
         ...(config.AHAL_WORKDIR ? { workdir: config.AHAL_WORKDIR } : {}),
       })
     : null;

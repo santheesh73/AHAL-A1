@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pullRequestIdOf } from '@ahal/contracts';
 import { withTenant } from '@ahal/db';
+import { createDeadLetterQueue, DeadLetterSchema } from '@ahal/queues';
 
 import {
   checkRunPayload,
@@ -25,6 +26,9 @@ const PR = 7;
 const LOW_PR = 8;
 const TIE_PR = 9;
 const CLOSED_PR = 10;
+const DEADLINE_PR = 11;
+const BUDGET_PR = 12;
+const COMPUTE_PR = 13;
 const WAIT = 60_000;
 
 /** A small TypeScript repository with history, and a PR branch of five pushes. */
@@ -397,5 +401,89 @@ describe('GitHub App end to end (local)', () => {
       ]),
     );
     expect(state.rows[0]!.state).toBe('closed');
+  });
+
+  // B9 resilience. The analyze-pr deps are read per job, so a test can tighten them for one push.
+  const analysisOf = async (pr: number, head: string) =>
+    (
+      await withTenant(h.db, h.tenant, (tx) =>
+        tx.query<{ status: string; error: string | null; report_status: string | null }>(
+          `SELECT a.status, a.error, p.report->>'status' AS report_status
+           FROM analyses a LEFT JOIN predictions p ON p.id = a.prediction_id
+           WHERE a.pr_id = $1 AND a.head_sha = $2`,
+          [pullRequestIdOf(repo.githubRepoId, pr), head],
+        ),
+      )
+    ).rows;
+  const lastCheck = (head: string) => h.gh.checkRuns.filter((c) => c.headSha === head).at(-1)!;
+
+  it('an analysis out of time completes its check neutral, fails, and is dead-lettered', async () => {
+    const deps = h.githubApp.app.analyzePr;
+    deps.deadlineMs = 1;
+    try {
+      const head = r.heads[4]!;
+      expect(await push(DEADLINE_PR, 60, head, 'opened')).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+      const check = lastCheck(head);
+      expect(check).toMatchObject({ status: 'completed', conclusion: 'neutral' });
+      expect(check.summary).toContain('the analysis ran out of time for this push');
+      expect(await analysisOf(DEADLINE_PR, head)).toMatchObject([{ status: 'failed' }]);
+      const dlq = createDeadLetterQueue(h.redis);
+      try {
+        const letters = await dlq.getJobs(['waiting']);
+        expect(
+          letters
+            .map((j) => DeadLetterSchema.parse(j.data))
+            .filter((d) => d.queue === 'analyze-pr'),
+        ).toMatchObject([
+          { reason: 'failed_result', error: 'the analysis ran out of time for this push' },
+        ]);
+      } finally {
+        await dlq.close();
+      }
+    } finally {
+      delete deps.deadlineMs;
+    }
+  });
+
+  it('a head over the analysis byte budget is reported partial with a parse_timeout warning', async () => {
+    const deps = h.githubApp.app.analyzePr;
+    deps.maxSourceBytes = 10;
+    try {
+      const head = r.heads[4]!;
+      expect(await push(BUDGET_PR, 61, head, 'opened')).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+      expect(lastCheck(head).conclusion).toBe('neutral');
+      expect(await analysisOf(BUDGET_PR, head)).toMatchObject([
+        { status: 'partial', report_status: 'partial' },
+      ]);
+    } finally {
+      delete deps.maxSourceBytes;
+    }
+  });
+
+  it('a repository over its compute budget gets a neutral over_budget check', async () => {
+    const month = `${new Date().toISOString().slice(0, 7)}-01`;
+    await withTenant(h.db, h.tenant, (tx) =>
+      tx.query(
+        `INSERT INTO repo_usage (repo_id, month, compute_ms) VALUES ($1, $2, $3)
+         ON CONFLICT (repo_id, month) DO UPDATE SET compute_ms = EXCLUDED.compute_ms`,
+        [h.repoId, month, 10_000 * 60_000],
+      ),
+    );
+    try {
+      const head = r.heads[4]!;
+      expect(await push(COMPUTE_PR, 62, head, 'opened')).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+      expect(lastCheck(head).conclusion).toBe('neutral');
+      expect(await analysisOf(COMPUTE_PR, head)).toMatchObject([
+        { status: 'over_budget', report_status: 'over_budget' },
+      ]);
+      expect(await h.githubApp.metrics.registry.metrics()).toMatch(
+        /ahal_budget_exceeded_total\{kind="compute"[^}]*\} [1-9]/,
+      );
+    } finally {
+      await withTenant(h.db, h.tenant, (tx) => tx.query('DELETE FROM repo_usage'));
+    }
   });
 });

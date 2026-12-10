@@ -82,6 +82,25 @@ export interface AnalyzePrDeps {
   now?: () => Date;
   /** Stage timings, check latency, UNRESOLVED counts and budget hits (B9). */
   metrics?: WorkerMetrics;
+  /**
+   * Wall-clock budget of one analysis from job start (B9, default 8 min). SCIP gets what is left of it minus a
+   * reserve for the rest; an analysis that cannot start before it ends completes its check `neutral` and fails.
+   * Read per job (an operator or a test may change it).
+   */
+  deadlineMs?: number;
+  /** Bytes of head source read per analysis (B9, default 100 MB); files past it give a `parse_timeout` warning. */
+  maxSourceBytes?: number;
+}
+
+export const DEFAULT_ANALYSIS_DEADLINE_MS = 8 * 60_000;
+export const DEFAULT_MAX_SOURCE_BYTES = 100_000_000;
+
+/** The analysis ran out of its wall-clock budget before it could start (B9). Not retried. */
+export class AnalysisDeadlineError extends Error {
+  override readonly name = 'AnalysisDeadlineError';
+  constructor(readonly stage: string) {
+    super(`analysis deadline reached during ${stage}`);
+  }
 }
 
 export type AnalyzePrResult =
@@ -218,9 +237,11 @@ export async function withRedisLock<T>(
 
 /** An error note safe to show on GitHub: no paths, tokens or stack. */
 const publicNote = (e: unknown) =>
-  e instanceof Error && e.name === 'GitHubApiError'
-    ? 'GitHub API error'
-    : 'internal error while analysing this push';
+  e instanceof AnalysisDeadlineError
+    ? 'the analysis ran out of time for this push'
+    : e instanceof Error && e.name === 'GitHubApiError'
+      ? 'GitHub API error'
+      : 'internal error while analysing this push';
 
 export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
   const baseCache = new Lru<IndexedRepo>(deps.baseCacheSize ?? 4);
@@ -297,6 +318,8 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
     };
 
     const started = performance.now();
+    const deadlineMs = deps.deadlineMs ?? DEFAULT_ANALYSIS_DEADLINE_MS;
+    const remainingMs = () => started + deadlineMs - performance.now();
     let stage = 'check';
     try {
       // A retry of this job, or a stalled job's restart, reuses the check run this job created.
@@ -334,6 +357,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       const fetchMs = performance.now() - started;
       stage = 'analysis';
       if (!(await isLatest())) return await supersede('fetch');
+      if (remainingMs() <= 0) throw new AnalysisDeadlineError('fetch');
       // The diff base: what the PR branched from (GitHub's three-dot diff).
       const base = await deps.mirrors.mergeBase(path, data.baseSha, headSha);
 
@@ -379,11 +403,18 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
           baseLoadMs = Math.round(performance.now() - t0);
         }
       }
+      if (remainingMs() <= 0) throw new AnalysisDeadlineError('base load');
       const result = await analyzeRepo({
         repo: path,
         base,
         head: headSha,
         scip,
+        // SCIP stops in time for the head index and the report: a timed-out SCIP is a partial (structural) analysis.
+        scipTimeoutMs: Math.max(
+          1_000,
+          Math.floor(remainingMs() - Math.min(60_000, deadlineMs / 4)),
+        ),
+        maxSourceBytes: deps.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES,
         ...(cachedBase ? { baseIndexed: cachedBase } : {}),
         report: {
           repoFullName: data.repo.fullName,

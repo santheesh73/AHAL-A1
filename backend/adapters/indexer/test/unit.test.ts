@@ -23,11 +23,23 @@ import {
   prNumberFromSubject,
   readSourceFiles,
   shellQuote,
+  skippedFilesWarning,
   stripJsonc,
   withJobDir,
 } from '../src/index.js';
 
 describe('pure helpers', () => {
+  it('reports files left out of the graph as a parse_timeout warning (none when nothing was skipped)', () => {
+    expect(skippedFilesWarning({ tooLarge: 0, overBudget: 0 })).toEqual([]);
+    expect(skippedFilesWarning({ tooLarge: 1, overBudget: 2 })).toEqual([
+      {
+        code: 'parse_timeout',
+        message:
+          '3 source file(s) were not analysed (1 over the per-file size limit, 2 past the analysis size budget): their calls are not in the graph',
+      },
+    ]);
+  });
+
   it('reads PR numbers from squash and merge subjects', () => {
     expect(prNumberFromSubject('fix(server): handle abort (#6123)')).toBe(6123);
     expect(prNumberFromSubject('Merge pull request #42 from x/y')).toBe(42);
@@ -282,10 +294,30 @@ describe('file-system helpers', () => {
         expect(r.files).toEqual([{ path: 'src/a.ts', text: 'export const a = 1;' }]);
         expect(r.tooLarge).toEqual(['src/big.ts']);
         expect(r.rejected).toEqual(['src/link.ts', 'escape/secret.ts', 'missing.ts']);
+        expect(r.overBudget).toEqual([]);
         expect(r.bytes).toBe(19);
       } finally {
         await outside.cleanup();
       }
+    });
+  });
+
+  it('stops reading at the analysis byte budget, in the given order (B9)', async () => {
+    await withJobDir(async (root) => {
+      for (const [name, size] of [
+        ['a.ts', 10],
+        ['b.ts', 10],
+        ['c.ts', 1],
+        ['d.ts', 1],
+      ] as const)
+        await writeFile(join(root, name), 'x'.repeat(size));
+      const r = await readSourceFiles(root, ['a.ts', 'b.ts', 'c.ts', 'd.ts'], { totalBytes: 15 });
+      // b.ts would pass the budget: it and everything after it are left out, even the small ones.
+      expect(r.files.map((f) => f.path)).toEqual(['a.ts']);
+      expect(r.overBudget).toEqual(['b.ts', 'c.ts', 'd.ts']);
+      expect(r.bytes).toBe(10);
+      const exact = await readSourceFiles(root, ['a.ts', 'b.ts'], { totalBytes: 20 });
+      expect(exact.overBudget).toEqual([]);
     });
   });
 

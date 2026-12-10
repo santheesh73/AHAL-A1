@@ -16,6 +16,7 @@ const indexTimings = { layoutMs: 1, installMs: 0, scipMs: 2, readMs: 3, parseMs:
 const indexStats = {
   sourceFiles: 2,
   tooLarge: 0,
+  overBudget: 0,
   scipRan: true,
   scipOk: true,
   scipDocuments: 2,

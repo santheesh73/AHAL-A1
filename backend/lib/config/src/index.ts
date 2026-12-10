@@ -131,6 +131,16 @@ export const WorkerEnvSchema = z
       (v) => (v === '' || v === undefined ? 9465 : v),
       z.coerce.number().int().min(0).max(65535),
     ),
+    /** B9: wall-clock budget of one PR analysis (ms). */
+    ANALYSIS_DEADLINE_MS: z.preprocess(
+      (v) => (v === '' || v === undefined ? 480_000 : v),
+      z.coerce.number().int().min(10_000).max(3_600_000),
+    ),
+    /** B9: bytes of source read per analysis; files past it are reported (`parse_timeout`), not parsed. */
+    ANALYSIS_MAX_SOURCE_BYTES: z.preprocess(
+      (v) => (v === '' || v === undefined ? 100_000_000 : v),
+      z.coerce.number().int().min(1_000_000),
+    ),
     /** Bearer token for /metrics from outside the private network (same rule as the API's S04). */
     METRICS_TOKEN: optional(z.string().min(16, 'must be at least 16 characters')),
   })

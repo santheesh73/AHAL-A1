@@ -33,7 +33,10 @@ export interface GithubAppOptions {
   /** Override of the clone URL (local bare repositories in the E2E harness); also skips token auth. */
   remoteUrl?: (fullName: string) => string;
   /** Analysis knobs (tests: `scip: false`). */
-  analyze?: Pick<AnalyzePrDeps, 'scip' | 'baseCacheSize' | 'dashboardUrl' | 'now'>;
+  analyze?: Pick<
+    AnalyzePrDeps,
+    'scip' | 'baseCacheSize' | 'dashboardUrl' | 'now' | 'deadlineMs' | 'maxSourceBytes'
+  >;
   fetch?: typeof fetch;
   /** The outcome tracker's clock (tests advance it past a window's 14 days). */
   outcomesNow?: () => number;

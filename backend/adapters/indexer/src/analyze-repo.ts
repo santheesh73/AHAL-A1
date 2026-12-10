@@ -42,7 +42,7 @@ import {
 
 export interface AnalyzeRepoOptions extends Pick<
   IndexOptions,
-  'install' | 'scip' | 'parser' | 'parseConfig' | 'scipTimeoutMs'
+  'install' | 'scip' | 'parser' | 'parseConfig' | 'scipTimeoutMs' | 'maxSourceBytes'
 > {
   /** Path of a local git repository (any checkout; it is not modified). */
   repo: string;
@@ -160,6 +160,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         ...(options.parser ? { parser: options.parser } : {}),
         ...(options.parseConfig ? { parseConfig: options.parseConfig } : {}),
         ...(options.scipTimeoutMs ? { scipTimeoutMs: options.scipTimeoutMs } : {}),
+        ...(options.maxSourceBytes === undefined ? {} : { maxSourceBytes: options.maxSourceBytes }),
       };
       const base =
         options.baseIndexed ??
@@ -221,7 +222,11 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
               checkRunUrl: m.checkRunUrl ?? null,
               commentUrl: m.commentUrl ?? null,
               // The caller's warnings first: core keeps the first warning of each code.
-              warnings: [...(m.warnings ?? []), ...(history ? [] : [NO_HISTORY_WARNING])],
+              warnings: [
+                ...(m.warnings ?? []),
+                ...(history ? [] : [NO_HISTORY_WARNING]),
+                ...skippedFilesWarning(head.stats),
+              ],
             },
             base: base.snapshot,
             head: head.snapshot,
@@ -275,6 +280,28 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
       await cleanupWorktrees(options.repo, [baseTree, headTree]);
     }
   }, 'ahal-analyze-');
+}
+
+/**
+ * Source files of the head that were not parsed (over the per-file size cap or the analysis byte budget): their
+ * call sites are unknown, so the report says so (hard rule 2) and the analysis is `partial`. Only the head's
+ * read counts: it covers the whole head tree, and a cached or stored base must give the same report.
+ */
+export function skippedFilesWarning(
+  stats: Pick<IndexStats, 'tooLarge' | 'overBudget'>,
+): PredictionWarning[] {
+  const n = stats.tooLarge + stats.overBudget;
+  if (n === 0) return [];
+  const parts = [
+    ...(stats.tooLarge ? [`${stats.tooLarge} over the per-file size limit`] : []),
+    ...(stats.overBudget ? [`${stats.overBudget} past the analysis size budget`] : []),
+  ];
+  return [
+    {
+      code: 'parse_timeout',
+      message: `${n} source file(s) were not analysed (${parts.join(', ')}): their calls are not in the graph`,
+    },
+  ];
 }
 
 const entryFiles = (repo: IndexedRepo): Set<string> =>
