@@ -21,3 +21,10 @@ allowBuilds:
   tree-sitter: false
   tree-sitter-javascript: false
   tree-sitter-typescript: false
+
+# B9 security review (docs/security-review.md): patched transitive versions until eslint's own ranges move.
+# cross-spawn: GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high), via eslint.
+# minimatch: GHSA-3924-r96c-gp9w (low), via eslint and eslint-plugin-import-x.
+overrides:
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
+  'minimatch@>=11.0.6 <11.0.10': 11.0.12
