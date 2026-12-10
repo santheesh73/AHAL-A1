@@ -1,5 +1,15 @@
 import type { JobResult, Logger, WorkerMetrics } from '@ahal/observability';
-import { createWorker, QUEUE_NAMES, type QueueName, type Redis, type Worker } from '@ahal/queues';
+import {
+  addDeadLetter,
+  createDeadLetterQueue,
+  createWorker,
+  finalFailure,
+  QUEUE_NAMES,
+  type DeadLetter,
+  type QueueName,
+  type Redis,
+  type Worker,
+} from '@ahal/queues';
 
 import { analyzePrProcessor, processAnalyzePr, type AnalyzePrDeps } from './jobs/analyze-pr.js';
 import { backfillHistoryProcessor, processBackfillRepo } from './jobs/backfill-repo.js';
@@ -35,6 +45,12 @@ function resultOf(value: unknown): JobResult {
     ? status
     : 'completed';
 }
+
+const errorOf = (value: unknown): string => {
+  const e =
+    typeof value === 'object' && value !== null ? (value as { error?: unknown }).error : undefined;
+  return typeof e === 'string' ? e : 'failed';
+};
 
 export interface WorkerPool {
   workers: Worker[];
@@ -82,16 +98,55 @@ export async function startWorkers(options: {
       : {}),
   };
   const names = options.queues ?? QUEUE_NAMES;
+  const deadLetters = createDeadLetterQueue(connection);
+  const deadLetter = (entry: DeadLetter) => {
+    options.metrics?.jobs.inc({ queue: entry.queue, result: 'dead_lettered' });
+    logger.error(
+      { alert: 'job_dead_lettered', queue: entry.queue, jobId: entry.jobId, reason: entry.reason },
+      'job dead-lettered',
+    );
+    addDeadLetter(deadLetters, entry).catch((e: unknown) =>
+      logger.error(
+        { queue: entry.queue, jobId: entry.jobId, err: e instanceof Error ? e.message : String(e) },
+        'dead letter not stored',
+      ),
+    );
+  };
   const workers = names.map((name) => {
     const processor = processors[name](logger) as Parameters<typeof createWorker>[1];
     const worker = createWorker(name, processor, { connection, concurrency });
-    worker.on('completed', (_job, result) =>
-      options.metrics?.jobs.inc({ queue: name, result: resultOf(result) }),
-    );
+    worker.on('completed', (job, result) => {
+      const r = resultOf(result);
+      options.metrics?.jobs.inc({ queue: name, result: r });
+      // The processor gave up on its own (analyze-pr: check completed neutral, analysis `failed`).
+      if (r === 'failed')
+        deadLetter({
+          queue: name,
+          jobId: job.id ?? '',
+          data: job.data,
+          reason: 'failed_result',
+          error: errorOf(result),
+          attemptsMade: job.attemptsMade,
+          failedAt: new Date().toISOString(),
+        });
+    });
     worker.on('failed', (job, err) => {
-      const final = !job || job.attemptsMade >= (job.opts.attempts ?? 1);
-      options.metrics?.jobs.inc({ queue: name, result: final ? 'failed' : 'retried' });
-      logger.error({ queue: name, jobId: job?.id, err: err.message, final }, 'job failed');
+      const reason = job ? finalFailure(job, err) : 'exhausted';
+      options.metrics?.jobs.inc({ queue: name, result: reason ? 'failed' : 'retried' });
+      logger.error(
+        { queue: name, jobId: job?.id, err: err.message, final: Boolean(reason) },
+        'job failed',
+      );
+      if (job && reason)
+        deadLetter({
+          queue: name,
+          jobId: job.id ?? '',
+          data: job.data,
+          reason,
+          error: err.message,
+          attemptsMade: job.attemptsMade,
+          failedAt: new Date().toISOString(),
+        });
     });
     worker.on('error', (err) => logger.error({ queue: name, err: err.message }, 'worker error'));
     return worker;
@@ -105,6 +160,7 @@ export async function startWorkers(options: {
     workers,
     close: async () => {
       await Promise.all(workers.map((w) => w.close()));
+      await deadLetters.close();
       await connection.quit();
     },
   };

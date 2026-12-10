@@ -67,3 +67,15 @@ describe('@ahal/queues', () => {
     expect(DEFAULT_JOB_OPTIONS.backoff).toMatchObject({ type: 'exponential' });
   });
 });
+
+describe('dead letters', () => {
+  it('a failure is final when attempts are exhausted or the error is unrecoverable', async () => {
+    const { finalFailure, UnrecoverableError, deadLetterId } = await import('./index.js');
+    const job = (attemptsMade: number) => ({ attemptsMade, opts: { attempts: 3 } });
+    expect(finalFailure(job(1), new Error('x'))).toBeNull();
+    expect(finalFailure(job(3), new Error('x'))).toBe('exhausted');
+    expect(finalFailure(job(1), new UnrecoverableError('x'))).toBe('unrecoverable');
+    expect(finalFailure({ attemptsMade: 1, opts: {} }, new Error('x'))).toBe('exhausted');
+    expect(deadLetterId('analyze-pr', 'repo_1.7.abc', 2)).toBe('analyze-pr.repo_1.7.abc.2');
+  });
+});

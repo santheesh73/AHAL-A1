@@ -127,6 +127,7 @@ function run(args: string[], overrides: Partial<Deps> = {}) {
     history: () => Promise.reject(new Error('history deps not used here')),
     backtest: () => Promise.reject(new Error('backtest deps not used here')),
     outcomes: () => Promise.reject(new Error('outcomes deps not used here')),
+    ops: () => Promise.reject(new Error('ops deps not used here')),
     ...overrides,
   };
   const program = buildProgram(
@@ -470,5 +471,41 @@ describe('report rendering', () => {
 
   it('timings text names every stage', () => {
     expect(timingsText(result.timings)).toMatch(/base index: .*head refresh: /s);
+  });
+
+  it('dlq list/retry/drop call the ops deps and close them', async () => {
+    const close = vi.fn(() => Promise.resolve());
+    const ops = {
+      listDeadLetters: vi.fn(() =>
+        Promise.resolve([
+          {
+            id: 'analyze-pr.j.5',
+            queue: 'analyze-pr',
+            jobId: 'j',
+            reason: 'exhausted',
+            attemptsMade: 5,
+            failedAt: '2026-01-01T00:00:00.000Z',
+            error: 'boom',
+          },
+        ]),
+      ),
+      retryDeadLetter: vi.fn(() => Promise.resolve('j.retry1')),
+      dropDeadLetter: vi.fn(() => Promise.resolve(false)),
+      close,
+    };
+    const list = await run(['dlq', 'list', '--limit', '5'], { ops: () => Promise.resolve(ops) });
+    expect(ops.listDeadLetters).toHaveBeenCalledWith(5);
+    expect(list.out).toEqual([
+      'analyze-pr.j.5\tanalyze-pr\tj\texhausted\tattempts=5\t2026-01-01T00:00:00.000Z\tboom',
+    ]);
+    const retry = await run(['dlq', 'retry', 'analyze-pr.j.5'], {
+      ops: () => Promise.resolve(ops),
+    });
+    expect(retry.out).toEqual(['re-enqueued as j.retry1']);
+    const drop = await run(['dlq', 'drop', 'x'], { ops: () => Promise.resolve(ops) });
+    expect(drop).toMatchObject({ code: 1, err: ['error: no dead letter x'] });
+    expect(close).toHaveBeenCalledTimes(3);
+    const bad = await run(['dlq', 'list', '--limit', '0'], { ops: () => Promise.resolve(ops) });
+    expect(bad.err).toEqual(['error: --limit must be a positive integer']);
   });
 });

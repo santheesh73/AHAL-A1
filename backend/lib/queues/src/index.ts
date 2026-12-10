@@ -1,5 +1,13 @@
 // @ahal/queues — queue names, typed job payloads and BullMQ factories shared by api and worker.
-import { Queue, Worker, type JobsOptions, type Processor, type WorkerOptions } from 'bullmq';
+import {
+  Queue,
+  UnrecoverableError,
+  Worker,
+  type Job,
+  type JobsOptions,
+  type Processor,
+  type WorkerOptions,
+} from 'bullmq';
 import { Redis, type RedisOptions } from 'ioredis';
 import { z } from 'zod';
 
@@ -266,5 +274,60 @@ export function createWorker<N extends QueueName, R = unknown>(
   return new Worker<JobPayload<N>, R>(name, processor, { autorun: true, ...options });
 }
 
-export type { Queue, Worker } from 'bullmq';
+/**
+ * Dead letters (B9). A job lands here when it fails for the last time (attempts exhausted or an UnrecoverableError),
+ * or when its processor gave up on its own (`{ status: 'failed' }`, e.g. analyze-pr after completing its check
+ * `neutral`). Nothing processes this queue: entries wait for an operator (`ahal dlq list|retry|drop`, runbook
+ * `docs/runbooks/dead-letters.md`). Payloads carry IDs and SHAs only, never source.
+ */
+export const DEAD_LETTER_QUEUE = 'ahal-dead-letter';
+
+/** Longest error text kept on a dead letter. */
+export const DEAD_LETTER_ERROR_MAX = 500;
+
+export const DeadLetterSchema = z.object({
+  queue: z.enum(QUEUE_NAMES),
+  jobId: z.string(),
+  data: z.unknown(),
+  reason: z.enum(['exhausted', 'unrecoverable', 'failed_result']),
+  error: z.string().max(DEAD_LETTER_ERROR_MAX),
+  attemptsMade: z.number().int().nonnegative(),
+  /** ISO 8601. */
+  failedAt: z.string(),
+});
+export type DeadLetter = z.infer<typeof DeadLetterSchema>;
+
+export const createDeadLetterQueue = (connection: Redis): Queue<DeadLetter> =>
+  new Queue<DeadLetter>(DEAD_LETTER_QUEUE, {
+    connection,
+    // Kept until an operator retries or drops them; nothing ever completes them.
+    defaultJobOptions: { attempts: 1, removeOnComplete: true, removeOnFail: false },
+  });
+
+/** A dead letter's own ID: one per source job and attempt count (a re-delivered `failed` event adds nothing). */
+export const deadLetterId = (queue: QueueName, jobId: string, attemptsMade: number): string =>
+  `${queue}.${jobId}.${attemptsMade}`;
+
+/** Why a failed job is final, or null when BullMQ will retry it. */
+export function finalFailure(
+  job: Pick<Job, 'attemptsMade' | 'opts'>,
+  err: Error,
+): DeadLetter['reason'] | null {
+  if (err instanceof UnrecoverableError || err.name === 'UnrecoverableError')
+    return 'unrecoverable';
+  return job.attemptsMade >= (job.opts.attempts ?? 1) ? 'exhausted' : null;
+}
+
+export async function addDeadLetter(queue: Queue<DeadLetter>, entry: DeadLetter): Promise<void> {
+  const value = DeadLetterSchema.parse({
+    ...entry,
+    error: entry.error.slice(0, DEAD_LETTER_ERROR_MAX),
+  });
+  await queue.add('dead-letter', value, {
+    jobId: deadLetterId(entry.queue, entry.jobId, entry.attemptsMade),
+  });
+}
+
+export { UnrecoverableError };
+export type { Job, Queue, Worker } from 'bullmq';
 export type { Redis } from 'ioredis';

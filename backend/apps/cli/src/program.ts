@@ -1,5 +1,5 @@
 // The `ahal` CLI. `analyze` and `index` are B2 (`analyze` prints the B4 prediction report), `history` is B3 and
-// `backtest` is B5, `outcomes export` is B8.
+// `backtest` is B5, `outcomes export` is B8, operator commands (`dlq`, `data delete`, `reprocess`) are B9.
 import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
@@ -16,6 +16,7 @@ import type {
 import { loadBacktestDeps } from './backtest-deps.js';
 import { addBacktestCommand, type BacktestDeps } from './backtest.js';
 import { addHistoryCommands, loadHistoryDeps, readMined, type HistoryDeps } from './history.js';
+import { addOpsCommands, loadOpsDeps, type OpsDeps } from './ops.js';
 import { addOutcomesCommands, loadOutcomesDeps, type OutcomesDeps } from './outcomes.js';
 import { reportJson, reportText, timingsText } from './report.js';
 
@@ -43,6 +44,8 @@ export interface Deps {
   backtest: () => Promise<BacktestDeps>;
   /** `outcomes export` (B8), loaded on first use. */
   outcomes: () => Promise<OutcomesDeps>;
+  /** Operator commands (B9: `dlq`), loaded on first use. */
+  ops: () => Promise<OpsDeps>;
 }
 
 /** Loads the indexer lazily so `ahal --help` does not pay for the wasm runtime and git tooling. */
@@ -60,6 +63,7 @@ export const defaultDeps: Deps = {
     ),
   backtest: loadBacktestDeps,
   outcomes: loadOutcomesDeps,
+  ops: loadOpsDeps,
 };
 
 const INSTALL_WARNING =
@@ -217,5 +221,7 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
   addBacktestCommand(program, io, deps.backtest, FAILURE_EXIT_CODE);
 
   addOutcomesCommands(program, io, deps.outcomes, FAILURE_EXIT_CODE);
+
+  addOpsCommands(program, io, deps.ops, FAILURE_EXIT_CODE);
   return program;
 }

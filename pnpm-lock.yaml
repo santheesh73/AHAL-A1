@@ -615,6 +615,9 @@ importers:
       '@ahal/outcomes':
         specifier: workspace:*
         version: link:../../adapters/outcomes
+      '@ahal/queues':
+        specifier: workspace:*
+        version: link:../../lib/queues
       commander:
         specifier: 15.1.0
         version: 15.1.0
@@ -628,6 +631,9 @@ importers:
       '@ahal/vitest-config':
         specifier: workspace:*
         version: link:../../../tooling/vitest
+      '@testcontainers/redis':
+        specifier: 12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)(supports-color@10.2.2)
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
