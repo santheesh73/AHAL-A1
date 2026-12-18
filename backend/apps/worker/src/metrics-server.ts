@@ -49,7 +49,8 @@ export async function startMetricsServer(options: {
   server.headersTimeout = 5_000;
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(options.port, options.host ?? '0.0.0.0', () => resolve());
+    // '::' listens on IPv6 and IPv4: Fly's private network (6PN) is IPv6-only.
+    server.listen(options.port, options.host ?? '::', () => resolve());
   });
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : options.port;
