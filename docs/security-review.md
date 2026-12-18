@@ -67,7 +67,8 @@ Repo visibility is re-checked against GitHub per session (permission cache, B7).
 
 ### SSRF — pass
 
-- The only outbound hosts are the configured GitHub web/API URLs. Config rejects non-HTTPS URLs except localhost
+- The only outbound hosts are the configured GitHub web/API URLs and, when `LLM_PROVIDER=groq`, `GROQ_API_URL`
+  (fixed by config, not by any request). Config rejects non-HTTPS URLs except localhost
   (`lib/config`), so tokens never travel in clear.
 - Artifact downloads use `redirect: manual`: the token goes only to the API origin; the storage redirect must be
   HTTPS and is followed without the token (`adapters/github/src/client.ts`).
@@ -80,8 +81,9 @@ Repo visibility is re-checked against GitHub per session (permission cache, B7).
 - **Shell:** git and SCIP run with `execFile` argv, never a shell; the installation token reaches git only through
   `GIT_CONFIG_*` environment variables, never argv or remote URLs (so not in `ps` or git config on disk).
 - **Paths:** repository files are read with `readInside` (realpath check, no escape through symlinks).
-- **Markdown:** check-run and PR comment text is escaped by the renderer (snapshot tests); no LLM text reaches it
-  (no LLM provider until B10; the LLM gate returns `summary: null`).
+- **Markdown:** check-run and PR comment text is escaped by the renderer (snapshot tests). B10: the LLM summary
+  reaches the comment only after `verifySummaryAgainstGraph` (every name, path and number must be in the report or
+  graph; URLs, `@mentions` and `#123` references drop the sentence), and then through the same escaping.
 
 ### Secrets — pass (F-3 fixed)
 
@@ -134,3 +136,17 @@ blocked here.
 | worker | same, and no `git` | same as api; `git` needs the apt step |
 
 The 5 fixable OS findings are expected to clear with `apt-get upgrade`; the CI job confirms it (F-13, F-14).
+
+### Third-party data flow: the LLM summary (B10)
+
+- **Off by default, twice:** the worker sends nothing unless `LLM_PROVIDER=groq` is configured, and then only for
+  repositories whose `llmSummary` setting is on (default off), within their monthly token budget.
+- **What is sent to Groq** (`summaryRequest`): the risk score and band, each term's points and explanation, the top 10
+  affected items' short symbol names, file paths, kinds and depths, test-selection counts, the untested-change and
+  unresolved-call counts, and warning codes. **Never source text**, diffs, commit messages, PR titles or author names.
+- **What comes back** is kept only through the verifier (hard rule 3) and stored in the prediction's `summary`. A
+  provider outage, timeout (the request is aborted) or error leaves `summary: null`; the report always ships.
+- **The key** comes from `GROQ_API_KEY` or `GROQ_API_KEY_FILE`, travels only in the Authorization header over HTTPS,
+  is in `SECRET_VARS`, and never appears in errors (they name the HTTP status only) or logs (auth headers redacted).
+- **Owner checks before enabling:** Groq's data-retention terms for API inputs, and the chosen `GROQ_MODEL`. Real
+  Groq calls were not made from the build environment (host not reachable); a staging check is pending.

@@ -40,6 +40,15 @@ dates, repository IDs, counts) that a reinstall never clears. Both the sweep and
 Backups age out within the 7-day PITR window; a restore re-applies later deletions from the `deletion_confirmation`
 lines, which live in the log store, not in the restored database ([runbook](runbooks/restore-backup.md)).
 
+## Sent to third parties
+
+| Data | To | When |
+| --- | --- | --- |
+| Computed report facts (score, term explanations, top-10 symbol names and paths, counts, warning codes) | Groq, `GROQ_API_URL` | Only with `LLM_PROVIDER=groq` and the repository's `llmSummary` on (default off); see [security review](security-review.md) |
+
+Calibration (B10) reads only numbers: per-PR term values, scores and outcome labels. `calibration_runs` holds weights,
+reliability bins and counts, plus repository names for per-repository weights; no PR or person data.
+
 ## Not covered yet (owner decisions)
 
 - Deleting a person's `users` row and sessions on their own request (GDPR-style subject request): today by hand.
