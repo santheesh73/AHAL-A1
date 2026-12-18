@@ -42,6 +42,12 @@ node backend/apps/cli/dist/bin.js outcomes export --out outcomes.jsonl [--instal
 pnpm db:seed:mock-world   (B7: loads the contract mocks into DATABASE_URL; refused in production)
 pnpm --filter @ahal/api dev:fake-github   (B7: fake GitHub OAuth/API on :4010, logs in as the mock user)
 API dashboard env (B7): GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET (both or neither) make /api/v1 live, else mocks or 501; GITHUB_OAUTH_URL, GITHUB_API_URL (http only for localhost)
+node backend/apps/cli/dist/bin.js dlq list | retry <id> | drop <id>   (B9; dead letters, needs REDIS_URL; runbook docs/runbooks/dead-letters.md)
+node backend/apps/cli/dist/bin.js data delete --installation <inst_…|github id> --confirm [--even-if-installed]   (B9; needs DATABASE_URL + REDIS_URL; irreversible purge, keeps a tombstone; docs/data-lifecycle.md)
+node backend/apps/cli/dist/bin.js reprocess --installation … --repo owner/name --pr <n> --base <sha> [--head <sha>]   (B9; needs DATABASE_URL + REDIS_URL)
+pnpm alerts:check   (B9: promtool check + unit tests of infra/alerts in Docker) | pnpm security:audit   (pnpm audit --prod, high+)
+pnpm --filter @ahal/worker load [--phase 5m] [--no-scip]   (B9 webhook load: k6 in Docker against real API + workers, fake GitHub) | pnpm --filter @ahal/api load:dashboard   (B9 dashboard load, 50 VUs)
+Worker env (B9): WORKER_METRICS_PORT (9465; /metrics + /healthz), ANALYSIS_DEADLINE_MS, ANALYSIS_MAX_SOURCE_BYTES, METRICS_TOKEN. Runbooks: docs/runbooks/. Security: docs/security-review.md
 
 ## Definition of done
 Tests added; golden fixtures (backend/core/fixtures) updated only with a reason in the PR/commit message; CI green; ADR written for any architecture change.
