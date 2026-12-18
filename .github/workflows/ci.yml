@@ -27,6 +27,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm depcruise
+      - run: pnpm security:audit
       - run: pnpm contracts:check
       - run: pnpm test
       - run: pnpm build
@@ -70,6 +71,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: sh infra/scripts/alerts-check.sh
+
+  images:
+    name: container images (build + trivy)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh infra/scripts/images-scan.sh
 
   calibration:
     name: calibration (Python 3.12)

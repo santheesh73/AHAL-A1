@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1.7
 # @ahal/api — multi-stage: turbo prune → install → build → pnpm deploy (prod deps only) → slim runtime.
 # Build from the repo root: docker build -f infra/docker/Dockerfile.api -t ahal-api .
-ARG NODE_VERSION=26
+# Base image pinned by digest (Node 26, Debian 13 slim); bump it with the scan below (`pnpm security:images`).
+ARG NODE_IMAGE=node:26-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b
 
-FROM node:${NODE_VERSION}-slim AS base
+FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 # Node ≥ 25 no longer bundles Corepack: install the pnpm and turbo versions pinned in package.json.
 RUN npm install -g pnpm@12.23.0 turbo@2.11.13
@@ -20,7 +21,14 @@ COPY --from=prune /repo/out/full/ ./
 RUN turbo run build --filter=@ahal/api...
 RUN pnpm --filter @ahal/api deploy --prod --legacy /out
 
-FROM node:${NODE_VERSION}-slim AS runtime
+FROM ${NODE_IMAGE} AS runtime
+# `apt-get upgrade` takes Debian security fixes newer than the base image. Nothing runs npm at runtime, and npm
+# bundles its own tar (B9 scan, F-13).
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ENV NODE_ENV=production API_PORT=4000
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
