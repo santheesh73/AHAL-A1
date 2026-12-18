@@ -1,3 +1,4 @@
+import { installationDeleted } from '@ahal/db';
 import type { JobResult, Logger, WorkerMetrics } from '@ahal/observability';
 import {
   addDeadLetter,
@@ -6,6 +7,7 @@ import {
   finalFailure,
   QUEUE_NAMES,
   type DeadLetter,
+  type Job,
   type QueueName,
   type Redis,
   type Worker,
@@ -44,6 +46,33 @@ function resultOf(value: unknown): JobResult {
   return status === 'superseded' || status === 'skipped' || status === 'failed'
     ? status
     : 'completed';
+}
+
+/**
+ * The GitHub installation a job belongs to, unless it is an installation event (a reinstall must reach a deleted
+ * installation). `installationId` or `event.installationId` in the payload.
+ */
+export function jobInstallation(data: unknown): number | null {
+  const d = data as { installationId?: unknown; event?: { kind?: unknown; installationId?: unknown } } | null;
+  if (d?.event?.kind === 'installation') return null;
+  const id = d?.installationId ?? d?.event?.installationId;
+  return typeof id === 'number' ? id : null;
+}
+
+/**
+ * Skips jobs of uninstalled or deleted installations (B9 review): without it they retry, dead-letter and page, for
+ * example after `ahal data delete --even-if-installed` while the App is still installed on GitHub.
+ */
+export function skipDeletedInstallations<P extends (job: Job) => Promise<unknown>>(
+  processor: P,
+  isDeleted: (githubInstallationId: number) => Promise<boolean>,
+): (job: Job) => Promise<unknown> {
+  return async (job) => {
+    const id = jobInstallation(job.data);
+    if (id !== null && (await isDeleted(id)))
+      return { status: 'skipped', reason: 'installation deleted' };
+    return processor(job);
+  };
 }
 
 const errorOf = (value: unknown): string => {
@@ -113,7 +142,11 @@ export async function startWorkers(options: {
     );
   };
   const workers = names.map((name) => {
-    const processor = processors[name](logger) as Parameters<typeof createWorker>[1];
+    const own = processors[name](logger) as Parameters<typeof createWorker>[1];
+    const db = app?.analyzePr.db;
+    const processor = db
+      ? skipDeletedInstallations(own, (id) => installationDeleted(db, id))
+      : own;
     const worker = createWorker(name, processor, { connection, concurrency });
     worker.on('completed', (job, result) => {
       const r = resultOf(result);
