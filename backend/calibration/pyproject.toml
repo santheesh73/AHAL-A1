@@ -4,7 +4,9 @@ version = "0.0.0"
 description = "AHAL weight calibration: pooled prior, per-repo shrinkage, reliability curves (milestone B10)."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "numpy==2.5.5",
+]
 
 [project.scripts]
 ahal-calibration = "ahal_calibration.cli:main"

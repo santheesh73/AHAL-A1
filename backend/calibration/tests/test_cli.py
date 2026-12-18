@@ -1,7 +1,6 @@
 import pytest
 
-from ahal_calibration import MILESTONE
-from ahal_calibration.cli import NOT_IMPLEMENTED_EXIT_CODE, main
+from ahal_calibration.cli import main
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -15,7 +14,8 @@ def test_no_command_prints_help() -> None:
     assert main([]) == 0
 
 
-@pytest.mark.parametrize("command", ["fit", "reliability"])
-def test_commands_are_b10_stubs(command: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main([command]) == NOT_IMPLEMENTED_EXIT_CODE
-    assert f"milestone {MILESTONE}" in capsys.readouterr().err
+@pytest.mark.parametrize("command", ["fit", "reliability", "convert-outcomes"])
+def test_commands_require_their_arguments(command: str) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main([command])
+    assert exc.value.code == 2
