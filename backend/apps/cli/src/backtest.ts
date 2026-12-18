@@ -7,20 +7,25 @@ import type { Command } from 'commander';
 import {
   assembleRun,
   assertOfficialAllowed,
+  calibrationRow,
   DEFAULT_WINDOW,
   historyAtBase,
   historyInputOf,
   isCodeFile,
+  jsonLine,
   labelsFor,
   preregistrationStatus,
   rankAll,
   renderCsv,
   renderMarkdown,
+  sampleCalibrationPrs,
   samplePrs,
+  splitSizes,
   splitWindows,
   stableJson,
   toBacktest,
   type BacktestRun,
+  type CalibrationRow,
   type ChangedFile,
   type HistoryAtBase,
   type MinedData,
@@ -200,6 +205,7 @@ export interface BacktestFlags {
   store?: boolean;
   scip?: boolean;
   install?: boolean;
+  calibration?: boolean;
 }
 
 interface Io {
@@ -235,12 +241,7 @@ export async function runBacktest(
     throw new Error('--split must be evaluation or fit');
   if (flags.official && split !== 'evaluation')
     throw new Error('an official run uses the evaluation split');
-  const repos = parseReposYaml(await deps.readFile(join(flags.evaluation, 'repos.yaml')));
-  const repo = repos.find((r) => r.name === flags.repo);
-  if (!repo)
-    throw new Error(
-      `unknown repo ${flags.repo} (repos.yaml has ${repos.map((r) => r.name).join(', ')})`,
-    );
+  const repo = await benchRepo(flags, deps);
 
   const prereg = preregistrationStatus(
     await deps.readFile(join(flags.evaluation, 'preregistration.md')),
@@ -248,16 +249,7 @@ export async function runBacktest(
   );
   if (flags.official) assertOfficialAllowed(prereg);
 
-  const file = JSON.parse(await deps.readFile(flags.mined)) as Partial<MinedData> & {
-    format?: string;
-  };
-  if (file.format !== 'ahal-history/1' || !file.head || !file.commits || !file.links)
-    throw new Error(`${flags.mined} is not a history backfill file`);
-  const mined: MinedData = { head: file.head, commits: file.commits, links: file.links };
-  if (mined.head !== repo.commit)
-    throw new Error(
-      `${flags.mined} was mined to ${mined.head.slice(0, 12)}, but ${repo.name} is pinned at ${repo.commit.slice(0, 12)}: mine with --head ${repo.commit}`,
-    );
+  const mined = await minedFor(flags, repo, deps);
 
   const config: RunConfig = {
     split,
@@ -379,6 +371,112 @@ export async function runBacktest(
   return { run, dir };
 }
 
+async function benchRepo(
+  flags: Pick<BacktestFlags, 'evaluation' | 'repo'>,
+  deps: Pick<BacktestDeps, 'readFile'>,
+): Promise<BenchRepo> {
+  const repos = parseReposYaml(await deps.readFile(join(flags.evaluation, 'repos.yaml')));
+  const repo = repos.find((r) => r.name === flags.repo);
+  if (!repo)
+    throw new Error(
+      `unknown repo ${flags.repo} (repos.yaml has ${repos.map((r) => r.name).join(', ')})`,
+    );
+  return repo;
+}
+
+async function minedFor(
+  flags: Pick<BacktestFlags, 'mined'>,
+  repo: BenchRepo,
+  deps: Pick<BacktestDeps, 'readFile'>,
+): Promise<MinedData> {
+  const file = JSON.parse(await deps.readFile(flags.mined)) as Partial<MinedData> & {
+    format?: string;
+  };
+  if (file.format !== 'ahal-history/1' || !file.head || !file.commits || !file.links)
+    throw new Error(`${flags.mined} is not a history backfill file`);
+  const mined: MinedData = { head: file.head, commits: file.commits, links: file.links };
+  if (mined.head !== repo.commit)
+    throw new Error(
+      `${flags.mined} was mined to ${mined.head.slice(0, 12)}, but ${repo.name} is pinned at ${repo.commit.slice(0, 12)}: mine with --head ${repo.commit}`,
+    );
+  return mined;
+}
+
+/** Rows are rewritten every this many PRs, so a long run that stops keeps what it has (rerun to complete). */
+export const CALIBRATION_FLUSH_EVERY = 10;
+
+/**
+ * `ahal backtest --calibration` (B10, ADR 0020): replays a uniform sample of PRs from both windows (fit share from
+ * the fit window, the rest from the evaluation window), each as of its base, and writes one calibration row per PR
+ * that replayed: the seven normalised terms and whether the change later needed a fix. Failed replays are listed in
+ * the meta file, never written as rows.
+ */
+export async function runCalibrationDataset(
+  flags: BacktestFlags,
+  deps: BacktestDeps,
+  log: (line: string) => void,
+): Promise<{ rows: CalibrationRow[]; failed: number; file: string }> {
+  const total = int(flags.prs, '--prs', 2);
+  const scip = flags.scip !== false;
+  const install = flags.install === true;
+  if (flags.official || flags.store || int(flags.mutation, '--mutation', 0) > 0 || flags.split)
+    throw new Error('--calibration takes neither --official, --store, --mutation nor --split');
+  const repo = await benchRepo(flags, deps);
+  const mined = await minedFor(flags, repo, deps);
+  const windows = splitWindows(mined, DEFAULT_WINDOW);
+  const sizes = splitSizes(total, DEFAULT_WINDOW.fitShare);
+  const sample = sampleCalibrationPrs(mined, windows, sizes);
+  const dir = flags.out ?? join(flags.evaluation, 'reports', 'b10-calibration');
+  const file = join(dir, `${repo.name}.rows.jsonl`);
+  await deps.mkdir(dir);
+  log(
+    `${repo.name}: calibration sample ${sample.prs.length} (fit ${sizes.fit} of ${sample.eligible.fit}, ` +
+      `evaluation ${sizes.evaluation} of ${sample.eligible.evaluation}) → ${file}`,
+  );
+  const rows: CalibrationRow[] = [];
+  const failures: { sha: string; error: string }[] = [];
+  const flush = () =>
+    deps.writeFile(file, rows.map((r) => `${jsonLine(r)}\n`).join(''));
+  for (const [i, pr] of sample.prs.entries()) {
+    const started = deps.clock();
+    try {
+      const replay = await replayPr(deps.analyzeRepo, mined, pr, {
+        clone: flags.clone,
+        repoFullName: fullNameOf(repo.url),
+        scip,
+        install,
+      });
+      const risk = replay.result.report!.report.risk;
+      rows.push(calibrationRow({ repo: repo.name, pr, risk }));
+      log(
+        `[${i + 1}/${sample.prs.length}] ${pr.sha.slice(0, 12)} ${pr.split} label ${rows.at(-1)!.label} ` +
+          `score ${risk.score} (${((deps.clock() - started) / 1000).toFixed(1)} s)`,
+      );
+    } catch (e) {
+      failures.push({ sha: pr.sha, error: message(e) });
+      log(`[${i + 1}/${sample.prs.length}] ${pr.sha.slice(0, 12)} failed: ${message(e)}`);
+    }
+    if ((i + 1) % CALIBRATION_FLUSH_EVERY === 0) await flush();
+  }
+  await flush();
+  await deps.writeFile(
+    join(dir, `${repo.name}.meta.json`),
+    stableJson({
+      repo: repo.name,
+      pin: repo.commit,
+      scip,
+      install,
+      window: DEFAULT_WINDOW,
+      eligible: sample.eligible,
+      sizes,
+      rows: rows.length,
+      positives: rows.filter((r) => r.label === 1).length,
+      failures,
+    }),
+  );
+  return { rows, failed: failures.length, file };
+}
+
 export function addBacktestCommand(
   program: Command,
   io: Io,
@@ -403,11 +501,7 @@ export function addBacktestCommand(
     )
     .option('--out <dir>', 'where the run folder is written (default <evaluation>/reports)')
     .option('--prs <n>', 'PRs to sample from the evaluation window', '100')
-    .option(
-      '--split <window>',
-      'evaluation (results) or fit (diagnosing an iteration)',
-      'evaluation',
-    )
+    .option('--split <window>', 'evaluation (results, the default) or fit (diagnosing an iteration)')
     .option(
       '--mutation <n>',
       'PRs to run Stryker on for T1 labels (installs and runs the repo test suite)',
@@ -417,8 +511,19 @@ export function addBacktestCommand(
     .option('--store', 'save the run to backtest_runs (DATABASE_URL, AHAL_BENCH_INSTALLATION)')
     .option('--no-scip', 'skip the type-aware base index')
     .option('--install', 'install dependencies before indexing (executes the repo package manager)')
+    .option(
+      '--calibration',
+      'write the B10 calibration dataset instead (uniform sample of both windows; --prs is the total)',
+    )
     .action(async (flags: BacktestFlags) => {
       try {
+        if (flags.calibration) {
+          const { rows, failed, file } = await runCalibrationDataset(flags, await deps(), io.err);
+          io.out(
+            `${rows.length} rows (${rows.filter((r) => r.label === 1).length} positive), ${failed} failed → ${file}`,
+          );
+          return;
+        }
         const { run, dir } = await runBacktest(flags, await deps(), io.err);
         const ahal = run.summary.primary.find((m) => m.method === 'ahal');
         io.out(

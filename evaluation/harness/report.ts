@@ -5,20 +5,26 @@ import { CURVE_KS, type MethodSummary } from './metrics.js';
 import type { BacktestRun } from './run.js';
 import { cmp } from './util.js';
 
+/** A copy of `value` with object keys sorted (byte order), recursively. */
+export function sortKeys(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.map(sortKeys)
+    : value !== null && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort(cmp)
+            .map((k) => [k, sortKeys((value as Record<string, unknown>)[k])]),
+        )
+      : value;
+}
+
 /** JSON with sorted keys, 2-space indent, final newline. */
 export function stableJson(value: unknown): string {
-  const sort = (v: unknown): unknown =>
-    Array.isArray(v)
-      ? v.map(sort)
-      : v !== null && typeof v === 'object'
-        ? Object.fromEntries(
-            Object.keys(v)
-              .sort(cmp)
-              .map((k) => [k, sort((v as Record<string, unknown>)[k])]),
-          )
-        : v;
-  return `${JSON.stringify(sort(value), null, 2)}\n`;
+  return `${JSON.stringify(sortKeys(value), null, 2)}\n`;
 }
+
+/** One line of canonical JSON (sorted keys, no whitespace, no newline): a JSONL row. */
+export const jsonLine = (value: unknown): string => JSON.stringify(sortKeys(value));
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}`;
 const iso = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);

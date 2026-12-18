@@ -10,6 +10,7 @@ import {
   fullNameOf,
   parseReposYaml,
   runBacktest,
+  runCalibrationDataset,
   type BacktestDeps,
   type BacktestFlags,
   type MutationRunner,
@@ -332,5 +333,63 @@ describe('runBacktest', () => {
     expect(JSON.parse(written.get(`${dir}/timings.json`)!)).toMatchObject({
       perPr: { [run.prs[0]!.sha]: { mutationMs: 1000 } },
     });
+  });
+});
+
+describe('runCalibrationDataset (B10)', () => {
+  const withRisk = (o: AnalyzeRepoOptions): AnalyzeRepoResult => {
+    const r = fakeResult(o, ['src/m4.ts']);
+    (r.report!.report as unknown as Record<string, unknown>).risk = {
+      score: 42,
+      weightsVersion: 'v0-handset',
+      terms: [
+        { name: 'size', normalized: 0.25 },
+        { name: 'fan_in', normalized: 0.5 },
+      ],
+    };
+    return r;
+  };
+
+  it('writes one row per replayed PR from both windows, failures only in the meta file', async () => {
+    const { deps, written } = setup(baseFiles, {
+      analyzeRepo: (o) =>
+        o.head === commits[3]!.sha
+          ? Promise.reject(new Error('index failed'))
+          : Promise.resolve(withRisk(o)),
+    });
+    const out = await runCalibrationDataset(
+      { ...flags, prs: '30', out: 'out' },
+      deps,
+      () => undefined,
+    );
+    const lines = written.get('out/demo.rows.jsonl')!.trimEnd().split('\n');
+    const rows = lines.map((l) => JSON.parse(l) as { split: string; label: number; sha: string });
+    const meta = JSON.parse(written.get('out/demo.meta.json')!) as {
+      eligible: { fit: number; evaluation: number };
+      sizes: { fit: number; evaluation: number };
+      failures: { sha: string }[];
+      rows: number;
+      positives: number;
+    };
+    // A window smaller than its share gives all of its PRs.
+    expect(rows.length + meta.failures.length).toBe(
+      Math.min(meta.sizes.fit, meta.eligible.fit) +
+        Math.min(meta.sizes.evaluation, meta.eligible.evaluation),
+    );
+    expect(out.rows).toHaveLength(rows.length);
+    expect(new Set(rows.map((r) => r.split))).toEqual(new Set(['fit', 'evaluation']));
+    // PR 29 and 31 were fixed later: whichever were sampled are positive.
+    const positives = rows.filter((r) => r.label === 1).map((r) => r.sha);
+    expect(positives.every((s) => [commits[29]!.sha, commits[31]!.sha].includes(s))).toBe(true);
+    expect(meta.positives).toBe(positives.length);
+    if (meta.failures.length) expect(meta.failures[0]!.sha).toBe(commits[3]!.sha);
+    expect(rows.some((r) => r.sha === commits[3]!.sha)).toBe(false);
+  });
+
+  it('refuses flags that belong to the benchmark run', async () => {
+    const { deps } = setup(baseFiles);
+    await expect(
+      runCalibrationDataset({ ...flags, official: true }, deps, () => undefined),
+    ).rejects.toThrow(/--calibration takes neither/);
   });
 });

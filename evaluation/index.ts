@@ -8,6 +8,7 @@ export * from './harness/metrics.js';
 export * from './harness/prereg.js';
 export * from './harness/run.js';
 export * from './harness/report.js';
+export * from './harness/calibration.js';
 export * from './baselines/index.js';
 export * from './mutation/types.js';
 export * from './mutation/report.js';
