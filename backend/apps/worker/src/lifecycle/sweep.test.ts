@@ -6,13 +6,24 @@ import { createWorkerMetrics } from '@ahal/observability';
 import type { Redis } from '@ahal/queues';
 
 const failingRetention = new Set<string>();
+let failDue = false;
+const dropped: number[] = [];
+vi.mock('@ahal/queues', () => ({
+  dropDeadLettersFor: (_q: unknown, githubInstallationId: number) => {
+    dropped.push(githubInstallationId);
+    return Promise.resolve(1);
+  },
+}));
 const runs: { kind: string; ok: boolean; counts: Record<string, number> }[] = [];
 vi.mock('@ahal/db', () => ({
   dueDeletions: () =>
-    Promise.resolve([
+    failDue
+      ? Promise.reject(new Error('db blip'))
+      : Promise.resolve([
       { id: 'inst_GONE', githubInstallationId: 9 },
       { id: 'inst_BACK', githubInstallationId: 8 },
-    ]),
+      ]),
+  retiredRepoIds: () => Promise.resolve(['repo_OLD1', 'repo_OLD2']),
   purgeInstallation: (_db: unknown, id: string) =>
     Promise.resolve(
       id === 'inst_GONE'
@@ -22,6 +33,7 @@ vi.mock('@ahal/db', () => ({
             deletedAt: '2026-01-01T00:00:00.000Z',
             purgedAt: '2026-02-01T00:00:00.000Z',
             counts: { predictions: 3 },
+            repoIds: ['repo_OLD1'],
           }
         : null,
     ),
@@ -42,7 +54,9 @@ vi.mock('@ahal/db', () => ({
   },
 }));
 
-const { lifecycleSweepOnce, seedLifecycleGauge } = await import('./sweep.js');
+const { lifecycleSweepOnce, pruneMirrors, seedLifecycleGauge, LIFECYCLE_SWEEP_LOCK } = await import(
+  './sweep.js'
+);
 
 function fakeRedis(): Redis {
   const keys = new Set<string>();
@@ -52,6 +66,8 @@ function fakeRedis(): Redis {
       keys.add(key);
       return Promise.resolve('OK');
     },
+    del: (key: string) => Promise.resolve(keys.delete(key) ? 1 : 0),
+    has: (key: string) => keys.has(key),
   } as unknown as Redis;
 }
 
@@ -106,5 +122,54 @@ describe('lifecycleSweepOnce', () => {
       /ahal_lifecycle_last_success_timestamp_seconds\{kind="retention",service="worker"\} 1700000000/,
     );
     expect(text).not.toMatch(/kind="deletion"/);
+  });
+
+  it('a purge drops the dead letters; a failing confirmation does not fail the committed purge', async () => {
+    dropped.length = 0;
+    runs.length = 0;
+    failingRetention.clear();
+    const lines: { msg?: string }[] = [];
+    const logger = pino(
+      { level: 'info' },
+      { write: (l: string) => void lines.push(JSON.parse(l) as (typeof lines)[number]) },
+    );
+    const result = await lifecycleSweepOnce({
+      db: {} as DbClient,
+      redis: fakeRedis(),
+      logger,
+      deadLetters: {} as never,
+      notifier: { purged: () => Promise.reject(new Error('smtp down')) },
+    });
+    expect(result?.purged.map((t) => t.installationId)).toEqual(['inst_GONE']);
+    expect(dropped).toEqual([9]);
+    expect(runs.map((r) => [r.kind, r.ok])).toEqual([
+      ['deletion', true],
+      ['retention', true],
+    ]);
+    expect(lines.some((l) => l.msg?.startsWith('deletion confirmation not sent'))).toBe(true);
+  });
+
+  it('releases the lock when the sweep throws, so the next tick retries', async () => {
+    failDue = true;
+    const redis = fakeRedis();
+    const opts = { db: {} as DbClient, redis, logger: pino({ level: 'silent' }) };
+    await expect(lifecycleSweepOnce(opts)).rejects.toThrow('db blip');
+    expect((redis as unknown as { has(k: string): boolean }).has(LIFECYCLE_SWEEP_LOCK)).toBe(false);
+    failDue = false;
+    expect(await lifecycleSweepOnce(opts)).not.toBeNull();
+  });
+});
+
+describe('pruneMirrors', () => {
+  it("removes this worker's mirrors of retired repositories", async () => {
+    const removed: string[] = [];
+    const n = await pruneMirrors({
+      db: {} as DbClient,
+      redis: fakeRedis(),
+      logger: pino({ level: 'silent' }),
+      mirrors: { remove: (id) => (removed.push(id), Promise.resolve()) },
+    });
+    expect(n).toBe(2);
+    expect(removed).toEqual(['repo_OLD1', 'repo_OLD2']);
   });
 });

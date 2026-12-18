@@ -14,7 +14,12 @@ import {
   withTenant,
   type DbClient,
 } from '@ahal/db';
-import { createQueue, createRedisConnection } from '@ahal/queues';
+import {
+  addDeadLetter,
+  createDeadLetterQueue,
+  createQueue,
+  createRedisConnection,
+} from '@ahal/queues';
 
 import { loadOpsDeps } from '../src/ops.js';
 
@@ -113,7 +118,21 @@ describe('ahal data delete / reprocess', () => {
   it('data delete refuses an installed tenant without the flag, then purges and tombstones', async () => {
     await install('inst_000000000S', 702);
     const ops = await loadOpsDeps();
+    const connection = createRedisConnection(process.env.REDIS_URL!);
+    const dlq = createDeadLetterQueue(connection);
+    const letter = (installationId: number, jobId: string) =>
+      addDeadLetter(dlq, {
+        queue: 'analyze-pr',
+        jobId,
+        data: { installationId, repoId: 'repo_01JD8Y6Q3W', prMeta: { title: 'secret' } },
+        reason: 'exhausted',
+        error: 'x',
+        attemptsMade: 5,
+        failedAt: '2026-12-10T00:00:00Z',
+      });
     try {
+      await letter(702, 'mine');
+      await letter(703, 'theirs');
       await expect(
         ops.deleteInstallationData('inst_000000000S', { evenIfInstalled: false }),
       ).rejects.toThrow(/still installed/);
@@ -126,6 +145,10 @@ describe('ahal data delete / reprocess', () => {
         tenantSchemaName('inst_000000000S'),
       ]);
       expect(schema.rowCount).toBe(0);
+      // Its dead letters went with it; another installation's stay, without PR display fields.
+      const left = await dlq.getJobs(['waiting', 'delayed', 'failed']);
+      expect(left.map((j) => (j.data as { jobId: string }).jobId)).toEqual(['theirs']);
+      expect((left[0]!.data as { data: Record<string, unknown> }).data.prMeta).toBeUndefined();
       expect(await ops.deleteInstallationData('702', { evenIfInstalled: true })).toBe(
         'already_purged',
       );
@@ -137,6 +160,8 @@ describe('ahal data delete / reprocess', () => {
         ops.reprocess({ installation: '702', repo: 'acme/shop', pr: 7, baseSha: BASE }),
       ).rejects.toThrow('no installed installation 702');
     } finally {
+      await dlq.close();
+      await connection.quit();
       await ops.close();
     }
   });

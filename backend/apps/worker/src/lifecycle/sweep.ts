@@ -4,7 +4,8 @@
 // 2. applies retention in every live tenant (graphs and CI 12 months, predictions and outcomes 24 months).
 // Each installation runs in its own try/catch: a failure logs `alert: lifecycle_failed` and the others go on. A run
 // is recorded in lifecycle_runs (ok = no installation failed); ahal_lifecycle_last_success_timestamp_seconds feeds
-// the RetentionOrDeletionStale alert.
+// the RetentionOrDeletionStale alert. A purge also drops the installation's dead letters. Mirrors live on each
+// worker's own disk, so every worker prunes its retired mirrors on every tick, lock or no lock.
 import {
   applyRetention,
   dueDeletions,
@@ -12,11 +13,12 @@ import {
   liveInstallations,
   purgeInstallation,
   recordLifecycleRun,
+  retiredRepoIds,
   type DbClient,
   type Tombstone,
 } from '@ahal/db';
 import type { Logger, WorkerMetrics } from '@ahal/observability';
-import type { Redis } from '@ahal/queues';
+import { dropDeadLettersFor, type DeadLetter, type Queue, type Redis } from '@ahal/queues';
 
 export const LIFECYCLE_SWEEP_LOCK = 'ahal:lock:lifecycle-sweep';
 export const LIFECYCLE_SWEEP_INTERVAL_MS = 24 * 3_600_000;
@@ -51,6 +53,10 @@ export interface LifecycleSweepOptions {
   redis: Redis;
   logger: Logger;
   notifier?: DeletionNotifier;
+  /** This worker's repository mirrors (pruned on every tick). */
+  mirrors?: { remove(repoId: string): Promise<void> };
+  /** The dead-letter queue: a purge drops the installation's entries. */
+  deadLetters?: Queue<DeadLetter>;
   metrics?: Pick<
     WorkerMetrics,
     'retentionRowsDeleted' | 'installationsPurged' | 'lifecycleLastSuccess'
@@ -99,8 +105,46 @@ export async function lifecycleSweepOnce(
     'NX',
   );
   if (won !== 'OK') return null;
-  const clock = o.now ?? Date.now;
+  try {
+    return await sweep(o);
+  } catch (e) {
+    // A database blip must not leave the lock for the rest of the day: the next hourly tick tries again.
+    await o.redis.del(LIFECYCLE_SWEEP_LOCK).catch(() => undefined);
+    throw e;
+  }
+}
+
+/** Everything a purge leaves outside Postgres: dead letters and confirmation. Never fails the purge itself. */
+export async function afterPurge(o: LifecycleSweepOptions, tombstone: Tombstone): Promise<void> {
   const notifier = o.notifier ?? loggingNotifier(o.logger);
+  try {
+    if (o.deadLetters) await dropDeadLettersFor(o.deadLetters, tombstone.githubInstallationId);
+  } catch (e) {
+    o.logger.warn(
+      { tenant: tombstone.installationId, err: e instanceof Error ? e.message : String(e) },
+      'dead letters of a purged installation not dropped (ahal dlq list; drop them by hand)',
+    );
+  }
+  try {
+    await notifier.purged(tombstone);
+  } catch (e) {
+    o.logger.warn(
+      { tenant: tombstone.installationId, err: e instanceof Error ? e.message : String(e) },
+      'deletion confirmation not sent (the purge itself is committed)',
+    );
+  }
+}
+
+/** Removes this worker's mirrors of retired repositories (purged or uninstalled). Returns how many were removed. */
+export async function pruneMirrors(o: LifecycleSweepOptions): Promise<number> {
+  if (!o.mirrors) return 0;
+  const ids = await retiredRepoIds(o.db);
+  for (const id of ids) await o.mirrors.remove(id);
+  return ids.length;
+}
+
+async function sweep(o: LifecycleSweepOptions): Promise<LifecycleSweepResult> {
+  const clock = o.now ?? Date.now;
   const result: LifecycleSweepResult = { purged: [], retained: {}, failed: [] };
 
   // 1. Deletion.
@@ -111,7 +155,7 @@ export async function lifecycleSweepOnce(
       if (!tombstone) continue; // reinstalled meanwhile
       result.purged.push(tombstone);
       o.metrics?.installationsPurged.inc();
-      await notifier.purged(tombstone);
+      await afterPurge(o, tombstone);
     } catch (e) {
       fail(o, result, inst.id, 'deletion', e);
     }
@@ -170,13 +214,20 @@ export async function seedLifecycleGauge(o: LifecycleSweepOptions): Promise<void
 
 /** Starts the daily sweep; returns a function that stops it. */
 export function startLifecycleSweep(o: LifecycleSweepOptions): () => void {
-  const run = () =>
-    lifecycleSweepOnce(o).catch((e: unknown) =>
+  const run = async () => {
+    await pruneMirrors(o).catch((e: unknown) =>
+      o.logger.warn(
+        { err: e instanceof Error ? e.message : String(e) },
+        'retired mirrors not pruned (next tick retries)',
+      ),
+    );
+    await lifecycleSweepOnce(o).catch((e: unknown) =>
       o.logger.error(
         { alert: 'lifecycle_failed', err: e instanceof Error ? e.message : String(e) },
         'lifecycle sweep failed',
       ),
     );
+  };
   const timer = setInterval(() => void run(), o.tickMs ?? LIFECYCLE_SWEEP_TICK_MS);
   timer.unref();
   void seedLifecycleGauge(o)

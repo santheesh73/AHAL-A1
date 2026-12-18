@@ -79,3 +79,43 @@ describe('dead letters', () => {
     expect(deadLetterId('analyze-pr', 'repo_1.7.abc', 2)).toBe('analyze-pr.repo_1.7.abc.2');
   });
 });
+
+describe('dead-letter payloads (B9 review)', () => {
+  it('drop PR display fields and still parse as their job payload', async () => {
+    const { stripDisplayFields, deadLetterInstallation, JOB_PAYLOADS: P } = await import('./index.js');
+    const job = {
+      repoId: 'repo_01',
+      installationId: 42,
+      prNumber: 7,
+      headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      repo: { githubRepoId: 9, fullName: 'acme/web' },
+      receivedAt: 1,
+      prMeta: { title: 'secret plan', url: 'u', authorLogin: 'alice', baseRef: 'main' },
+    };
+    const stripped = stripDisplayFields(job) as Record<string, unknown>;
+    expect(stripped.prMeta).toBeUndefined();
+    expect(P['analyze-pr'].safeParse(stripped).success).toBe(true);
+    expect(deadLetterInstallation({ data: stripped })).toBe(42);
+
+    const sync = {
+      deliveryId: 'd',
+      event: {
+        kind: 'pr_closed',
+        installationId: 43,
+        repo: { githubRepoId: 9, fullName: 'acme/web' },
+        prNumber: 7,
+        headSha: 'a'.repeat(40),
+        merged: false,
+        mergedAt: null,
+        updatedAt: '2026-12-10T00:00:00Z',
+        meta: { title: 'secret plan', url: 'u', authorLogin: 'alice', baseRef: 'main' },
+      },
+    };
+    const s2 = stripDisplayFields(sync) as { event: Record<string, unknown> };
+    expect(s2.event.meta).toBeUndefined();
+    expect(P['github-sync'].safeParse(s2).success).toBe(true);
+    expect(deadLetterInstallation({ data: s2 })).toBe(43);
+    expect(deadLetterInstallation({ data: null })).toBeNull();
+  });
+});

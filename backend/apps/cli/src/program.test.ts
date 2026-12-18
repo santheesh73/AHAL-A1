@@ -519,6 +519,7 @@ describe('report rendering', () => {
       deletedAt: '2026-01-01T00:00:00.000Z',
       purgedAt: '2026-01-31T00:00:00.000Z',
       counts: { predictions: 2 },
+      repoIds: ['repo_01'],
     };
     const deleteInstallationData = vi.fn(() => Promise.resolve(tombstone));
     const ops = {
@@ -542,6 +543,11 @@ describe('report rendering', () => {
     );
     expect(deleteInstallationData).toHaveBeenCalledWith('7', { evenIfInstalled: true });
     expect(JSON.parse(done.out.join('\n'))).toEqual(tombstone);
+    expect(JSON.parse(done.err[0]!)).toMatchObject({
+      event: 'deletion_confirmation',
+      installationId: 'inst_X',
+      counts: { predictions: 2 },
+    });
   });
 
   it('reprocess validates its SHAs and enqueues', async () => {

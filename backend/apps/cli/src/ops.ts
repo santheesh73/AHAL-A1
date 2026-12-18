@@ -1,5 +1,5 @@
-// Operator commands (B9; runbooks in docs/runbooks/): dead letters (REDIS_URL), data deletion (DATABASE_URL) and
-// reprocessing a PR (both).
+// Operator commands (B9; runbooks in docs/runbooks/): dead letters (REDIS_URL), data deletion and reprocessing a
+// PR (DATABASE_URL + REDIS_URL).
 import type { Command } from 'commander';
 
 import type { DbClient, Tombstone } from '@ahal/db';
@@ -127,6 +127,7 @@ export async function loadOpsDeps(): Promise<OpsDeps> {
     async deleteInstallationData(ref, opts) {
       const dbm = await import('@ahal/db');
       const client = await useDb();
+      const { deadLetters } = useRedis(); // needed after the purge: fail before deleting anything
       const inst = await dbm.findInstallation(client, ref);
       if (!inst) throw new Error(`no installation ${ref}`);
       if (inst.purgedAt) return 'already_purged';
@@ -139,6 +140,8 @@ export async function loadOpsDeps(): Promise<OpsDeps> {
       const tombstone = await dbm.purgeInstallation(client, inst.id, now);
       if (!tombstone)
         throw new Error(`installation ${inst.id} was reinstalled meanwhile; nothing deleted`);
+      // Outside Postgres: its dead letters now; each worker prunes its repository mirrors within the hour.
+      await q.dropDeadLettersFor(deadLetters, tombstone.githubInstallationId);
       return tombstone;
     },
     async reprocess(input) {
@@ -268,7 +271,7 @@ export function addOpsCommands(
 
   program
     .command('data')
-    .description('customer data (B9, ADR 0019; DATABASE_URL)')
+    .description('customer data (B9, ADR 0019; DATABASE_URL + REDIS_URL)')
     .command('delete')
     .description(
       "delete an installation's data now: drops its tenant schema and public rows, keeps a tombstone (irreversible)",
@@ -290,6 +293,16 @@ export function addOpsCommands(
           io.out(`installation ${flags.installation} was already deleted`);
           return;
         }
+        // The confirmation line restores re-apply deletions from (runbooks restore-backup, data-deletion).
+        io.err(
+          JSON.stringify({
+            event: 'deletion_confirmation',
+            installationId: result.installationId,
+            githubInstallationId: result.githubInstallationId,
+            purgedAt: result.purgedAt,
+            counts: result.counts,
+          }),
+        );
         io.out(JSON.stringify(result, null, 2));
       }),
     );

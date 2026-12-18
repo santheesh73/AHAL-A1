@@ -278,7 +278,9 @@ export function createWorker<N extends QueueName, R = unknown>(
  * Dead letters (B9). A job lands here when it fails for the last time (attempts exhausted or an UnrecoverableError),
  * or when its processor gave up on its own (`{ status: 'failed' }`, e.g. analyze-pr after completing its check
  * `neutral`). Nothing processes this queue: entries wait for an operator (`ahal dlq list|retry|drop`, runbook
- * `docs/runbooks/dead-letters.md`). Payloads carry IDs and SHAs only, never source.
+ * `docs/runbooks/dead-letters.md`). Payloads never carry source; PR display fields (`prMeta`, `meta`) are stripped,
+ * and an installation's dead letters are dropped when it is purged (`dropDeadLettersFor`). Installation events keep
+ * the account login and repository names a retry needs.
  */
 export const DEAD_LETTER_QUEUE = 'ahal-dead-letter';
 
@@ -318,14 +320,50 @@ export function finalFailure(
   return job.attemptsMade >= (job.opts.attempts ?? 1) ? 'exhausted' : null;
 }
 
+/** A payload without PR display fields (title, author, URL): optional in every schema, so a retry still parses. */
+export function stripDisplayFields(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data;
+  const { prMeta: _prMeta, ...rest } = data as Record<string, unknown>;
+  const event = rest.event;
+  if (event && typeof event === 'object') {
+    const { meta: _meta, ...e } = event as Record<string, unknown>;
+    return { ...rest, event: e };
+  }
+  return rest;
+}
+
 export async function addDeadLetter(queue: Queue<DeadLetter>, entry: DeadLetter): Promise<void> {
   const value = DeadLetterSchema.parse({
     ...entry,
+    data: stripDisplayFields(entry.data),
     error: entry.error.slice(0, DEAD_LETTER_ERROR_MAX),
   });
   await queue.add('dead-letter', value, {
     jobId: deadLetterId(entry.queue, entry.jobId, entry.attemptsMade),
   });
+}
+
+/** The GitHub installation a dead letter's payload belongs to (`installationId` or `event.installationId`). */
+export function deadLetterInstallation(entry: Pick<DeadLetter, 'data'>): number | null {
+  const d = entry.data as { installationId?: unknown; event?: { installationId?: unknown } } | null;
+  const id = d?.installationId ?? d?.event?.installationId;
+  return typeof id === 'number' ? id : null;
+}
+
+/** Drops every dead letter of one GitHub installation (its data is being purged). Returns how many. */
+export async function dropDeadLettersFor(
+  queue: Queue<DeadLetter>,
+  githubInstallationId: number,
+): Promise<number> {
+  const ids: string[] = [];
+  for (let start = 0; ; start += 500) {
+    const jobs = await queue.getJobs(['waiting', 'delayed', 'failed'], start, start + 499, true);
+    for (const job of jobs)
+      if (job.id && deadLetterInstallation(job.data) === githubInstallationId) ids.push(job.id);
+    if (jobs.length < 500) break;
+  }
+  for (const id of ids) await queue.remove(id);
+  return ids.length;
 }
 
 export { UnrecoverableError };
