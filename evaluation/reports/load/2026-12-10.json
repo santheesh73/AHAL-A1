@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-10",
+  "host": {
+    "cpus": 4,
+    "memGiB": 16
+  },
+  "config": {
+    "prs": 50,
+    "headsPerPr": 70,
+    "basePerMin": 14,
+    "burstFactor": 10,
+    "phase": "5m",
+    "workerConcurrency": 4,
+    "scip": true
+  },
+  "backfillMs": 536,
+  "k6": {
+    "exitCode": 0,
+    "sendMs": 1538816,
+    "drainedMs": 1540134
+  },
+  "webhooks": {
+    "deliveries": 1910,
+    "status5xx": 0,
+    "ackMs": {
+      "p50": 7.659238,
+      "p95": 149.974027,
+      "p99": 195.618369,
+      "max": 357.226369
+    }
+  },
+  "heads": {
+    "pushed": 1827,
+    "outcome": {
+      "completed": 616,
+      "superseded": 913,
+      "replaced_while_queued": 298
+    }
+  },
+  "checkLatencyMs": {
+    "analysed": 616,
+    "p50": 7733,
+    "p95": 28837,
+    "p99": 30961,
+    "max": 31244,
+    "targetP95": 90000
+  },
+  "queue": {
+    "peakWaiting": 50,
+    "peakActive": 4
+  },
+  "rss": {
+    "startMiB": 192,
+    "peakMiB": 558,
+    "endMiB": 489
+  },
+  "throughput": {
+    "analysesPerMin": 23.997911870006117,
+    "meanServerMsPerAnalysis": 1773,
+    "perSlotPerMin": 33.8486335995311
+  },
+  "sizing": {
+    "peakChecksPerSec": 2.31,
+    "slotsAtTwiceHeadroom": 9,
+    "note": "slots = peak rate × 2 × mean analysis time on this synthetic repository; scale by the real repos’ analysis time (B6: trpc, SCIP on)"
+  }
+}

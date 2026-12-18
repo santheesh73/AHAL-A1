@@ -127,6 +127,8 @@ module.exports = {
         '(^|/)coverage/',
         '(^|/)\\.turbo/',
         '^backend/core/fixtures/',
+        // k6 scripts run in the k6 runtime (pinned Docker image), not Node: `k6`, `k6/http`… are its built-ins.
+        '^evaluation/load/',
         '^backend/calibration/',
         '^shared/contracts/generated/',
         '\\.d\\.ts$',

@@ -40,8 +40,10 @@ primary_region = "fra"            # OWNER: confirm
 
 [[vm]]
   # Sizing (evaluation/reports/load): slots = peak checks/s × 2 headroom × mean analysis seconds. 20,000 a day with
-  # 10× bursts is 2.3 checks/s at peak; at ~2 s per analysis that is ~10 slots → 5 machines of 2 CPUs. Scale on the
-  # analyze-pr queue depth (alert AnalyzeQueueBacklog) and re-measure analysis time on staging's real repositories.
+  # 10× bursts is 2.3 checks/s at peak. The 2026-12-10 run (synthetic 1,000-file repo, SCIP on) measured 1.8 s per
+  # analysis → 9 slots → 5 machines of 2 slots; check p95 28.8 s with 4 slots, RSS ≤ 560 MiB per process. Real
+  # repositories cost more (B6 trpc), so scale on the analyze-pr queue depth (alert AnalyzeQueueBacklog) and
+  # re-measure analysis time on staging's real repositories.
   # Machine count is set with `fly scale count 5`, not in this file.
   size = "performance-2x"
   memory = "4096mb"

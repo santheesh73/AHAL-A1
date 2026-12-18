@@ -22,7 +22,8 @@
     "test:int": "vitest run --config vitest.int.config.ts",
     "dev": "tsx watch --conditions=@ahal/source --env-file-if-exists=../../../.env src/main.ts",
     "start": "node dist/main.js",
-    "e2e": "tsx --conditions=@ahal/source test/e2e/run.ts"
+    "e2e": "tsx --conditions=@ahal/source test/e2e/run.ts",
+    "load": "tsx --conditions=@ahal/source test/load/run.ts"
   },
   "dependencies": {
     "@ahal/config": "workspace:*",
