@@ -14,12 +14,21 @@ Same rows and parameters → byte-identical output (no clock, seeded bootstrap).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 
 import numpy as np
 
 from ahal_calibration.data import TERM_NAMES, Row, matrix
-from ahal_calibration.fit import Fit, core_probability, fit_logistic, shrinkage_precision
+from ahal_calibration.fit import (
+    MAX_ITER,
+    TOL,
+    Fit,
+    core_probability,
+    fit_logistic,
+    shrinkage_precision,
+)
 from ahal_calibration.reliability import ece, ece_interval, reliability
 
 OUTPUT_VERSION = 1
@@ -35,6 +44,38 @@ V0_HANDSET = Fit(intercept=-3.0, terms=(1.2, 0.8, 1.5, 1.0, 1.2, 0.6, 0.7), iter
 
 def _r(v: float) -> float:
     return round(float(v), 6)
+
+
+# Bump when the fitting method changes in a way the parameters below do not capture.
+FITTER_VERSION = 1
+
+
+def version_tag(digest: str) -> str:
+    """
+    8 hex characters naming a run: the input rows and everything that shapes the fit, so the same
+    version always means the same weights (publishing refuses a version with different weights).
+    """
+    params = {
+        "fitter": FITTER_VERSION,
+        "output": OUTPUT_VERSION,
+        "eceTarget": ECE_TARGET,
+        "minPositives": MIN_POSITIVES,
+        "minHeldOut": MIN_HELD_OUT,
+        "floorVariance": FLOOR_VARIANCE,
+        "maxIter": MAX_ITER,
+        "tol": TOL,
+    }
+    key = digest + json.dumps(params, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(key.encode()).hexdigest()[:8]
+
+
+def _rounded(fit: Fit) -> Fit:
+    """The weights as published (6 decimals): evaluation scores exactly what core will."""
+    return Fit(
+        intercept=_r(fit.intercept),
+        terms=tuple(_r(w) for w in fit.terms),
+        iterations=fit.iterations,
+    )
 
 
 @dataclass(frozen=True)
@@ -73,6 +114,7 @@ def evaluate(fit: Fit, rows: list[Row]) -> Evaluation:
 def _entry(
     scope: str, repo: str | None, version: str, fit: Fit, fit_rows: list[Row], held: list[Row]
 ):
+    fit = _rounded(fit)
     ev = evaluate(fit, held)
     calibrated = ev.ece is not None and ev.n >= MIN_HELD_OUT and ev.ece <= ECE_TARGET
     return {
@@ -95,7 +137,7 @@ def calibrate(rows: list[Row], digest: str) -> dict:
     held = [r for r in rows if r.split == "evaluation"]
     if not fit_rows:
         raise ValueError("no fit rows")
-    tag = digest[:8]
+    tag = version_tag(digest)
     x, y = matrix(fit_rows)
     pooled = fit_logistic(x, y)
     repos = sorted({r.repo for r in rows})

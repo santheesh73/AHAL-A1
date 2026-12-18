@@ -20,8 +20,10 @@ export function cachedWeightsResolver(
     if (hit && clock() - hit.at < ttl) return hit.value;
     const value = lookup(repoFullName);
     cache.set(key, { at: clock(), value });
-    // A failed lookup is not cached: the next analysis asks again.
-    value.catch(() => cache.delete(key));
+    // A failed lookup is not cached: the next analysis asks again (unless a newer lookup replaced it already).
+    value.catch(() => {
+      if (cache.get(key)?.value === value) cache.delete(key);
+    });
     return value;
   };
 }

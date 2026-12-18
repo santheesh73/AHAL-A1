@@ -25,10 +25,11 @@ no production outcome data yet, and the B5 backtest outputs hold neither term va
 4. **Pooled prior + empirical Bayes.** The pooled MAP fit is the prior mean; a repository with ≥ 50 positive fit rows
    gets a MAP fit with a Gaussian prior whose precision comes from the spread of per-repository fits (variance floor
    0.25). Evaluation uses the held-out split only, with a seeded bootstrap interval for ECE.
-5. **Weights are data, published to `calibration_runs`** (public migration 0004): version = scope + input digest, so
-   the same rows give the same version; at most one active row per scope and key (partial unique index). The CLI
-   re-derives `calibrated` (ECE ≤ 0.05 with a curve) rather than trusting the file. The worker resolves the active
-   repository row, else the pooled row, else `V0_HANDSET`, cached for 5 minutes; a lookup error fails the job
+5. **Weights are data, published to `calibration_runs`** (public migration 0004): version = scope + a hash of the input digest and fit parameters, so
+   the same rows give the same version, and republishing a version with different weights is refused; at most one
+   active row per scope and key (partial unique index, keys lower-cased). The CLI re-derives `calibrated` (ECE ≤ 0.05
+   on ≥ 50 held-out rows, with a curve) rather than trusting the file, and refuses negative term weights. The worker
+   resolves the active rows with calibrated before uncalibrated, then repository before pooled, else `V0_HANDSET`, cached for 5 minutes; a lookup error fails the job
    (retried) rather than scoring with unpublished weights. Golden fixtures stay on V0.
 6. **Groq through plain HTTPS, no SDK.** `groqProvider` posts to the OpenAI-compatible chat completions endpoint
    with temperature 0; the gate's timeout aborts the request (`AbortSignal`), non-2xx (429, 5xx) and malformed bodies
@@ -37,8 +38,10 @@ no production outcome data yet, and the B5 backtest outputs hold neither term va
 7. **Facts in, verified sentences out.** `summaryRequest` sends computed facts only (score, band, term explanations,
    top-10 item names and paths, counts, warning codes; never source). `verifySummaryAgainstGraph` keeps a sentence
    only if every backticked or code-like name, path, number (digits, words, ordinals), SHA prefix is in the report or
-   graph; URLs, `@mentions` and `#123` references drop it; at most three sentences. The verifier is bound per
-   analysis to that report and graph. A seeded set of 400 hallucinations (20 kinds) is 100 % dropped in CI.
+   graph, wherever it stands in the sentence and however it is glued (`977ms`, `3-977`, `Invoice::charge`,
+   full-width digits); URLs, `@mentions`, `#123` and `GH-123` references drop it; at most three sentences. The
+   verifier is bound per analysis to that report and graph. A seeded set of 400 hallucinations (20 kinds) and the
+   review's bypass list are 100 % dropped in CI.
 
 ## Consequences
 

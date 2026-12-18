@@ -5,7 +5,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ahal_calibration.calibrate import ECE_TARGET, V0_HANDSET, calibrate, render_report
+from ahal_calibration.calibrate import (
+    ECE_TARGET,
+    V0_HANDSET,
+    calibrate,
+    render_report,
+    version_tag,
+)
 from ahal_calibration.cli import main
 from ahal_calibration.data import TERM_NAMES, canonical_line, read_rows, rows_from_outcomes
 from ahal_calibration.fit import Fit, core_probability, fit_logistic, shrinkage_precision
@@ -107,7 +113,7 @@ def test_calibrate_end_to_end_is_deterministic_and_marks_calibrated() -> None:
     again = calibrate(*read_rows(reversed(texts)))
     assert json.dumps(doc, sort_keys=True) == json.dumps(again, sort_keys=True)
     pooled = doc["weights"][0]
-    assert pooled["scope"] == "pooled" and pooled["version"] == f"pooled-{digest[:8]}"
+    assert pooled["scope"] == "pooled" and pooled["version"] == f"pooled-{version_tag(digest)}"
     assert pooled["n"] == {"fit": 4200, "evaluation": 1800}
     assert pooled["ece"] <= ECE_TARGET and pooled["calibrated"] is True
     assert [w["repo"] for w in doc["weights"][1:]] == ["a", "b"]
@@ -204,3 +210,13 @@ def test_v0_copy_matches_core() -> None:
     }
     assert intercept == V0_HANDSET.intercept
     assert tuple(terms[t] for t in TERM_NAMES) == V0_HANDSET.terms
+
+
+def test_version_tag_covers_the_fit_parameters(monkeypatch):
+    import ahal_calibration.calibrate as cal
+
+    digest = "a" * 64
+    before = version_tag(digest)
+    assert before == version_tag(digest) and len(before) == 8
+    monkeypatch.setattr(cal, "FLOOR_VARIANCE", 0.5)
+    assert version_tag(digest) != before

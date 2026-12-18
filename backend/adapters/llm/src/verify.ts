@@ -33,7 +33,8 @@ export const MAX_SUMMARY_SENTENCES = 3;
 /** A longer sentence is dropped: a summary sentence has no reason to be this long. */
 export const MAX_SENTENCE_CHARS = 400;
 
-const SOURCE_EXT = /\.(?:[cm]?[jt]sx?|json|ya?ml|md|css|scss|html|vue|svelte)$/i;
+const SOURCE_EXT =
+  /\.(?:[cm]?[jt]sx?|json|ya?ml|md|css|scss|html|vue|svelte|py|go|rs|java|rb|kt|swift|php|cs|c|h|cpp|sh|sql)$/i;
 
 /** Capitalised words that are ordinary prose in a risk summary, not claims. */
 const PROSE = new Set(
@@ -53,6 +54,16 @@ const PROSE = new Set(
     'I',
     'OK',
   ].map((w) => w),
+);
+
+/** Ordinary words a sentence may start with; any other capitalised first word is checked like a name. */
+const STARTERS = new Set(
+  (
+    'The This That These Those It Its A An Most Some All Both Each Every No None Only Also However Because Since ' +
+    'While With Without In On At For From To Of By If When Here There We You Overall Risk Impact Change Changes ' +
+    'Changed Test Tests Testing Selecting Running Score Depth History Uncertainty Size Public Fan Callers Nothing ' +
+    'One Two Three Several Many Few Half First Second Third Together Otherwise Note'
+  ).split(' '),
 );
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -224,13 +235,70 @@ function checkNumber(n: number, allowed: Allowed): string | null {
   return allowed.numbers.has(numKey(n)) ? null : `number ${numKey(n)} is not in the report`;
 }
 
+const CODE_PATTERNS = [
+  /^\p{Ll}[\p{Ll}\p{N}]*\p{Lu}[\p{L}\p{N}_]*(\(\))?$/u, // camelCase
+  /^\p{Lu}[\p{Ll}\p{N}]+\p{Lu}[\p{L}\p{N}_]*(\(\))?$/u, // PascalCase with an inner capital
+  /^[\p{L}\p{N}]*[\p{L}\p{N}]_[\p{L}\p{N}][\p{L}\p{N}_]*$/u, // snake_case
+  /^[\p{L}_$][\p{L}\p{N}_$]*(\.[\p{L}_$][\p{L}\p{N}_$]*)+(\(\))?$/u, // dotted.name
+  /^[\p{L}_$][\p{L}\p{N}_$]*\(\)$/u, // call()
+];
+
+/** Digit runs in a word part, each checked as a number ("977ms", "3-977", "-977", "45%"). */
+function checkDigits(part: string, allowed: Allowed): string | null {
+  if (/\d[eE][+-]?\d/.test(part)) return `number ${part} in exponent form`;
+  for (const m of part.matchAll(/\d+(?:[.,]\d+)*/g)) {
+    const n = Number(m[0].replace(/,(?=\d{3}(?:\D|$))/g, '').replace(',', '.'));
+    const why = checkNumber(n, allowed);
+    if (why) return why;
+  }
+  return null;
+}
+
+/** One whitespace-separated word of a sentence (punctuation stripped). */
+function checkWord(w: string, first: boolean, allowed: Allowed): string | null {
+  if (allowed.names.has(w.replace(/\(\)$/, ''))) return null;
+  // Commit SHAs: hex with a digit, or long enough to be one without.
+  if (/^[0-9a-f]{7,40}$/i.test(w) && /[a-f]/i.test(w) && (/\d/.test(w) || w.length >= 10))
+    return allowed.shas.some((s) => s.startsWith(w.toLowerCase())) ? null : `unknown commit ${w}`;
+  // A ratio such as 48/100: numbers, not a path.
+  if (/^\d+(?:\.\d+)?\/\d+$/.test(w)) return checkDigits(w, allowed);
+  if (/[\p{L}\p{N}@._-]\/[\p{L}\p{N}@._-]/u.test(w) || SOURCE_EXT.test(w))
+    return checkName(w, allowed);
+  if (CODE_PATTERNS.some((re) => re.test(w))) return checkName(w, allowed);
+  // Compound words: "Invoice-handler", "Invoice::charge", "Invoice#charge" — each part on its own.
+  const parts = w.split(/::|[-#\u2010-\u2015]/).filter(Boolean);
+  for (const [j, part] of parts.entries()) {
+    if (allowed.names.has(part)) continue;
+    if (parts.length > 1 && CODE_PATTERNS.some((re) => re.test(part))) {
+      const why = checkName(part, allowed);
+      if (why) return why;
+      continue;
+    }
+    if (/\d/.test(part)) {
+      const why = checkDigits(part, allowed);
+      if (why) return why;
+      continue;
+    }
+    // A capitalised word may be a made-up type or component, wherever it stands; a sentence may start with an
+    // ordinary word.
+    if (/^\p{Lu}/u.test(part) && /^[\p{L}]+$/u.test(part)) {
+      if (PROSE.has(part) || (first && j === 0 && STARTERS.has(part))) continue;
+      return `unknown name "${part}"`;
+    }
+  }
+  return null;
+}
+
 /** The first claim in a sentence that the report and graph do not support, or null. */
-function unsupportedClaim(sentence: string, allowed: Allowed): string | null {
-  if (sentence.length > MAX_SENTENCE_CHARS) return 'sentence too long';
+function unsupportedClaim(original: string, allowed: Allowed): string | null {
+  if (original.length > MAX_SENTENCE_CHARS) return 'sentence too long';
+  // Full-width digits and letters become ASCII, so "９７７" is checked as 977.
+  const sentence = original.normalize('NFKC');
   if (/https?:\/\/|www\./i.test(sentence)) return 'contains a URL';
   // Rendered into the PR comment: an @mention would notify someone, #123 would link an issue or PR.
   if (/(?:^|[^\w`])@[A-Za-z0-9][\w-]*/.test(sentence)) return 'mentions a user or team';
-  if (/(?:^|[^\w&`])#\d+/.test(sentence)) return 'references an issue or pull request';
+  if (/(?:^|[^\w&`])#\d+/.test(sentence) || /\bGH-\d+/i.test(sentence))
+    return 'references an issue or pull request';
 
   // Backticked claims, then the rest of the sentence without them.
   let rest = sentence;
@@ -245,43 +313,11 @@ function unsupportedClaim(sentence: string, allowed: Allowed): string | null {
   for (const [i, raw] of words.entries()) {
     const w = stripPunct(raw);
     if (!w) continue;
-    // Commit SHAs.
-    if (/^[0-9a-f]{7,40}$/i.test(w) && /[a-f]/i.test(w) && /\d/.test(w)) {
-      if (!allowed.shas.some((s) => s.startsWith(w.toLowerCase()))) return `unknown commit ${w}`;
-      continue;
-    }
-    const isPath = /[\w@.-]\/[\w@.-]/.test(w) || SOURCE_EXT.test(w);
-    const isCode =
-      /^[a-z][a-z0-9]*[A-Z]\w*(\(\))?$/.test(w) || // camelCase
-      /^[A-Z][a-z0-9]+[A-Z]\w*(\(\))?$/.test(w) || // PascalCase with an inner capital
-      /^\w*[a-z0-9]_[a-z0-9]\w*$/i.test(w) || // snake_case
-      /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+(\(\))?$/.test(w) || // dotted.name
-      /^[A-Za-z_$][\w$]*\(\)$/.test(w); // call()
-    if (isPath || isCode) {
-      const why = checkName(w, allowed);
-      if (why) return why;
-      continue;
-    }
-    // A capitalised word mid-sentence (not after a colon) may be a made-up type or component.
-    const prev = i > 0 ? words[i - 1]! : '';
-    if (
-      i > 0 &&
-      /^[A-Z]/.test(w) &&
-      !/[:.]$/.test(prev) &&
-      !PROSE.has(w) &&
-      /^[A-Za-z]+$/.test(w)
-    ) {
-      if (!allowed.names.has(w)) return `unknown name "${w}"`;
-      continue;
-    }
-  }
-
-  // Numbers in digits (outside names, which were checked as wholes) and in words.
-  for (const m of rest.matchAll(/(?<![\w.#/-])(\d+(?:[.,]\d+)*)(?![\w/])/g)) {
-    const n = Number(m[1]!.replace(/,(?=\d{3}\b)/g, ''));
-    const why = checkNumber(n, allowed);
+    const why = checkWord(w, i === 0, allowed);
     if (why) return why;
   }
+
+  // Number words ("forty", "third"): checked like digits.
   for (const m of rest.matchAll(NUMBER_WORD)) {
     const word = m[1]!.toLowerCase();
     // "one of the …" / "a single …" read as counts; they are checked like any other number.

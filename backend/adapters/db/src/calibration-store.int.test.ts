@@ -79,6 +79,38 @@ describe('calibration store', () => {
     expect(await listCalibrations(client)).toEqual([]);
   });
 
+  it('refuses negative term weights and a version republished with different weights', async () => {
+    await expect(
+      publishCalibration(
+        client,
+        file([entry({ version: 'neg', terms: { ...TERMS, size: -0.1 } })]),
+        {
+          repoKey,
+          activate: false,
+        },
+      ),
+    ).rejects.toThrow();
+    await publishCalibration(client, file([entry({ version: 'dup' })]), {
+      repoKey,
+      activate: false,
+    });
+    await expect(
+      publishCalibration(client, file([entry({ version: 'dup', intercept: -1.4 })]), {
+        repoKey,
+        activate: false,
+      }),
+    ).rejects.toThrow(/different weights/);
+    // Too few held-out rows: not calibrated even with a low ECE and calibrated: true in the file.
+    await publishCalibration(
+      client,
+      file([entry({ version: 'few', n: { fit: 200, evaluation: 20 } })]),
+      { repoKey, activate: false },
+    );
+    const runs = await listCalibrations(client);
+    expect(runs.find((r) => r.version === 'few')?.calibrated).toBe(false);
+    await client.pool.query("DELETE FROM calibration_runs WHERE version IN ('dup', 'few')");
+  });
+
   it('publishes idempotently and only activates on request', async () => {
     const doc = file([
       entry({}),
@@ -110,8 +142,20 @@ describe('calibration store', () => {
       intercept: -1.5,
       terms: TERMS,
     });
+    // An active but uncalibrated repository row loses to the calibrated pooled one.
     await activateCalibration(client, 'repo-trpc-aaaaaaaa');
-    expect((await activeWeights(client, 'TRPC/trpc'))?.version).toBe('repo-trpc-aaaaaaaa');
+    expect((await activeWeights(client, 'trpc/trpc'))?.version).toBe('pooled-aaaaaaaa');
+    // A calibrated repository row wins, whatever the case of the name.
+    await publishCalibration(
+      client,
+      file(
+        [entry({ scope: 'repo', repo: 'TRPC/trpc', version: 'repo-trpc-cccccccc' })],
+        'c'.repeat(64),
+      ),
+      { repoKey, activate: true },
+    );
+    expect((await activeWeights(client, 'TRPC/trpc'))?.version).toBe('repo-trpc-cccccccc');
+    expect((await activeWeights(client, 'trpc/TRPC'))?.version).toBe('repo-trpc-cccccccc');
     expect((await activeWeights(client, 'other/repo'))?.version).toBe('pooled-aaaaaaaa');
 
     await publishCalibration(
@@ -124,7 +168,7 @@ describe('calibration store', () => {
     );
     expect((await activeWeights(client, 'other/repo'))?.version).toBe('pooled-bbbbbbbb');
     const active = (await listCalibrations(client)).filter((r) => r.active).map((r) => r.version);
-    expect(active.sort()).toEqual(['pooled-bbbbbbbb', 'repo-trpc-aaaaaaaa']);
+    expect(active.sort()).toEqual(['pooled-bbbbbbbb', 'repo-trpc-cccccccc']);
     await expect(activateCalibration(client, 'nope')).rejects.toThrow(/unknown/);
   });
 });

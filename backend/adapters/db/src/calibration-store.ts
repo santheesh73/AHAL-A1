@@ -9,14 +9,18 @@ import type { DbClient } from './client.js';
 
 /** Same threshold as backend/calibration: `calibrated` needs held-out ECE at or under this. */
 export const ECE_TARGET = 0.05;
+/** Same as backend/calibration: fewer held-out rows than this cannot show calibration. */
+export const MIN_HELD_OUT = 50;
 
 const finite = z.number().refine(Number.isFinite, 'must be finite');
+/** Term weights are ≥ 0 (ADR 0020: a term may not lower risk). */
 const TermsSchema = z
-  .record(RiskTermNameSchema, finite)
+  .record(RiskTermNameSchema, z.number().nonnegative().refine(Number.isFinite, 'must be finite'))
   .refine(
     (t) => RiskTermNameSchema.options.every((name) => name in t),
     'every risk term needs a weight',
   );
+const TERM_KEYS = RiskTermNameSchema.options;
 const BinSchema = z.object({
   lower: finite,
   upper: finite,
@@ -119,7 +123,10 @@ const toRun = (raw: unknown): CalibrationRun => {
  * at or under the target.
  */
 export const isCalibrated = (w: CalibrationWeight): boolean =>
-  w.reliability.length > 0 && w.ece !== null && w.ece <= ECE_TARGET && w.calibrated;
+  w.reliability.length > 0 &&
+  w.ece !== null &&
+  w.ece <= ECE_TARGET &&
+  w.n.evaluation >= MIN_HELD_OUT;
 
 export interface PublishOptions {
   /** Maps a weights entry's `repo` (benchmark name or owner/name) to the owner/name the worker looks up. */
@@ -149,7 +156,8 @@ export async function publishCalibration(
     for (const w of doc.weights) {
       if ((w.scope === 'repo') !== (w.repo !== null))
         throw new Error(`weights ${w.version}: scope ${w.scope} with repo ${String(w.repo)}`);
-      const repoKey = w.repo === null ? null : options.repoKey(w.repo);
+      // Lower case: GitHub names are case-insensitive, and one key must have one active row.
+      const repoKey = w.repo === null ? null : options.repoKey(w.repo).toLowerCase();
       const { rowCount } = await tx.query(
         `INSERT INTO calibration_runs (version, scope, repo_key, intercept, terms, ece, ece_interval, reliability,
                                        fit_n, held_out_n, positives, calibrated, input_digest)
@@ -171,7 +179,30 @@ export async function publishCalibration(
           doc.input.sha256,
         ],
       );
-      (rowCount === 1 ? result.inserted : result.existing).push(w.version);
+      if (rowCount === 1) result.inserted.push(w.version);
+      else {
+        // The same version must mean the same weights: a refit that changed them under an old name is refused.
+        const { rows } = await tx.query<{
+          intercept: number;
+          terms: unknown;
+          scope: string;
+          repo_key: string | null;
+        }>('SELECT intercept, terms, scope, repo_key FROM calibration_runs WHERE version = $1', [
+          w.version,
+        ]);
+        const old = rows[0]!;
+        const sameTerms = TERM_KEYS.every(
+          (k) => (TermsSchema.parse(old.terms) as Record<string, number>)[k] === w.terms[k],
+        );
+        if (!(
+          old.intercept === w.intercept &&
+          old.scope === w.scope &&
+          old.repo_key === repoKey &&
+          sameTerms
+        ))
+          throw new Error(`version ${w.version} is already published with different weights`);
+        result.existing.push(w.version);
+      }
       if (options.activate) {
         await activate(tx, w.version);
         result.activated.push(w.version);
@@ -230,15 +261,16 @@ export async function listCalibrations(client: DbClient): Promise<CalibrationRun
 
 /**
  * The weights for a repository: its own active row, else the active pooled row, else null (the caller falls back to
- * the hand-set v0 weights).
+ * the hand-set v0 weights). A calibrated row wins over an uncalibrated one: a repository whose own fit missed the
+ * ECE target is scored with the calibrated pooled weights when there are some.
  */
 export async function activeWeights(
   client: DbClient,
   repoFullName: string,
 ): Promise<ActiveWeights | null> {
   const { rows } = await client.pool.query(
-    `${SELECT} WHERE active AND ((scope = 'repo' AND lower(repo_key) = lower($1)) OR scope = 'pooled')
-     ORDER BY (scope = 'repo') DESC LIMIT 1`,
+    `${SELECT} WHERE active AND ((scope = 'repo' AND repo_key = lower($1)) OR scope = 'pooled')
+     ORDER BY calibrated DESC, (scope = 'repo') DESC LIMIT 1`,
     [repoFullName],
   );
   if (rows.length === 0) return null;

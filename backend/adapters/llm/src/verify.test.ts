@@ -191,6 +191,29 @@ describe('verifySummaryAgainstGraph', () => {
     }
   });
 
+  it('drops the bypasses found in review (numbers glued to text, capitalised names anywhere, compounds)', () => {
+    const bypasses = [
+      'The tests take 977ms longer.',
+      'The score rose by 977x.',
+      'This affects 3-977 callers.',
+      'Approximately -977 tests fail.',
+      'Impact reaches \uFF19\uFF17\uFF17 modules.',
+      'Around 9e9 callers are affected.',
+      'This was fixed in GH-4242.',
+      'Invoice changes ripple into `useSession`.',
+      'Risk: Invoice depends on `useSession`.',
+      'It also reaches Invoice-handler in billing.',
+      'Invoice::charge is affected.',
+      'Invoice#charge is affected.',
+      'It reaches \u00CFnvoice and others.',
+      'The billing-gateway.py module is untested.',
+      'It was introduced in deadbeefcafe.',
+      'The ratio is 977/1000.',
+    ];
+    const kept = bypasses.filter((b) => verifySummaryAgainstGraph(b, report, graph).summary);
+    expect(kept).toEqual([]);
+  });
+
   const TRUE = [
     'The risk score is 48 out of 100, a medium risk.',
     '17 symbols depend on the changed code, and impact propagates 3 levels.',
@@ -200,6 +223,8 @@ describe('verifySummaryAgainstGraph', () => {
     'One of the two changed symbols has no test, so test_gap adds 6 points.',
     'Fan-in contributes 12 points; verifyCsrf in src/auth is ranked among the top items.',
     'The graph shows `calculateTotal` calling `roundHalfEven` and `InvoiceLine`.',
+    'Risk: the score is 48/100.',
+    'It changes AccountMenu, which calls useSession.',
   ];
 
   it('keeps sentences whose every name and number is in the report or graph', () => {
