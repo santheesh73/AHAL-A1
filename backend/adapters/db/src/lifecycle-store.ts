@@ -10,7 +10,7 @@
 import type pg from 'pg';
 
 import { tenantSchemaName, type DbClient } from './client.js';
-import { withTenant, type TenantTx } from './tenant.js';
+import { withTenant } from './tenant.js';
 
 export const RETENTION = {
   /** graph_snapshots (+ symbols, edges), prediction_graphs, ci_runs (+ ci_jobs, ci_tests). */
@@ -21,6 +21,8 @@ export const RETENTION = {
 
 /** Rows deleted per statement batch: keeps locks and WAL bursts short. */
 const BATCH = 5_000;
+/** A snapshot cascades to all its symbols and edges (up to ~10^5 rows each), so snapshots go a few at a time. */
+const SNAPSHOT_BATCH = 20;
 
 /** The login a purged installation's row keeps (the real one is customer data). */
 export const PURGED_LOGIN = '[deleted]';
@@ -32,6 +34,8 @@ export interface Tombstone {
   purgedAt: string;
   /** Rows deleted per table (tenant tables by name; public ones prefixed `public.`). */
   counts: Record<string, number>;
+  /** The tenant's `repo_…` IDs, sorted: callers remove their mirrors and dead letters. */
+  repoIds: string[];
 }
 
 async function inTransaction<T>(
@@ -185,12 +189,27 @@ export async function purgeInstallation(
        WHERE id = $1`,
       [installationId, PURGED_LOGIN, now, JSON.stringify(sorted)],
     );
+    repoIds.sort();
+    await tx.query(
+      `INSERT INTO installation_purges
+         (installation_id, github_installation_id, deleted_at, purged_at, repo_ids, counts)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        installationId,
+        inst.github_installation_id,
+        inst.deleted_at,
+        now,
+        JSON.stringify(repoIds),
+        JSON.stringify(sorted),
+      ],
+    );
     return {
       installationId,
       githubInstallationId: Number(inst.github_installation_id),
       deletedAt: inst.deleted_at.toISOString(),
       purgedAt: now.toISOString(),
       counts: sorted,
+      repoIds,
     };
   });
 }
@@ -200,10 +219,25 @@ export async function purgeInstallation(
  * deletes from, so a batch never re-selects rows that are already gone; running to zero also lets a snapshot whose
  * last delta was just deleted go in the next round.
  */
-async function deleteBatched(tx: TenantTx, sql: string, params: unknown[]): Promise<number> {
+/**
+ * Deletes in batches of `batch`, each batch in its own tenant transaction: locks and WAL stay small however much a
+ * tenant has to lose. Callers order the statements children-first, so a run cut short leaves a consistent state that
+ * the next run continues from.
+ */
+async function deleteBatched(
+  client: DbClient,
+  installationId: string,
+  sql: string,
+  params: unknown[],
+  batch = BATCH,
+): Promise<number> {
   let total = 0;
   for (;;) {
-    const n = (await tx.query(sql, [...params, BATCH])).rowCount ?? 0;
+    const n = await withTenant(
+      client,
+      installationId,
+      async (tx) => (await tx.query(sql, [...params, batch])).rowCount ?? 0,
+    );
     total += n;
     if (n === 0) return total;
   }
@@ -216,8 +250,8 @@ const monthsBefore = (now: Date, months: number) => {
 };
 
 /**
- * Retention for one live tenant at `now`. Returns rows deleted per table (only tables that lost rows). Each class runs
- * in its own transaction so a long tenant never holds one big lock.
+ * Retention for one live tenant at `now`. Returns rows deleted per table (only tables that lost rows). Every batch
+ * commits on its own (see `deleteBatched`), so a long tenant never holds one big lock.
  */
 export async function applyRetention(
   client: DbClient,
@@ -232,12 +266,13 @@ export async function applyRetention(
   };
 
   // 24 months: predictions and everything hanging off them (and their public object-index entries).
-  await withTenant(client, installationId, async (tx) => {
+  {
     const old = `SELECT id FROM predictions WHERE created_at < $1`;
     add(
       'public.object_index',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM public.object_index WHERE id IN (
            SELECT o.id FROM public.object_index o
            WHERE o.id IN (SELECT id FROM dismissals WHERE prediction_id IN (${old}))
@@ -249,7 +284,8 @@ export async function applyRetention(
     add(
       'dismissals',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM dismissals WHERE id IN (SELECT id FROM dismissals WHERE prediction_id IN (${old}) LIMIT $2)`,
         [predictionsCutoff],
       ),
@@ -257,7 +293,8 @@ export async function applyRetention(
     add(
       'outcome_windows',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM outcome_windows WHERE prediction_id IN (
            SELECT prediction_id FROM outcome_windows WHERE prediction_id IN (${old}) LIMIT $2)`,
         [predictionsCutoff],
@@ -266,7 +303,8 @@ export async function applyRetention(
     add(
       'prediction_graphs',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM prediction_graphs WHERE prediction_id IN (
            SELECT prediction_id FROM prediction_graphs WHERE prediction_id IN (${old}) LIMIT $2)`,
         [predictionsCutoff],
@@ -275,7 +313,8 @@ export async function applyRetention(
     add(
       'analyses',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM analyses WHERE id IN (
            SELECT id FROM analyses WHERE created_at < $1 OR prediction_id IN (${old}) LIMIT $2)`,
         [predictionsCutoff],
@@ -283,18 +322,19 @@ export async function applyRetention(
     );
     add(
       'predictions',
-      await deleteBatched(tx, `DELETE FROM predictions WHERE id IN (${old} LIMIT $2)`, [
+      await deleteBatched(client, installationId, `DELETE FROM predictions WHERE id IN (${old} LIMIT $2)`, [
         predictionsCutoff,
       ]),
     );
-  });
+  }
 
   // 12 months: graph payloads, snapshots (never one a newer delta still builds on) and CI data.
-  await withTenant(client, installationId, async (tx) => {
+  {
     add(
       'prediction_graphs',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM prediction_graphs WHERE prediction_id IN (
            SELECT g.prediction_id FROM prediction_graphs g JOIN predictions p ON p.id = g.prediction_id
            WHERE p.created_at < $1 LIMIT $2)`,
@@ -304,25 +344,28 @@ export async function applyRetention(
     add(
       'graph_snapshots',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM graph_snapshots WHERE id IN (
            SELECT s.id FROM graph_snapshots s
            WHERE s.created_at < $1
              AND NOT EXISTS (SELECT 1 FROM graph_snapshots c WHERE c.base_snapshot_id = s.id)
            LIMIT $2)`,
         [graphsCutoff],
+        SNAPSHOT_BATCH,
       ),
     );
     add(
       'ci_runs',
       await deleteBatched(
-        tx,
+        client,
+        installationId,
         `DELETE FROM ci_runs WHERE id IN (
            SELECT id FROM ci_runs WHERE COALESCE(completed_at, ingested_at) < $1 LIMIT $2)`,
         [graphsCutoff],
       ),
     );
-  });
+  }
   return counts;
 }
 
@@ -351,4 +394,36 @@ export async function lastLifecycleSuccess(
     [kind],
   );
   return rows[0]?.at ?? null;
+}
+
+/**
+ * Repository IDs whose local mirrors must go (every worker prunes its own disk): repositories of purged
+ * installations and of uninstalled ones awaiting their purge, minus any repository a live installation has (IDs
+ * derive from GitHub's, so a reinstall reuses them). Sorted.
+ */
+export async function retiredRepoIds(client: DbClient): Promise<string[]> {
+  const reposOf = async (installationId: string): Promise<string[]> => {
+    const schema = tenantSchemaName(installationId);
+    const exists = await client.pool.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [schema]);
+    if (!exists.rowCount) return [];
+    return (await client.pool.query<{ id: string }>(`SELECT id FROM "${schema}".repos`)).rows.map(
+      (r) => r.id,
+    );
+  };
+  const retired = new Set(
+    (
+      await client.pool.query<{ id: string }>(
+        'SELECT DISTINCT jsonb_array_elements_text(repo_ids) AS id FROM installation_purges',
+      )
+    ).rows.map((r) => r.id),
+  );
+  const uninstalled = await client.pool.query<{ id: string }>(
+    'SELECT id FROM installations WHERE deleted_at IS NOT NULL AND purged_at IS NULL',
+  );
+  for (const { id } of uninstalled.rows) for (const r of await reposOf(id)) retired.add(r);
+  const live = await client.pool.query<{ id: string }>(
+    'SELECT id FROM installations WHERE deleted_at IS NULL',
+  );
+  for (const { id } of live.rows) for (const r of await reposOf(id)) retired.delete(r);
+  return [...retired].sort();
 }

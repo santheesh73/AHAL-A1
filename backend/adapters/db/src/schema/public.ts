@@ -124,3 +124,22 @@ export const lifecycleRuns = pgTable(
   },
   (t) => [index('lifecycle_runs_kind_finished_idx').on(t.kind, t.finishedAt)],
 );
+
+/**
+ * Append-only record of every purge (B9). A reinstall clears the tombstone on `installations`, never this; after a
+ * backup restore it lists the deletions to re-apply. IDs, dates and counts only: no names or content.
+ */
+export const installationPurges = pgTable(
+  'installation_purges',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    installationId: text('installation_id').notNull(),
+    githubInstallationId: bigint('github_installation_id', { mode: 'number' }).notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }).notNull(),
+    purgedAt: timestamp('purged_at', { withTimezone: true }).notNull(),
+    /** Opaque `repo_…` IDs whose data went with the tenant (mirrors and dead letters are cleaned by them). */
+    repoIds: jsonb('repo_ids').notNull(),
+    counts: jsonb('counts').notNull(),
+  },
+  (t) => [index('installation_purges_purged_at_idx').on(t.purgedAt)],
+);

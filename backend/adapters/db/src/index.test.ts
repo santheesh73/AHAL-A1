@@ -14,7 +14,9 @@ describe('@ahal/db', () => {
   it('defines the public tables', () => {
     expect(Object.keys(schema).sort()).toEqual([
       'auditLog',
+      'installationPurges',
       'installations',
+      'lifecycleRuns',
       'objectIndex',
       'sessions',
       'users',

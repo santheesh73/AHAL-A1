@@ -21,6 +21,7 @@ import {
   migrate,
   migrateAllTenants,
   purgeInstallation,
+  retiredRepoIds,
   PURGED_LOGIN,
   recordLifecycleRun,
   registerInstallation,
@@ -171,6 +172,23 @@ describe('data lifecycle against Postgres 16', () => {
     });
     const repos = await withTenant(client, inst.id, (tx) => tx.query('SELECT 1 FROM repos'));
     expect(repos.rowCount).toBe(0);
+    // The append-only purge record survives the reinstall (backup restores re-apply deletions from it).
+    expect(tomb!.repoIds.length).toBe(1);
+    const purges = await client.pool.query<{ installation_id: string; repo_ids: string[] }>(
+      'SELECT installation_id, repo_ids FROM installation_purges WHERE installation_id = $1',
+      [inst.id],
+    );
+    expect(purges.rows).toEqual([{ installation_id: inst.id, repo_ids: tomb!.repoIds }]);
+    // Reinstalled with the same repository: its mirror is live again, not retired.
+    expect(tomb!.repoIds).toEqual([REPO.id]);
+    await withTenant(client, inst.id, (tx) => addRepos(tx, [REPO]));
+    expect(await retiredRepoIds(client)).not.toContain(REPO.id);
+    // Kept while any live tenant still holds it (the other tenant does), retired once none does: here the other
+    // tenant is uninstalled (not yet purged), which retires its repositories too.
+    await withTenant(client, inst.id, (tx) => tx.query('DELETE FROM repos'));
+    expect(await retiredRepoIds(client)).not.toContain(REPO.id);
+    await scheduleDeletion(client, other.githubInstallationId);
+    expect(await retiredRepoIds(client)).toContain(REPO.id);
   });
 
   it('a reinstall that arrives before the purge wins; a request makes deletion due now', async () => {

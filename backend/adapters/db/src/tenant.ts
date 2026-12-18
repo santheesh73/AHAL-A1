@@ -126,6 +126,21 @@ export async function installationIdFor(
   return rows[0]?.id ?? null;
 }
 
+/**
+ * True when the installation is known and uninstalled (or deleted by an operator, possibly already purged): its jobs
+ * are skipped, not retried. False for a live one and for one not registered yet (whose jobs retry).
+ */
+export async function installationDeleted(
+  client: DbClient,
+  githubInstallationId: number,
+): Promise<boolean> {
+  const { rows } = await client.pool.query<{ deleted: boolean }>(
+    'SELECT deleted_at IS NOT NULL AS deleted FROM installations WHERE github_installation_id = $1',
+    [githubInstallationId],
+  );
+  return rows[0]?.deleted === true;
+}
+
 /** Live installations (not deleted), for per-tenant sweeps (B8 outcome sweep). Ordered by tenant ID. */
 export async function liveInstallations(
   client: DbClient,
