@@ -57,6 +57,12 @@ export interface AnalyzeRepoOptions extends Pick<
    * skipped. Must be the index of the resolved base commit.
    */
   baseIndexed?: IndexedRepo;
+  /**
+   * Called between stages (after the base index, the diff, the head index, impact and history) with the stage just
+   * done; throws to stop the analysis (B9: the job's wall-clock deadline). Parsing itself is bounded by
+   * `maxSourceBytes`, SCIP by `scipTimeoutMs`.
+   */
+  checkpoint?: (stage: string) => void;
 }
 
 export interface ReportOptions {
@@ -162,6 +168,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         ...(options.scipTimeoutMs ? { scipTimeoutMs: options.scipTimeoutMs } : {}),
         ...(options.maxSourceBytes === undefined ? {} : { maxSourceBytes: options.maxSourceBytes }),
       };
+      const checkpoint = options.checkpoint ?? (() => undefined);
       const base =
         options.baseIndexed ??
         (await indexRepo(baseTree, {
@@ -169,6 +176,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
           commitSha: baseSha,
           ...(options.install ? { install: true } : {}),
         }));
+      checkpoint('base index');
 
       t = now();
       const diffText = await diffU0(options.repo, baseSha, headSha);
@@ -178,11 +186,13 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
       if (diff.length === 0 && /^diff --git /m.test(diffText))
         throw new Error('the diff has file headers that could not be read');
       const diffMs = now() - t;
+      checkpoint('diff');
 
       const head = await indexChanged(headTree, changedSets(diff), base, {
         ...shared,
         commitSha: headSha,
       });
+      checkpoint('head index');
 
       t = now();
       const impact = computeImpact({
@@ -196,6 +206,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         },
       });
       const impactMs = now() - t;
+      checkpoint('impact');
 
       t = now();
       let report: BuildReportOutput | null = null;
@@ -203,6 +214,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         const r = options.report;
         const changedFiles = [...new Set(diff.flatMap((f) => [f.path, f.oldPath]))].sort();
         const mined = r.history ? await r.history({ baseSha, changedFiles }) : null;
+        checkpoint('history');
         const history = mined?.history ?? null;
         const m = r.meta ?? {};
         const local = localPredictionIds(r.repoFullName, baseSha, headSha);

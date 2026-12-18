@@ -106,7 +106,7 @@ const NO_LLM: LlmGate = createLlmGate({ provider: null, verify: () => null });
 export const DEFAULT_ANALYSIS_DEADLINE_MS = 8 * 60_000;
 export const DEFAULT_MAX_SOURCE_BYTES = 100_000_000;
 
-/** The analysis ran out of its wall-clock budget before it could start (B9). Not retried. */
+/** The analysis ran out of its wall-clock budget (B9): checked before and between its stages. Not retried. */
 export class AnalysisDeadlineError extends Error {
   override readonly name = 'AnalysisDeadlineError';
   constructor(readonly stage: string) {
@@ -426,6 +426,10 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
           Math.floor(remainingMs() - Math.min(60_000, deadlineMs / 4)),
         ),
         maxSourceBytes: deps.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES,
+        // The deadline between stages too (B9 review): an over-time head index or history read stops the analysis.
+        checkpoint: (stage) => {
+          if (remainingMs() <= 0) throw new AnalysisDeadlineError(stage);
+        },
         ...(cachedBase ? { baseIndexed: cachedBase } : {}),
         report: {
           repoFullName: data.repo.fullName,
