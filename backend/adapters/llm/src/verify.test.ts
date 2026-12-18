@@ -161,6 +161,8 @@ function fakeSet(seed: number, size: number): { sentence: string; kind: string }
     ['commit', () => `The regression was introduced in commit ${sha()}.`],
     ['url', () => `See https://example.com/${pick(SYLLABLES)} for details.`],
     ['number in backticks', () => `\`${num()}\` files changed.`],
+    ['mention', () => `Ask @${pick(SYLLABLES)}-team to review \`${real.fn}\`.`],
+    ['issue reference', () => `This repeats the bug fixed in #${1000 + Math.floor(r() * 9000)}.`],
   ];
   const out: { sentence: string; kind: string }[] = [];
   for (let i = 0; i < size; i++) {
@@ -171,16 +173,16 @@ function fakeSet(seed: number, size: number): { sentence: string; kind: string }
 }
 
 describe('verifySummaryAgainstGraph', () => {
-  const fakes = fakeSet(20261218, 360);
+  const fakes = fakeSet(20261218, 400);
 
-  it('drops 100 % of a seeded set of 360 fake symbols, paths and numbers', () => {
-    expect(new Set(fakes.map((f) => f.kind)).size).toBe(18);
+  it('drops 100 % of a seeded set of 400 fake symbols, paths and numbers', () => {
+    expect(new Set(fakes.map((f) => f.kind)).size).toBe(20);
     const kept = fakes.filter((f) => verifySummaryAgainstGraph(f.sentence, report, graph).summary);
     expect(kept).toEqual([]);
   });
 
   it('drops the fake sentence and keeps the true one in a mixed draft', () => {
-    for (const f of fakes.slice(0, 36)) {
+    for (const f of fakes.slice(0, 40)) {
       const draft = `The risk score is 48, a medium risk. ${f.sentence}`;
       const r = verifySummaryAgainstGraph(draft, report, graph);
       expect(r.summary?.text).toBe('The risk score is 48, a medium risk.');

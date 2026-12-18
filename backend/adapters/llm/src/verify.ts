@@ -10,7 +10,8 @@
 // - capitalised words that do not start the sentence (a bare `Invoice` may be a made-up class): the same sets, or a
 //   short list of ordinary words;
 // - numbers (digits, percentages, number words, ordinals): a number the report states;
-// - commit SHAs: a prefix of the base or head SHA; URLs: never (the report's links are not the model's to restate).
+// - commit SHAs: a prefix of the base or head SHA; URLs, @mentions and #123 references: never (the summary is
+//   rendered into the PR comment, where they would link or notify).
 //
 // It cannot check what a sentence says about a real entity ("has no tests" when it has one): the prompt carries the
 // facts and the sentence count is capped; the entity check is the guarantee (ADR 0020).
@@ -227,6 +228,9 @@ function checkNumber(n: number, allowed: Allowed): string | null {
 function unsupportedClaim(sentence: string, allowed: Allowed): string | null {
   if (sentence.length > MAX_SENTENCE_CHARS) return 'sentence too long';
   if (/https?:\/\/|www\./i.test(sentence)) return 'contains a URL';
+  // Rendered into the PR comment: an @mention would notify someone, #123 would link an issue or PR.
+  if (/(?:^|[^\w`])@[A-Za-z0-9][\w-]*/.test(sentence)) return 'mentions a user or team';
+  if (/(?:^|[^\w&`])#\d+/.test(sentence)) return 'references an issue or pull request';
 
   // Backticked claims, then the rest of the sentence without them.
   let rest = sentence;
