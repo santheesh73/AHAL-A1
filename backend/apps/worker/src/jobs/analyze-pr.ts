@@ -56,7 +56,7 @@ import {
   loadHistoryState,
 } from '@ahal/history';
 import { analyzeRepo, listFiles, storedBaseIndex, type IndexedRepo } from '@ahal/indexer';
-import { createLlmGate, summaryRequest, type LlmGate } from '@ahal/llm';
+import { createLlmGate, summaryRequest, verifySummaryAgainstGraph, type LlmGate } from '@ahal/llm';
 import type { Logger, WorkerMetrics } from '@ahal/observability';
 import {
   JOB_PAYLOADS,
@@ -96,8 +96,9 @@ export interface AnalyzePrDeps {
   /** Bytes of head source read per analysis (B9, default 100 MB); files past it give a `parse_timeout` warning. */
   maxSourceBytes?: number;
   /**
-   * The LLM gate (B9). Default: no provider, so every opted-in repository gets `disabled` and no summary; B10
-   * configures a provider and the verifier. The report ships whatever the gate decides.
+   * The LLM gate (B9). Default: no provider, so every opted-in repository gets `disabled` and no summary. B10:
+   * main.ts passes the Groq gate when configured; each call is verified against this analysis's report and graph
+   * (verifySummaryAgainstGraph). The report ships whatever the gate decides.
    */
   llm?: LlmGate;
   /**
@@ -107,8 +108,8 @@ export interface AnalyzePrDeps {
   weights?: WeightsResolver;
 }
 
-/** No provider until B10: the gate answers `disabled`, and nothing is ever sent. */
-const NO_LLM: LlmGate = createLlmGate({ provider: null, verify: () => null });
+/** No provider configured: the gate answers `disabled`, and nothing is ever sent. */
+const NO_LLM: LlmGate = createLlmGate({ provider: null });
 
 export const DEFAULT_ANALYSIS_DEADLINE_MS = 8 * 60_000;
 export const DEFAULT_MAX_SOURCE_BYTES = 100_000_000;
@@ -490,11 +491,19 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
       // (structural only), and never at the cost of the report: the gate does not throw.
       let llmTokens = 0;
       if (state.settings.llmSummary && !overBudget) {
-        const decision = await (deps.llm ?? NO_LLM).summarize(summaryRequest(report), {
-          enabled: true,
-          tokensPerMonth: state.settings.llmTokensPerMonth,
-          tokensThisMonth: await withTenant(db, tenant, (tx) => llmTokensThisMonth(tx, repoId, at)),
-        });
+        const verifyGraph = { ...built.graph, predictionId: id };
+        const decision = await (deps.llm ?? NO_LLM).summarize(
+          summaryRequest(report),
+          {
+            enabled: true,
+            tokensPerMonth: state.settings.llmTokensPerMonth,
+            tokensThisMonth: await withTenant(db, tenant, (tx) =>
+              llmTokensThisMonth(tx, repoId, at),
+            ),
+          },
+          // Hard rule 3: every sentence is checked against this report and its graph, or dropped.
+          (draft) => verifySummaryAgainstGraph(draft, report, verifyGraph).summary,
+        );
         deps.metrics?.llmRequests.inc({ result: decision.result });
         if (decision.result === 'over_budget') deps.metrics?.budgetExceeded.inc({ kind: 'llm' });
         if (decision.result === 'provider_down' || decision.result === 'error')

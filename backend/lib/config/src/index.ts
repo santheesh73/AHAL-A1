@@ -50,9 +50,12 @@ export const SECRET_VARS = [
   'METRICS_TOKEN',
   'DATABASE_URL',
   'REDIS_URL',
+  'GROQ_API_KEY',
 ] as const;
 
-/** A GitHub base URL: HTTPS only, except for localhost (tokens travel on it; the local fake GitHub is plain HTTP). */
+/**
+ * A base URL that carries a credential (GitHub, Groq): HTTPS only, except for localhost (local fakes are plain HTTP).
+ */
 const githubUrl = (def: string) =>
   z.preprocess(
     (v) => (v === '' || v === undefined ? def : v),
@@ -143,8 +146,39 @@ export const WorkerEnvSchema = z
     ),
     /** Bearer token for /metrics from outside the private network (same rule as the API's S04). */
     METRICS_TOKEN: optional(z.string().min(16, 'must be at least 16 characters')),
+    /**
+     * B10: the provider behind the LLM summary (off when unset). Only repositories with `llmSummary` on send
+     * anything, and only computed facts (paths, symbol names, numbers): docs/security-review.md.
+     */
+    LLM_PROVIDER: optional(z.enum(['groq'])),
+    /** Groq API key, or a file holding it (a mounted secret). Exactly one when LLM_PROVIDER=groq. */
+    GROQ_API_KEY: optional(z.string().min(8, 'must be at least 8 characters')),
+    GROQ_API_KEY_FILE: optional(z.string()),
+    /** The Groq model ID; no default (the operator chooses it). */
+    GROQ_MODEL: optional(z.string().regex(/^[\w./:-]+$/, 'must be a model ID')),
+    /** OpenAI-compatible base URL. HTTPS only, except for localhost (the key travels on it). */
+    GROQ_API_URL: githubUrl('https://api.groq.com/openai/v1'),
+    /** Per-call LLM timeout (ms); the request is aborted when it fires. */
+    LLM_TIMEOUT_MS: z.preprocess(
+      (v) => (v === '' || v === undefined ? 20_000 : v),
+      z.coerce.number().int().min(1_000).max(120_000),
+    ),
   })
   .superRefine((env, ctx) => {
+    if (env.LLM_PROVIDER === 'groq') {
+      if (env.GROQ_MODEL === undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GROQ_MODEL'],
+          message: 'is required when LLM_PROVIDER=groq',
+        });
+      if ((env.GROQ_API_KEY === undefined) === (env.GROQ_API_KEY_FILE === undefined))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GROQ_API_KEY'],
+          message: 'or GROQ_API_KEY_FILE (exactly one) is required when LLM_PROVIDER=groq',
+        });
+    }
     const set = [env.DATABASE_URL, env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY_PATH].filter(
       (v) => v !== undefined,
     ).length;

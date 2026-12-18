@@ -517,19 +517,26 @@ describe('GitHub App end to end (local)', () => {
     }
   });
 
-  it('LLM answering: the verified summary is stored and its tokens are charged to the month', async () => {
+  it('LLM answering: only the verified sentence is stored, and its tokens are charged to the month', async () => {
     const deps = h.githubApp.app.analyzePr;
     await h.setSettings({ llmSummary: true, budget: { llmTokensPerMonth: 10_000 } });
     const prompts: string[] = [];
+    let truth = '';
     deps.llm = createLlmGate({
       provider: {
         name: 'fake',
         complete: (req) => {
           prompts.push(req.prompt);
-          return Promise.resolve({ text: 'draft', inputTokens: 70, outputTokens: 30 });
+          const facts = JSON.parse(req.prompt) as { score: number; band: string };
+          truth = `The risk score is ${facts.score}, a ${facts.band} risk.`;
+          // One true sentence, one hallucinated symbol and path.
+          return Promise.resolve({
+            text: `${truth} It also breaks \`ledgerQuotaSync\` in src/billing/ledger.ts.`,
+            inputTokens: 70,
+            outputTokens: 30,
+          });
         },
       },
-      verify: () => ({ text: 'Risk is driven by the changed core module.', verified: true }),
     });
     try {
       const head = r.heads[4]!;
@@ -542,9 +549,8 @@ describe('GitHub App end to end (local)', () => {
           [pullRequestIdOf(repo.githubRepoId, LLM_OK_PR)],
         ),
       );
-      expect(rows.rows).toEqual([
-        { summary: { text: 'Risk is driven by the changed core module.', verified: true } },
-      ]);
+      expect(truth).not.toBe('');
+      expect(rows.rows).toEqual([{ summary: { text: truth, verified: true } }]);
       const usage = await withTenant(h.db, h.tenant, (tx) =>
         tx.query<{ llm: string }>('SELECT coalesce(sum(llm_tokens), 0) AS llm FROM repo_usage'),
       );

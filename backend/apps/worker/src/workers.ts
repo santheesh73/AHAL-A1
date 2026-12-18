@@ -53,7 +53,10 @@ function resultOf(value: unknown): JobResult {
  * installation). `installationId` or `event.installationId` in the payload.
  */
 export function jobInstallation(data: unknown): number | null {
-  const d = data as { installationId?: unknown; event?: { kind?: unknown; installationId?: unknown } } | null;
+  const d = data as {
+    installationId?: unknown;
+    event?: { kind?: unknown; installationId?: unknown };
+  } | null;
   if (d?.event?.kind === 'installation') return null;
   const id = d?.installationId ?? d?.event?.installationId;
   return typeof id === 'number' ? id : null;
@@ -144,9 +147,7 @@ export async function startWorkers(options: {
   const workers = names.map((name) => {
     const own = processors[name](logger) as Parameters<typeof createWorker>[1];
     const db = app?.analyzePr.db;
-    const processor = db
-      ? skipDeletedInstallations(own, (id) => installationDeleted(db, id))
-      : own;
+    const processor = db ? skipDeletedInstallations(own, (id) => installationDeleted(db, id)) : own;
     const worker = createWorker(name, processor, { connection, concurrency });
     worker.on('completed', (job, result) => {
       const r = resultOf(result);

@@ -1,4 +1,4 @@
-// Provider-neutral LLM types (no SDK here; one implementation per provider arrives in B10).
+// Provider-neutral LLM types (no SDK; B10's Groq provider is a plain HTTPS call).
 export interface LlmRequest {
   system: string;
   prompt: string;
@@ -11,8 +11,9 @@ export interface LlmResponse {
   outputTokens: number;
 }
 
-/** Provider-neutral interface; one implementation per provider SDK, selected by config (B10). */
+/** Provider-neutral interface; one implementation per provider, selected by config (B10: groq). */
 export interface LlmProvider {
   readonly name: string;
-  complete(request: LlmRequest): Promise<LlmResponse>;
+  /** `signal` aborts the call when the gate's timeout fires (B10): the request must not outlive it. */
+  complete(request: LlmRequest, signal?: AbortSignal): Promise<LlmResponse>;
 }

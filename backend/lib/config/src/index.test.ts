@@ -96,4 +96,35 @@ describe('loadWorkerConfig', () => {
       ConfigError,
     );
   });
+
+  it('LLM provider: off by default; groq needs a model and exactly one key source, over https', () => {
+    const w = { REDIS_URL: 'redis://x' };
+    expect(loadWorkerConfig(w)).toMatchObject({
+      GROQ_API_URL: 'https://api.groq.com/openai/v1',
+      LLM_TIMEOUT_MS: 20_000,
+    });
+    expect(loadWorkerConfig(w).LLM_PROVIDER).toBeUndefined();
+    const groq = {
+      ...w,
+      LLM_PROVIDER: 'groq',
+      GROQ_MODEL: 'some-model',
+      GROQ_API_KEY: 'k'.repeat(20),
+    };
+    expect(loadWorkerConfig(groq).GROQ_MODEL).toBe('some-model');
+    expect(() => loadWorkerConfig({ ...groq, GROQ_MODEL: '' })).toThrow(/GROQ_MODEL is required/);
+    expect(() => loadWorkerConfig({ ...groq, GROQ_API_KEY: '' })).toThrow(/GROQ_API_KEY_FILE/);
+    expect(() => loadWorkerConfig({ ...groq, GROQ_API_KEY_FILE: '/run/key' })).toThrow(
+      /exactly one/,
+    );
+    expect(() => loadWorkerConfig({ ...groq, GROQ_API_URL: 'http://groq.example.com' })).toThrow(
+      /https/,
+    );
+    expect(() => loadWorkerConfig({ ...w, LLM_PROVIDER: 'other' })).toThrow(ConfigError);
+    // The key never appears in an error.
+    try {
+      loadWorkerConfig({ ...groq, GROQ_API_KEY: 'secret-1', GROQ_MODEL: '' });
+    } catch (e) {
+      expect(String(e)).not.toContain('secret-1');
+    }
+  });
 });

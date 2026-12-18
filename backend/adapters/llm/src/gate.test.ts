@@ -101,6 +101,34 @@ describe('LLM gate', () => {
     expect(breaker.state).toBe('closed');
   });
 
+  it('a per-call verifier overrides the default; without either nothing is kept', async () => {
+    const answer = provider(() =>
+      Promise.resolve({ text: 'draft', inputTokens: 1, outputTokens: 1 }),
+    );
+    const gate = createLlmGate({ provider: answer, verify: () => null });
+    const perCall = vi.fn(() => verified);
+    expect(await gate.summarize(request, budget, perCall)).toMatchObject({ summary: verified });
+    expect(perCall).toHaveBeenCalledWith('draft');
+    expect(await createLlmGate({ provider: answer }).summarize(request, budget)).toMatchObject({
+      result: 'ok',
+      summary: null,
+      tokens: 2,
+    });
+  });
+
+  it('a timeout aborts the request it gave up on', async () => {
+    let signal: AbortSignal | undefined;
+    const gate = createLlmGate({
+      provider: provider((_req, s) => {
+        signal = s;
+        return new Promise(() => undefined);
+      }),
+      timeoutMs: 5,
+    });
+    expect((await gate.summarize(request, budget)).result).toBe('error');
+    expect(signal?.aborted).toBe(true);
+  });
+
   it('lets one trial call through while half-open', () => {
     let t = 0;
     const breaker = new CircuitBreaker({ failures: 1, openMs: 10, now: () => t });

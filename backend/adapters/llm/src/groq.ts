@@ -1,0 +1,87 @@
+// The Groq provider (B10, ADR 0020): Groq's OpenAI-compatible chat completions endpoint over plain HTTPS. No SDK and
+// no new dependency. The key is sent only in the Authorization header and never appears in errors or logs (they
+// name the status, not the request).
+import type { LlmProvider, LlmRequest, LlmResponse } from './types.js';
+
+export interface GroqOptions {
+  apiKey: string;
+  /** Model ID, chosen by the operator (GROQ_MODEL): no default. */
+  model: string;
+  /** OpenAI-compatible base URL, default https://api.groq.com/openai/v1. */
+  baseUrl?: string;
+  fetch?: typeof fetch;
+}
+
+export class GroqError extends Error {
+  override readonly name = 'GroqError';
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+  }
+}
+
+interface ChatCompletion {
+  choices?: { message?: { content?: unknown } }[];
+  usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
+}
+
+const tokens = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+
+export function groqProvider(options: GroqOptions): LlmProvider {
+  if (!options.apiKey) throw new Error('groq: an API key is required');
+  if (!options.model) throw new Error('groq: a model ID is required (GROQ_MODEL)');
+  const url = `${(options.baseUrl ?? 'https://api.groq.com/openai/v1').replace(/\/+$/, '')}/chat/completions`;
+  const doFetch = options.fetch ?? fetch;
+  return {
+    name: 'groq',
+    async complete(request: LlmRequest, signal?: AbortSignal): Promise<LlmResponse> {
+      let res: Response;
+      try {
+        res = await doFetch(url, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${options.apiKey}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: options.model,
+            temperature: 0,
+            max_tokens: request.maxTokens,
+            messages: [
+              { role: 'system', content: request.system },
+              { role: 'user', content: request.prompt },
+            ],
+          }),
+          ...(signal ? { signal } : {}),
+        });
+      } catch (e) {
+        throw new GroqError(
+          signal?.aborted ? 'groq: request aborted' : `groq: request failed (${(e as Error).name})`,
+          null,
+        );
+      }
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined);
+        // 429 (rate limit) and 5xx count as provider failures for the breaker, like any non-2xx.
+        throw new GroqError(`groq: HTTP ${res.status}`, res.status);
+      }
+      let body: ChatCompletion;
+      try {
+        body = (await res.json()) as ChatCompletion;
+      } catch {
+        throw new GroqError('groq: response is not JSON', res.status);
+      }
+      const content = body.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || content.trim() === '')
+        throw new GroqError('groq: response has no message content', res.status);
+      return {
+        text: content,
+        inputTokens: tokens(body.usage?.prompt_tokens),
+        outputTokens: tokens(body.usage?.completion_tokens),
+      };
+    },
+  };
+}

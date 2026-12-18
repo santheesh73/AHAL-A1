@@ -21,8 +21,8 @@ describe('skipDeletedInstallations (B9 review)', () => {
     });
     expect(own).not.toHaveBeenCalled();
     expect(await run({ data: { installationId: 8 } } as Job)).toEqual({ status: 'completed' });
-    expect(await run({ data: { event: { kind: 'installation', installationId: 9 } } } as Job)).toEqual(
-      { status: 'completed' },
-    );
+    expect(
+      await run({ data: { event: { kind: 'installation', installationId: 9 } } } as Job),
+    ).toEqual({ status: 'completed' });
   });
 });

@@ -35,7 +35,7 @@ export interface GithubAppOptions {
   /** Analysis knobs (tests: `scip: false`). */
   analyze?: Pick<
     AnalyzePrDeps,
-    'scip' | 'baseCacheSize' | 'dashboardUrl' | 'now' | 'deadlineMs' | 'maxSourceBytes'
+    'scip' | 'baseCacheSize' | 'dashboardUrl' | 'now' | 'deadlineMs' | 'maxSourceBytes' | 'llm'
   >;
   fetch?: typeof fetch;
   /** The outcome tracker's clock (tests advance it past a window's 14 days). */

@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { ConfigError, loadWorkerConfig } from '@ahal/config';
+import { createLlmGate, groqProvider } from '@ahal/llm';
 import { createLogger, createWorkerMetrics, initTelemetry } from '@ahal/observability';
 import { createDeadLetterQueue, createRedisConnection } from '@ahal/queues';
 
@@ -36,6 +37,21 @@ const telemetry = await initTelemetry({
 });
 const connection = createRedisConnection(config.REDIS_URL);
 const metrics = createWorkerMetrics();
+// B10: the LLM summary's provider (off unless LLM_PROVIDER is set; each repository also opts in with llmSummary).
+// The verifier is bound per analysis to that report and graph (analyze-pr).
+const llm =
+  config.LLM_PROVIDER === 'groq'
+    ? createLlmGate({
+        provider: groqProvider({
+          apiKey: (
+            config.GROQ_API_KEY ?? (await readFile(config.GROQ_API_KEY_FILE!, 'utf8'))
+          ).trim(),
+          model: config.GROQ_MODEL!,
+          baseUrl: config.GROQ_API_URL,
+        }),
+        timeoutMs: config.LLM_TIMEOUT_MS,
+      })
+    : undefined;
 // The GitHub App pipeline (B6) runs when the database and App credentials are configured (validated together).
 const githubApp =
   config.DATABASE_URL && config.GITHUB_APP_ID && config.GITHUB_APP_PRIVATE_KEY_PATH
@@ -49,6 +65,7 @@ const githubApp =
         analyze: {
           deadlineMs: config.ANALYSIS_DEADLINE_MS,
           maxSourceBytes: config.ANALYSIS_MAX_SOURCE_BYTES,
+          ...(llm ? { llm } : {}),
         },
         ...(config.AHAL_WORKDIR ? { workdir: config.AHAL_WORKDIR } : {}),
       })

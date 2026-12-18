@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "LLM provider adapter and graph verifier (no SDK until B10).",
+  "description": "LLM gate, Groq provider (plain HTTPS, no SDK) and the summary verifier.",
   "exports": {
     ".": {
       "@ahal/source": "./src/index.ts",

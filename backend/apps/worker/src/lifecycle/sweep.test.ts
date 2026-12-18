@@ -20,9 +20,9 @@ vi.mock('@ahal/db', () => ({
     failDue
       ? Promise.reject(new Error('db blip'))
       : Promise.resolve([
-      { id: 'inst_GONE', githubInstallationId: 9 },
-      { id: 'inst_BACK', githubInstallationId: 8 },
-      ]),
+          { id: 'inst_GONE', githubInstallationId: 9 },
+          { id: 'inst_BACK', githubInstallationId: 8 },
+        ]),
   retiredRepoIds: () => Promise.resolve(['repo_OLD1', 'repo_OLD2']),
   purgeInstallation: (_db: unknown, id: string) =>
     Promise.resolve(
@@ -54,9 +54,8 @@ vi.mock('@ahal/db', () => ({
   },
 }));
 
-const { lifecycleSweepOnce, pruneMirrors, seedLifecycleGauge, LIFECYCLE_SWEEP_LOCK } = await import(
-  './sweep.js'
-);
+const { lifecycleSweepOnce, pruneMirrors, seedLifecycleGauge, LIFECYCLE_SWEEP_LOCK } =
+  await import('./sweep.js');
 
 function fakeRedis(): Redis {
   const keys = new Set<string>();

@@ -1,7 +1,7 @@
 // The LLM gate (B9): every LLM call goes through it. It never throws into an analysis — a report always ships, with
 // or without a summary. Guards, in order: the repo's opt-in and provider, its monthly token budget, a circuit
-// breaker on the provider, and a per-call timeout. The draft is kept only through `verify` (hard rule 3), which
-// B10 implements with verifySummaryAgainstGraph.
+// breaker on the provider, and a per-call timeout that aborts the request. The draft is kept only through `verify`
+// (hard rule 3): the caller passes verifySummaryAgainstGraph bound to this report and graph (B10).
 import type { PredictionReport, PredictionSummary } from '@ahal/contracts';
 
 import type { LlmProvider, LlmRequest, LlmResponse } from './types.js';
@@ -85,15 +85,25 @@ export class CircuitBreaker {
 export interface LlmGateOptions {
   /** null until a provider is configured (B10: stop and ask which one before adding its SDK). */
   provider: LlmProvider | null;
-  /** Keeps only verified sentences (hard rule 3); null when nothing survives. */
-  verify: (draft: string) => PredictionSummary | null;
+  /**
+   * Default verifier, used when a call passes none. Keeps only verified sentences (hard rule 3); null when nothing
+   * survives. Omitted → a call without a verifier keeps nothing.
+   */
+  verify?: SummaryVerifier;
   breaker?: CircuitBreaker;
   /** Per-call timeout (default 20 s). */
   timeoutMs?: number;
 }
 
+export type SummaryVerifier = (draft: string) => PredictionSummary | null;
+
 export interface LlmGate {
-  summarize(request: LlmRequest, budget: LlmBudget): Promise<LlmGateDecision>;
+  /** `verify` checks this draft against this report's graph; it overrides the gate's default. */
+  summarize(
+    request: LlmRequest,
+    budget: LlmBudget,
+    verify?: SummaryVerifier,
+  ): Promise<LlmGateDecision>;
 }
 
 const none = (result: LlmGateResult, tokens = 0): LlmGateDecision => ({
@@ -106,7 +116,8 @@ export function createLlmGate(options: LlmGateOptions): LlmGate {
   const breaker = options.breaker ?? new CircuitBreaker();
   const timeoutMs = options.timeoutMs ?? 20_000;
   return {
-    async summarize(request, budget) {
+    async summarize(request, budget, verify) {
+      const check = verify ?? options.verify ?? (() => null);
       const provider = options.provider;
       if (!provider || !budget.enabled) return none('disabled');
       if (budget.tokensThisMonth + request.maxTokens > budget.tokensPerMonth)
@@ -114,11 +125,15 @@ export function createLlmGate(options: LlmGateOptions): LlmGate {
       if (!breaker.tryAcquire()) return none('provider_down');
       let response: LlmResponse;
       let timer: NodeJS.Timeout | undefined;
+      const abort = new AbortController();
       try {
         response = await Promise.race([
-          provider.complete(request),
+          provider.complete(request, abort.signal),
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('LLM call timed out')), timeoutMs);
+            timer = setTimeout(() => {
+              abort.abort(new Error('LLM call timed out'));
+              reject(new Error('LLM call timed out'));
+            }, timeoutMs);
           }),
         ]);
       } catch {
@@ -131,7 +146,7 @@ export function createLlmGate(options: LlmGateOptions): LlmGate {
       const tokens = Math.max(0, response.inputTokens) + Math.max(0, response.outputTokens);
       let summary: PredictionSummary | null;
       try {
-        summary = options.verify(response.text);
+        summary = check(response.text);
       } catch {
         summary = null; // a verifier failure drops the draft, never the report
       }
@@ -143,23 +158,53 @@ export function createLlmGate(options: LlmGateOptions): LlmGate {
 /** Tokens a summary may use (output); the gate checks the budget against it before calling. */
 export const SUMMARY_MAX_TOKENS = 400;
 
+/** Items named in the prompt: the top of the ranking (the verifier allows every reported item). */
+export const SUMMARY_ITEMS = 10;
+
+const shortName = (symbol: string): string => {
+  const hash = symbol.indexOf('#');
+  return hash < 0 ? symbol : symbol.slice(hash + 1);
+};
+
 /**
- * The summary request: computed report facts only, never source code (kickoff B10). B10 refines the wording; the
- * shape of what is sent is fixed here so the gate can be budgeted and tested now.
+ * The summary request (B10): computed report facts only, never source code. What leaves AHAL: the score and band,
+ * each term's explanation, the top items' names, paths, kinds and depths, test-selection counts and warning codes.
+ * The model is asked to backtick every code name so the verifier sees each one.
  */
 export function summaryRequest(report: PredictionReport): LlmRequest {
   const facts = {
     score: report.risk.score,
     band: report.risk.band,
-    terms: report.risk.terms.map((t) => ({ name: t.name, contribution: t.contribution })),
-    itemsTotal: report.itemsTotal,
-    items: report.items.slice(0, 10).map((i) => ({ rank: i.rank, id: i.id })),
+    terms: report.risk.terms.map((t) => ({
+      name: t.name,
+      points: t.contribution,
+      explanation: t.explanation,
+    })),
+    affectedTotal: report.itemsTotal,
+    topItems: report.items.slice(0, SUMMARY_ITEMS).map((i) => ({
+      rank: i.rank,
+      name: shortName(i.ref.symbol),
+      file: i.ref.file,
+      kind: i.kind,
+      depth: i.depth,
+      changed: i.isChanged,
+      publicSurface: i.isPublicSurface,
+    })),
+    untestedChanged: report.testGaps.length,
+    tests: {
+      selected: report.tests.selectedCount,
+      totalFiles: report.tests.totalTestFiles,
+      estMinutesSaved: report.tests.estMinutesSaved,
+    },
+    unresolvedCalls: report.unresolved.count,
     warnings: report.warnings.map((w) => w.code),
   };
   return {
     system:
-      'Summarise this pull-request risk report in at most three sentences. Use only the facts given; name no ' +
-      'symbol, file or number that is not in them.',
+      'You summarise a pull-request risk report for a code reviewer in at most three short sentences. Use only ' +
+      'the facts in the JSON you are given: name no symbol, file, test or number that is not in it, and do not ' +
+      'guess about code you cannot see. Wrap every symbol and file name in backticks. Write numbers as digits. ' +
+      'No links, no lists, no headings.',
     prompt: JSON.stringify(facts),
     maxTokens: SUMMARY_MAX_TOKENS,
   };
