@@ -17,6 +17,7 @@ import {
 } from '@ahal/contracts';
 import {
   addComputeMs,
+  activeWeights,
   analysisOf,
   commentIdOf,
   computeMsThisMonth,
@@ -65,6 +66,7 @@ import {
   type Redis,
 } from '@ahal/queues';
 
+import { cachedWeightsResolver, type WeightsResolver } from '../calibration/weights.js';
 import type { Mirrors } from '../github/mirror.js';
 import { stubProcessor } from './stub.js';
 
@@ -98,6 +100,11 @@ export interface AnalyzePrDeps {
    * configures a provider and the verifier. The report ships whatever the gate decides.
    */
   llm?: LlmGate;
+  /**
+   * Published risk weights for a repository (B10): default the cached `calibration_runs` lookup. Null → the hand-set
+   * v0 weights. A lookup error fails the job (retried): scoring with other weights than published would be a guess.
+   */
+  weights?: WeightsResolver;
 }
 
 /** No provider until B10: the gate answers `disabled`, and nothing is ever sent. */
@@ -258,6 +265,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
   const baseCache = new Lru<IndexedRepo>(deps.baseCacheSize ?? 4);
   const now = deps.now ?? (() => new Date());
   const scipEnabled = deps.scip ?? true;
+  const defaultWeights = cachedWeightsResolver((name) => activeWeights(deps.db, name));
 
   return async (job: Job<JobPayload<'analyze-pr'>>): Promise<AnalyzePrResult> => {
     const data = JOB_PAYLOADS['analyze-pr'].parse(job.data);
@@ -415,6 +423,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         }
       }
       if (remainingMs() <= 0) throw new AnalysisDeadlineError('base load');
+      const weights = await (deps.weights ?? defaultWeights)(data.repo.fullName);
       const result = await analyzeRepo({
         repo: path,
         base,
@@ -434,6 +443,7 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         report: {
           repoFullName: data.repo.fullName,
           prNumber,
+          ...(weights ? { weights } : {}),
           // Hard rule 5: history strictly before the base commit, from the B3 store. None before the first backfill
           // (tier low_history) or under 500 commits (structural only).
           history: ({ baseSha, changedFiles }) =>

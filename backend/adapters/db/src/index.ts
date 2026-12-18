@@ -8,3 +8,4 @@ export * from './dashboard-store.js';
 export * from './session-store.js';
 export * from './outcome-store.js';
 export * from './lifecycle-store.js';
+export * from './calibration-store.js';

@@ -1,5 +1,6 @@
 // The `ahal` CLI. `analyze` and `index` are B2 (`analyze` prints the B4 prediction report), `history` is B3 and
-// `backtest` is B5, `outcomes export` is B8, operator commands (`dlq`, `data delete`, `reprocess`) are B9.
+// `backtest` is B5, `outcomes export` is B8, operator commands (`dlq`, `data delete`, `reprocess`) are B9,
+// `calibration` is B10.
 import { readFile, writeFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
@@ -15,6 +16,11 @@ import type {
 
 import { loadBacktestDeps } from './backtest-deps.js';
 import { addBacktestCommand, type BacktestDeps } from './backtest.js';
+import {
+  addCalibrationCommands,
+  loadCalibrationDeps,
+  type CalibrationDeps,
+} from './calibration.js';
 import { addHistoryCommands, loadHistoryDeps, readMined, type HistoryDeps } from './history.js';
 import { addOpsCommands, loadOpsDeps, type OpsDeps } from './ops.js';
 import { addOutcomesCommands, loadOutcomesDeps, type OutcomesDeps } from './outcomes.js';
@@ -46,6 +52,8 @@ export interface Deps {
   outcomes: () => Promise<OutcomesDeps>;
   /** Operator commands (B9: `dlq`), loaded on first use. */
   ops: () => Promise<OpsDeps>;
+  /** `calibration …` (B10), loaded on first use. */
+  calibration: () => Promise<CalibrationDeps>;
 }
 
 /** Loads the indexer lazily so `ahal --help` does not pay for the wasm runtime and git tooling. */
@@ -64,6 +72,7 @@ export const defaultDeps: Deps = {
   backtest: loadBacktestDeps,
   outcomes: loadOutcomesDeps,
   ops: loadOpsDeps,
+  calibration: loadCalibrationDeps,
 };
 
 const INSTALL_WARNING =
@@ -223,5 +232,7 @@ export function buildProgram(version: string, io: Io, deps: Deps = defaultDeps):
   addOutcomesCommands(program, io, deps.outcomes, FAILURE_EXIT_CODE);
 
   addOpsCommands(program, io, deps.ops, FAILURE_EXIT_CODE);
+
+  addCalibrationCommands(program, io, deps.calibration, FAILURE_EXIT_CODE);
   return program;
 }

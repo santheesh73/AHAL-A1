@@ -5,11 +5,14 @@ import {
   bigint,
   bigserial,
   boolean,
+  doublePrecision,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const installations = pgTable('installations', {
@@ -142,4 +145,46 @@ export const installationPurges = pgTable(
     counts: jsonb('counts').notNull(),
   },
   (t) => [index('installation_purges_purged_at_idx').on(t.purgedAt)],
+);
+
+/**
+ * Published risk weights (B10, ADR 0020), written by `ahal calibration publish` from `ahal-calibration fit` output.
+ * Scope 'pooled' (repo_key null) or 'repo' (repo_key = owner/name: benchmark repos have no `repo_…` ID). At most one
+ * active row per scope and key. Numbers and repository names only: no source, no labels per PR.
+ */
+export const calibrationRuns = pgTable(
+  'calibration_runs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    version: text('version').notNull(),
+    /** 'pooled' | 'repo' */
+    scope: text('scope').notNull(),
+    repoKey: text('repo_key'),
+    intercept: doublePrecision('intercept').notNull(),
+    /** term name → weight. */
+    terms: jsonb('terms').notNull(),
+    /** Held-out expected calibration error; null when there were too few held-out rows. */
+    ece: doublePrecision('ece'),
+    /** [lo, hi] bootstrap interval for ece, or null. */
+    eceInterval: jsonb('ece_interval'),
+    /** Held-out reliability bins: {meanPredicted, observedRate, n}[]. */
+    reliability: jsonb('reliability').notNull(),
+    fitN: integer('fit_n').notNull(),
+    heldOutN: integer('held_out_n').notNull(),
+    positives: integer('positives').notNull(),
+    /** ece <= 0.05 with a published curve. */
+    calibrated: boolean('calibrated').notNull(),
+    active: boolean('active').notNull().default(false),
+    /** sha256 of the canonical input rows. */
+    inputDigest: text('input_digest').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [
+    uniqueIndex('calibration_runs_version_idx').on(t.version),
+    uniqueIndex('calibration_runs_active_idx')
+      .on(t.scope, sql`coalesce(${t.repoKey}, '')`)
+      .where(sql`${t.active}`),
+  ],
 );

@@ -129,6 +129,7 @@ function run(args: string[], overrides: Partial<Deps> = {}) {
     backtest: () => Promise.reject(new Error('backtest deps not used here')),
     outcomes: () => Promise.reject(new Error('outcomes deps not used here')),
     ops: () => Promise.reject(new Error('ops deps not used here')),
+    calibration: () => Promise.reject(new Error('calibration deps not used here')),
     ...overrides,
   };
   const program = buildProgram(
@@ -175,6 +176,73 @@ describe('ahal CLI', () => {
       code: FAILURE_EXIT_CODE,
       err: ['error: outcomes deps not used here'],
     });
+  });
+
+  it('calibration publish maps benchmark names to owner/name and reports each version', async () => {
+    const publish = vi.fn((_file: unknown, o: { repoKey: (r: string) => string }) => {
+      expect(o.repoKey('trpc')).toBe('trpc/trpc');
+      expect(o.repoKey('acme/app')).toBe('acme/app');
+      expect(() => o.repoKey('nope')).toThrow(/neither/);
+      return Promise.resolve({
+        inserted: ['pooled-1'],
+        existing: ['repo-trpc-1'],
+        activated: ['pooled-1', 'repo-trpc-1'],
+      });
+    });
+    const files: Record<string, string> = {
+      'w.json': '{"v":1}',
+      'evaluation/repos.yaml': `repos:\n  - name: trpc\n    url: https://github.com/trpc/trpc\n    commit: ${'a'.repeat(40)}\n`,
+    };
+    const r = await run(['calibration', 'publish', '--in', 'w.json', '--activate'], {
+      calibration: () =>
+        Promise.resolve({
+          publish,
+          list: vi.fn(),
+          activate: vi.fn(),
+          readFile: (p: string) =>
+            p in files ? Promise.resolve(files[p]!) : Promise.reject(new Error(`no ${p}`)),
+        }),
+    });
+    expect(r).toMatchObject({
+      code: 0,
+      out: [
+        'published pooled-1',
+        'already published repo-trpc-1',
+        'active pooled-1',
+        'active repo-trpc-1',
+      ],
+    });
+    expect(publish).toHaveBeenCalledWith({ v: 1 }, expect.objectContaining({ activate: true }));
+  });
+
+  it('calibration list marks the active rows', async () => {
+    const run1 = {
+      version: 'pooled-1',
+      scope: 'pooled' as const,
+      repoKey: null,
+      intercept: -1,
+      terms: {} as never,
+      ece: 0.031,
+      calibrated: true,
+      active: true,
+      fitN: 10,
+      heldOutN: 60,
+      positives: 20,
+      inputDigest: 'x',
+      createdAt: '2026-12-18T00:00:00.000Z',
+    };
+    const r = await run(['calibration', 'list'], {
+      calibration: () =>
+        Promise.resolve({
+          publish: vi.fn(),
+          list: () => Promise.resolve([run1]),
+          activate: vi.fn(),
+          readFile: vi.fn(),
+        }),
+    });
+    expect(r.out).toEqual([
+      '*  pooled-1  pooled  ece 3.1 %  held-out 60  calibrated  2026-12-18T00:00:00.000Z',
+    ]);
   });
 
   it('backtest requires a clone and a mined history file', async () => {

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pullRequestIdOf } from '@ahal/contracts';
-import { withTenant } from '@ahal/db';
+import { activeWeights, publishCalibration, withTenant } from '@ahal/db';
 import { createLlmGate } from '@ahal/llm';
 import { createDeadLetterQueue, DeadLetterSchema } from '@ahal/queues';
 
@@ -32,6 +32,7 @@ const BUDGET_PR = 12;
 const COMPUTE_PR = 13;
 const LLM_DOWN_PR = 14;
 const LLM_OK_PR = 15;
+const WEIGHTS_PR = 16;
 const WAIT = 60_000;
 
 /** A small TypeScript repository with history, and a PR branch of five pushes. */
@@ -555,6 +556,61 @@ describe('GitHub App end to end (local)', () => {
       delete deps.llm;
       await h.setSettings({});
       await withTenant(h.db, h.tenant, (tx) => tx.query('DELETE FROM repo_usage'));
+    }
+  });
+
+  it('published weights: the analysis scores with the active version and reports it calibrated', async () => {
+    const deps = h.githubApp.app.analyzePr;
+    // The default resolver caches for 5 minutes; read the table on every job here.
+    deps.weights = (name) => activeWeights(h.db, name);
+    const terms = {
+      fan_in: 0,
+      depth: 0,
+      public_surface: 0,
+      test_gap: 0,
+      history: 0,
+      uncertainty: 0,
+      size: 0,
+    };
+    const bins = [{ lower: 0, upper: 1, n: 60, meanPredicted: 0.12, observed: 0.12 }];
+    const weight = (scope: 'pooled' | 'repo', version: string, ece: number) => ({
+      scope,
+      repo: scope === 'repo' ? 'acme/widgets' : null,
+      version,
+      intercept: -2,
+      terms: { ...terms, size: 0.5 },
+      calibrated: true,
+      ece,
+      eceInterval: [0, ece * 2],
+      reliability: bins,
+      n: { fit: 140, evaluation: 60 },
+      positives: { fit: 20, evaluation: 7 },
+    });
+    try {
+      await publishCalibration(
+        h.db,
+        {
+          v: 1,
+          input: { rows: 200, sha256: 'c'.repeat(64) },
+          weights: [weight('pooled', 'pooled-e2e', 0.2), weight('repo', 'repo-widgets-e2e', 0.02)],
+        },
+        { repoKey: (x) => x, activate: true },
+      );
+      expect(await push(WEIGHTS_PR, 65, r.heads[3]!, 'opened')).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+      const rows = await withTenant(h.db, h.tenant, (tx) =>
+        tx.query<{ risk: { weightsVersion: string; calibrated: boolean } }>(
+          `SELECT p.report->'risk' AS risk FROM analyses a JOIN predictions p ON p.id = a.prediction_id
+           WHERE a.pr_id = $1`,
+          [pullRequestIdOf(repo.githubRepoId, WEIGHTS_PR)],
+        ),
+      );
+      expect(rows.rows.map((x) => [x.risk.weightsVersion, x.risk.calibrated])).toEqual([
+        ['repo-widgets-e2e', true],
+      ]);
+    } finally {
+      delete deps.weights;
+      await h.db.pool.query('DELETE FROM calibration_runs');
     }
   });
 });
