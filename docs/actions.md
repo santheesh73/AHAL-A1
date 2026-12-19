@@ -44,7 +44,12 @@ jobs:
 ```
 
 **Uploads** carry only repository-relative paths and line ranges, never source. Uploads from any other branch, or
-from a PR, are refused (409).
+from a PR event (including `pull_request_target`), are refused (409). Only `push`, `schedule` and
+`workflow_dispatch` runs on the default branch can upload.
+
+**Incomplete runs are not uploaded,** so a broken night keeps the previous coverage in use. That covers a run that
+recorded nothing, more than half of its test files failing, or one that hit `timeout-minutes`. The step reports
+`status=skipped` with the reason.
 
 **The step is advisory.** A failing test file is skipped and counted, and an upload failure is a warning.
 
@@ -66,7 +71,9 @@ jobs:
         id: ahal
         with: { api-url: https://api.ahal.example } # optional: wait-seconds (300), poll-seconds (10)
       - if: steps.ahal.outputs.mode == 'selected'
-        run: npx vitest run ${{ steps.ahal.outputs.files }}
+        # Through env, never spliced into the script: file names are data, not shell.
+        env: { FILES: '${{ steps.ahal.outputs.files-json }}' }
+        run: node -e 'const f = JSON.parse(process.env.FILES); require("child_process").execFileSync("npx", ["vitest", "run", ...f], { stdio: "inherit" })'
       - if: steps.ahal.outputs.mode != 'selected'
         run: npx vitest run
 ```
