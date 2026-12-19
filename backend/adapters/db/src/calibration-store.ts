@@ -131,8 +131,10 @@ export const isCalibrated = (w: CalibrationWeight): boolean =>
 export interface PublishOptions {
   /** Maps a weights entry's `repo` (benchmark name or owner/name) to the owner/name the worker looks up. */
   repoKey: (repo: string) => string;
-  /** Make every published entry the active one for its scope and key. */
+  /** Make every published calibrated entry the active one for its scope and key. */
   activate: boolean;
+  /** Also activate entries that missed the calibration bar (ECE target, held-out size). Off by default. */
+  allowUncalibrated?: boolean;
 }
 
 export interface PublishResult {
@@ -140,6 +142,8 @@ export interface PublishResult {
   /** Versions already present (same version = same input digest and scope, so the same weights). */
   existing: string[];
   activated: string[];
+  /** With `activate`: entries left inactive because they are not calibrated (see `allowUncalibrated`). */
+  notActivated: string[];
 }
 
 /** Publish every entry of a weights file in one transaction. Idempotent by version. */
@@ -149,7 +153,7 @@ export async function publishCalibration(
   options: PublishOptions,
 ): Promise<PublishResult> {
   const doc = CalibrationFileSchema.parse(file);
-  const result: PublishResult = { inserted: [], existing: [], activated: [] };
+  const result: PublishResult = { inserted: [], existing: [], activated: [], notActivated: [] };
   const tx = await client.pool.connect();
   try {
     await tx.query('BEGIN');
@@ -204,8 +208,10 @@ export async function publishCalibration(
         result.existing.push(w.version);
       }
       if (options.activate) {
-        await activate(tx, w.version);
-        result.activated.push(w.version);
+        if (isCalibrated(w) || options.allowUncalibrated === true) {
+          await activate(tx, w.version, true);
+          result.activated.push(w.version);
+        } else result.notActivated.push(w.version);
       }
     }
     await tx.query('COMMIT');
@@ -220,13 +226,20 @@ export async function publishCalibration(
 
 type Queryable = Pick<DbClient['pool'], 'query'>;
 
-async function activate(q: Queryable, version: string): Promise<void> {
-  const { rows } = await q.query<{ scope: string; repo_key: string | null }>(
-    'SELECT scope, repo_key FROM calibration_runs WHERE version = $1',
+async function activate(q: Queryable, version: string, allowUncalibrated: boolean): Promise<void> {
+  const { rows } = await q.query<{ scope: string; repo_key: string | null; calibrated: boolean }>(
+    'SELECT scope, repo_key, calibrated FROM calibration_runs WHERE version = $1',
     [version],
   );
   const row = rows[0];
   if (row === undefined) throw new Error(`unknown calibration version ${version}`);
+  // Uncalibrated weights replace the hand-set v0 weights for every repository they cover, so it takes a deliberate
+  // choice: the worker scores with them, and the report says calibrated: false.
+  if (!row.calibrated && !allowUncalibrated)
+    throw new Error(
+      `version ${version} is not calibrated (ECE above ${ECE_TARGET} or under ${MIN_HELD_OUT} held-out rows); ` +
+        'pass --allow-uncalibrated to activate it anyway',
+    );
   await q.query(
     `UPDATE calibration_runs SET active = false
      WHERE active AND scope = $1 AND coalesce(repo_key, '') = coalesce($2, '') AND version <> $3`,
@@ -235,12 +248,16 @@ async function activate(q: Queryable, version: string): Promise<void> {
   await q.query('UPDATE calibration_runs SET active = true WHERE version = $1', [version]);
 }
 
-/** Make one published version the active one for its scope and key. */
-export async function activateCalibration(client: DbClient, version: string): Promise<void> {
+/** Make one published version the active one for its scope and key. Uncalibrated versions need `allowUncalibrated`. */
+export async function activateCalibration(
+  client: DbClient,
+  version: string,
+  options: { allowUncalibrated?: boolean } = {},
+): Promise<void> {
   const tx = await client.pool.connect();
   try {
     await tx.query('BEGIN');
-    await activate(tx, version);
+    await activate(tx, version, options.allowUncalibrated === true);
     await tx.query('COMMIT');
   } catch (err) {
     await tx.query('ROLLBACK').catch(() => undefined);

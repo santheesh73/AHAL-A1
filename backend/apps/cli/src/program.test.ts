@@ -187,6 +187,7 @@ describe('ahal CLI', () => {
         inserted: ['pooled-1'],
         existing: ['repo-trpc-1'],
         activated: ['pooled-1', 'repo-trpc-1'],
+        notActivated: ['repo-cal-1'],
       });
     });
     const files: Record<string, string> = {
@@ -210,9 +211,32 @@ describe('ahal CLI', () => {
         'already published repo-trpc-1',
         'active pooled-1',
         'active repo-trpc-1',
+        'not activated repo-cal-1 (not calibrated; --allow-uncalibrated to force)',
       ],
     });
-    expect(publish).toHaveBeenCalledWith({ v: 1 }, expect.objectContaining({ activate: true }));
+    expect(publish).toHaveBeenCalledWith(
+      { v: 1 },
+      expect.objectContaining({ activate: true, allowUncalibrated: false }),
+    );
+  });
+
+  it('calibration activate passes --allow-uncalibrated through', async () => {
+    const activate = vi.fn(() => Promise.resolve());
+    const deps = () =>
+      Promise.resolve({ publish: vi.fn(), list: vi.fn(), activate, readFile: vi.fn() });
+    expect(await run(['calibration', 'activate', 'pooled-1'], { calibration: deps })).toMatchObject(
+      {
+        code: 0,
+        out: ['active pooled-1'],
+      },
+    );
+    await run(['calibration', 'activate', 'pooled-2', '--allow-uncalibrated'], {
+      calibration: deps,
+    });
+    expect(activate.mock.calls).toEqual([
+      ['pooled-1', { allowUncalibrated: false }],
+      ['pooled-2', { allowUncalibrated: true }],
+    ]);
   });
 
   it('calibration list marks the active rows', async () => {

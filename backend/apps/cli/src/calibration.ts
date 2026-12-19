@@ -12,10 +12,10 @@ import { fullNameOf, parseReposYaml } from './backtest.js';
 export interface CalibrationDeps {
   publish(
     file: unknown,
-    options: { repoKey: (repo: string) => string; activate: boolean },
+    options: { repoKey: (repo: string) => string; activate: boolean; allowUncalibrated: boolean },
   ): Promise<PublishResult>;
   list(): Promise<CalibrationRun[]>;
-  activate(version: string): Promise<void>;
+  activate(version: string, options: { allowUncalibrated: boolean }): Promise<void>;
   readFile(path: string): Promise<string>;
 }
 
@@ -41,7 +41,7 @@ export async function loadCalibrationDeps(): Promise<CalibrationDeps> {
   return {
     publish: (file, options) => withDb((db) => dbm.publishCalibration(db, file, options)),
     list: () => withDb((db) => dbm.listCalibrations(db)),
-    activate: (version) => withDb((db) => dbm.activateCalibration(db, version)),
+    activate: (version, options) => withDb((db) => dbm.activateCalibration(db, version, options)),
     readFile: (path) => readFile(path, 'utf8'),
   };
 }
@@ -83,36 +83,55 @@ export function addCalibrationCommands(
     .command('publish')
     .description('store the weights of an ahal-calibration fit run (idempotent by version)')
     .requiredOption('--in <file>', 'weights.json written by `ahal-calibration fit`')
-    .option('--activate', 'make each published entry the active weights for its scope')
+    .option('--activate', 'make each calibrated entry the active weights for its scope')
+    .option(
+      '--allow-uncalibrated',
+      'with --activate, also activate entries that missed the ECE target',
+    )
     .option(
       '--evaluation <dir>',
       'evaluation folder (repos.yaml maps benchmark names)',
       'evaluation',
     )
-    .action(async (flags: { in: string; activate?: boolean; evaluation: string }) => {
-      try {
-        const d = await deps();
-        const doc: unknown = JSON.parse(await d.readFile(flags.in));
-        const yaml = await d.readFile(join(flags.evaluation, 'repos.yaml')).catch(() => null);
-        const r = await d.publish(doc, {
-          repoKey: repoKeyResolver(yaml),
-          activate: flags.activate === true,
-        });
-        for (const v of r.inserted) io.out(`published ${v}`);
-        for (const v of r.existing) io.out(`already published ${v}`);
-        for (const v of r.activated) io.out(`active ${v}`);
-      } catch (e) {
-        fail(e);
-      }
-    });
+    .action(
+      async (flags: {
+        in: string;
+        activate?: boolean;
+        allowUncalibrated?: boolean;
+        evaluation: string;
+      }) => {
+        try {
+          const d = await deps();
+          const doc: unknown = JSON.parse(await d.readFile(flags.in));
+          const yaml = await d.readFile(join(flags.evaluation, 'repos.yaml')).catch(() => null);
+          const r = await d.publish(doc, {
+            repoKey: repoKeyResolver(yaml),
+            activate: flags.activate === true,
+            allowUncalibrated: flags.allowUncalibrated === true,
+          });
+          for (const v of r.inserted) io.out(`published ${v}`);
+          for (const v of r.existing) io.out(`already published ${v}`);
+          for (const v of r.activated) io.out(`active ${v}`);
+          for (const v of r.notActivated)
+            io.out(`not activated ${v} (not calibrated; --allow-uncalibrated to force)`);
+        } catch (e) {
+          fail(e);
+        }
+      },
+    );
 
   calibration
     .command('activate')
     .description('make one published version the active weights for its scope')
     .argument('<version>')
-    .action(async (version: string) => {
+    .option('--allow-uncalibrated', 'activate even if the version missed the ECE target')
+    .action(async (version: string, flags: { allowUncalibrated?: boolean }) => {
       try {
-        await (await deps()).activate(version);
+        await (
+          await deps()
+        ).activate(version, {
+          allowUncalibrated: flags.allowUncalibrated === true,
+        });
         io.out(`active ${version}`);
       } catch (e) {
         fail(e);

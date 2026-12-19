@@ -123,6 +123,7 @@ describe('calibration store', () => {
       inserted: [],
       existing: ['pooled-aaaaaaaa', 'repo-trpc-aaaaaaaa'],
       activated: [],
+      notActivated: [],
     });
     expect(await activeWeights(client, 'trpc/trpc')).toBeNull();
 
@@ -142,8 +143,12 @@ describe('calibration store', () => {
       intercept: -1.5,
       terms: TERMS,
     });
+    // Uncalibrated weights are not activated by accident.
+    await expect(activateCalibration(client, 'repo-trpc-aaaaaaaa')).rejects.toThrow(
+      /not calibrated/,
+    );
     // An active but uncalibrated repository row loses to the calibrated pooled one.
-    await activateCalibration(client, 'repo-trpc-aaaaaaaa');
+    await activateCalibration(client, 'repo-trpc-aaaaaaaa', { allowUncalibrated: true });
     expect((await activeWeights(client, 'trpc/trpc'))?.version).toBe('pooled-aaaaaaaa');
     // A calibrated repository row wins, whatever the case of the name.
     await publishCalibration(
@@ -170,5 +175,30 @@ describe('calibration store', () => {
     const active = (await listCalibrations(client)).filter((r) => r.active).map((r) => r.version);
     expect(active.sort()).toEqual(['pooled-bbbbbbbb', 'repo-trpc-cccccccc']);
     await expect(activateCalibration(client, 'nope')).rejects.toThrow(/unknown/);
+  });
+
+  it('publish --activate skips uncalibrated entries unless allowed', async () => {
+    const doc = file(
+      [
+        entry({ version: 'pooled-dddddddd', ece: 0.2 }),
+        entry({ scope: 'repo', repo: 'acme/x', version: 'repo-x-dddddddd' }),
+      ],
+      'd'.repeat(64),
+    );
+    const r = await publishCalibration(client, doc, { repoKey, activate: true });
+    expect(r.activated).toEqual(['repo-x-dddddddd']);
+    expect(r.notActivated).toEqual(['pooled-dddddddd']);
+    expect((await activeWeights(client, 'other/repo'))?.version).toBe('pooled-bbbbbbbb');
+    const forced = await publishCalibration(client, doc, {
+      repoKey,
+      activate: true,
+      allowUncalibrated: true,
+    });
+    expect(forced.activated).toEqual(['pooled-dddddddd', 'repo-x-dddddddd']);
+    // Forced: it replaces the calibrated pooled row (one active row per scope), and says it is uncalibrated.
+    expect(await activeWeights(client, 'other/repo')).toMatchObject({
+      version: 'pooled-dddddddd',
+      calibrated: false,
+    });
   });
 });
