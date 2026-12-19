@@ -1,9 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import report from '../../../../../shared/contracts/mocks/E10/high.json';
 import { useDismissItem } from './useDismissItem';
@@ -13,11 +12,11 @@ import { bindQueryClient } from '@/lib/api';
 import { apiBaseUrl } from '@/lib/env';
 import { queryKeys } from '@/lib/query';
 import type { PredictionReportData } from '@/lib/types';
+import { server } from '@/mocks/server';
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), info: vi.fn(), error: vi.fn() }) }));
 const { toast } = await import('sonner');
 
-const server = setupServer();
 const body = report.body as unknown as PredictionReportData;
 const predictionId = body.id ?? 'pred_missing';
 const itemId = body.items[0]!.id;
@@ -35,8 +34,6 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const dismissedOf = () =>
   qc.getQueryData<PredictionReportData>(queryKeys.prediction(predictionId))?.items[0]?.dismissed;
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterAll(() => server.close());
 beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   bindQueryClient(qc);
@@ -46,7 +43,6 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
-  server.resetHandlers();
   vi.clearAllMocks();
   bindQueryClient(null);
 });

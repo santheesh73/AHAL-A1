@@ -10,8 +10,8 @@ Branch `claude/nifty-cray-86ht1u` (this session's push branch, instead of `fe/f0
 | --- | --- | --- |
 | 1 Scaffold + toolchain | done | Vite 8, React 19, TS strict, Tailwind v4 tokens, shadcn/ui (copied from GitHub; registry host blocked), env validation, theme |
 | 2 Data layer | done | openapi-fetch client + middleware (request id, CSRF, problem+json → ApiError, csrf retry, 401 redirect), query keys/retry policy, format + labels, feature hooks with spec §5.3 polling, optimistic dismiss/undo |
-| 3 Mock system | next | |
-| 4 Shell + routes | — | |
+| 3 Mock system | done | Registry from `endpoints.json`, fixtures via `import.meta.glob`, `?mock=` + sessionStorage, `error-<status>` states, seeded 300–800 ms latency (0 in tests), `VITE_LIVE_ENDPOINTS` passthrough, Mock panel (Ctrl+Shift+M; mounted in phase 4), coverage test over every endpoint × state |
+| 4 Shell + routes | next | |
 | 5 Shared components | — | |
 | 6 Tests + gates | — | |
 | 7 Verify + report | — | |

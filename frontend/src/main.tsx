@@ -7,7 +7,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { EnvErrorScreen } from '@/components/common/EnvErrorScreen';
-import { envResult } from '@/lib/env';
+import { env, envResult } from '@/lib/env';
 import { routeTree } from '@/routeTree.gen';
 
 const router = createRouter({ routeTree });
@@ -21,6 +21,15 @@ declare module '@tanstack/react-router' {
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('#root is missing from index.html');
 const root = createRoot(rootElement);
+
+/** Mock mode: the MSW worker must be intercepting before the first request goes out. */
+async function startMocks(): Promise<void> {
+  if (!envResult.ok || env.VITE_API_MODE !== 'mock') return;
+  const { startBrowserMocks } = await import('@/mocks/browser');
+  await startBrowserMocks();
+}
+
+await startMocks();
 
 root.render(
   <StrictMode>

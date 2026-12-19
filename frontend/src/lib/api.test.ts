@@ -1,14 +1,14 @@
 import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, bindQueryClient, call, setUnauthenticatedHandler } from './api';
 import { apiBaseUrl } from './env';
 import { isApiError } from './errors';
 import { queryKeys } from './query';
 
-const server = setupServer();
+import { server } from '@/mocks/server';
+
 const url = (path: string) => `${apiBaseUrl}${path}`;
 
 const problem = (status: number, code: string) =>
@@ -26,8 +26,6 @@ const me = (csrfToken: string) => ({
 let qc: QueryClient;
 const onUnauthenticated = vi.fn();
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterAll(() => server.close());
 beforeEach(() => {
   qc = new QueryClient();
   qc.setQueryData(queryKeys.me(), me('tok-1'));
@@ -35,7 +33,6 @@ beforeEach(() => {
   setUnauthenticatedHandler(onUnauthenticated);
 });
 afterEach(() => {
-  server.resetHandlers();
   onUnauthenticated.mockReset();
   bindQueryClient(null);
   setUnauthenticatedHandler(null);
