@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as Char91__devChar93ComponentsRouteImport } from './routes/[__dev].components'
 import { Route as AuthedPredictionsPredictionIdRouteImport } from './routes/_authed/predictions.$predictionId'
 import { Route as AuthedReposIndexRouteImport } from './routes/_authed/repos.index'
 import { Route as AuthedReposRepoIdRouteImport } from './routes/_authed/repos.$repoId'
@@ -35,6 +36,12 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91__devChar93ComponentsRoute =
+  Char91__devChar93ComponentsRouteImport.update({
+    id: '/__dev/components',
+    path: '/__dev/components',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthedPredictionsPredictionIdRoute =
   AuthedPredictionsPredictionIdRouteImport.update({
     id: '/predictions/$predictionId',
@@ -84,6 +91,7 @@ const AuthedReposRepoIdPrsPrNumberRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/__dev/components': typeof Char91__devChar93ComponentsRoute
   '/predictions/$predictionId': typeof AuthedPredictionsPredictionIdRoute
   '/repos/$repoId': typeof AuthedReposRepoIdRouteWithChildren
   '/repos/': typeof AuthedReposIndexRoute
@@ -96,6 +104,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/__dev/components': typeof Char91__devChar93ComponentsRoute
   '/predictions/$predictionId': typeof AuthedPredictionsPredictionIdRoute
   '/repos': typeof AuthedReposIndexRoute
   '/repos/$repoId/accuracy': typeof AuthedReposRepoIdAccuracyRoute
@@ -109,6 +118,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/__dev/components': typeof Char91__devChar93ComponentsRoute
   '/_authed/predictions/$predictionId': typeof AuthedPredictionsPredictionIdRoute
   '/_authed/repos/$repoId': typeof AuthedReposRepoIdRouteWithChildren
   '/_authed/repos/': typeof AuthedReposIndexRoute
@@ -123,6 +133,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/__dev/components'
     | '/predictions/$predictionId'
     | '/repos/$repoId'
     | '/repos/'
@@ -135,6 +146,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/__dev/components'
     | '/predictions/$predictionId'
     | '/repos'
     | '/repos/$repoId/accuracy'
@@ -147,6 +159,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authed'
     | '/login'
+    | '/__dev/components'
     | '/_authed/predictions/$predictionId'
     | '/_authed/repos/$repoId'
     | '/_authed/repos/'
@@ -161,6 +174,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   LoginRoute: typeof LoginRoute
+  Char91__devChar93ComponentsRoute: typeof Char91__devChar93ComponentsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -184,6 +198,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/__dev/components': {
+      id: '/__dev/components'
+      path: '/__dev/components'
+      fullPath: '/__dev/components'
+      preLoaderRoute: typeof Char91__devChar93ComponentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/predictions/$predictionId': {
@@ -283,6 +304,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
   LoginRoute: LoginRoute,
+  Char91__devChar93ComponentsRoute: Char91__devChar93ComponentsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

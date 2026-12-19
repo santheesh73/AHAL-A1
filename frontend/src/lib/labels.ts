@@ -47,7 +47,7 @@ export const RISK_BAND_LABEL: Record<RiskBand, string> = {
 
 export const TIER_LABEL: Record<RepoTier, string> = {
   full: 'Full history',
-  standard: 'Standard',
+  standard: 'Standard history',
   low_history: 'Low history',
 };
 
@@ -59,7 +59,7 @@ export const TIER_TOOLTIP: Record<RepoTier, string> = {
 
 export const ANALYSIS_STATUS_LABEL: Record<AnalysisStatus, string> = {
   queued: 'Queued',
-  running: 'Running',
+  running: 'Analysing…',
   completed: 'Completed',
   partial: 'Partial',
   over_budget: 'Over budget',
