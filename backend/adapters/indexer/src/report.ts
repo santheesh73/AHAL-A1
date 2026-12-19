@@ -148,3 +148,11 @@ export const NO_HISTORY_WARNING: PredictionWarning = {
   code: 'low_history',
   message: 'No history was supplied: the history term is 0 and no co-change partners are shown',
 };
+
+/** The coverage used for test selection was uploaded for a commit more than `COVERAGE_STALE_DAYS` older than the base. */
+export const COVERAGE_STALE_DAYS = 14;
+
+export const COVERAGE_STALE_WARNING: PredictionWarning = {
+  code: 'coverage_stale',
+  message: `The uploaded test coverage is from a commit more than ${COVERAGE_STALE_DAYS} days older than the base; coverage-based test selection may miss tests`,
+};

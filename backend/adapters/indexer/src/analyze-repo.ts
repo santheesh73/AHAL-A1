@@ -17,6 +17,7 @@ import {
   repoStats,
   V0_HANDSET,
   type BuildReportOutput,
+  type CoverageEntry,
   type HistoryInput,
   type RiskWeights,
 } from '@ahal/core-risk';
@@ -33,6 +34,7 @@ import {
 import { withJobDir } from './job-dir.js';
 import {
   localPredictionIds,
+  COVERAGE_STALE_WARNING,
   NO_HISTORY_WARNING,
   matchDurations,
   readTestConfig,
@@ -84,6 +86,16 @@ export interface ReportOptions {
    * matched to the head's test files (`matchDurations`). Absent or null → `estMinutesSaved` is null.
    */
   durations?: (input: { baseSha: string }) => Promise<ReadonlyMap<string, number> | null>;
+  /**
+   * Per-test line coverage uploaded by the coverage-recorder Action (B11), for these old-side source files (the ones
+   * whose lines the diff modified or removed). Hard rule 5: the implementation only uses an upload whose commit is
+   * the base commit or one of its ancestors. `stale` (that commit is much older than the base) adds the
+   * `coverage_stale` warning. Absent or null → selection by static reach only.
+   */
+  coverage?: (input: {
+    baseSha: string;
+    files: readonly string[];
+  }) => Promise<{ entries: readonly CoverageEntry[]; stale: boolean } | null>;
   /** Overrides the tier derived from the history's commit count (`low_history` without history). */
   tier?: RepoTier;
   weights?: RiskWeights;
@@ -216,6 +228,13 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
         const mined = r.history ? await r.history({ baseSha, changedFiles }) : null;
         checkpoint('history');
         const history = mined?.history ?? null;
+        const coverageFiles = [
+          ...new Set(diff.filter((f) => f.status !== 'added').map((f) => f.oldPath)),
+        ].sort();
+        const coverage =
+          r.coverage && coverageFiles.length
+            ? await r.coverage({ baseSha, files: coverageFiles })
+            : null;
         const m = r.meta ?? {};
         const local = localPredictionIds(r.repoFullName, baseSha, headSha);
         report = buildPredictionReport(
@@ -237,6 +256,7 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
               warnings: [
                 ...(m.warnings ?? []),
                 ...(history ? [] : [NO_HISTORY_WARNING]),
+                ...(coverage?.stale ? [COVERAGE_STALE_WARNING] : []),
                 ...skippedFilesWarning(head.stats),
               ],
             },
@@ -254,12 +274,15 @@ export async function analyzeRepo(options: AnalyzeRepoOptions): Promise<AnalyzeR
                 head.layout.workspacePackages,
                 diff,
               );
+              const withCoverage = coverage?.entries.length
+                ? { ...config, coverage: coverage.entries }
+                : config;
               const stored = r.durations ? await r.durations({ baseSha }) : null;
-              if (!stored?.size) return config;
+              if (!stored?.size) return withCoverage;
               const testFiles = [
                 ...new Set(head.snapshot.symbols.filter((s) => s.isTest).map((s) => s.file)),
               ];
-              return { ...config, durations: matchDurations(stored, testFiles) };
+              return { ...withCoverage, durations: matchDurations(stored, testFiles) };
             })(),
             ...(r.graphLimit ? { graphLimit: r.graphLimit } : {}),
           },
