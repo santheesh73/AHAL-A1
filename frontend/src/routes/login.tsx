@@ -49,7 +49,7 @@ function LoginPage() {
 
   if (me.data || me.isPending) {
     return (
-      <main id="main" className="mx-auto max-w-md p-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-md p-6 outline-none">
         <PageSkeleton cards={0} rows={3} />
       </main>
     );
@@ -57,7 +57,7 @@ function LoginPage() {
 
   const message = errorMessage(error);
   return (
-    <main id="main" className="flex min-h-svh items-center justify-center p-6">
+    <main id="main" tabIndex={-1} className="flex min-h-svh items-center justify-center p-6 outline-none">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle>

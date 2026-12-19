@@ -50,6 +50,7 @@ export function MockPanel() {
         type="button"
         variant="outline"
         size="sm"
+        data-dev-only=""
         className="fixed right-4 bottom-4 z-50 shadow-md"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="Control+Shift+M"
@@ -62,6 +63,7 @@ export function MockPanel() {
 
   return (
     <section
+      data-dev-only=""
       aria-labelledby={headingId}
       className="bg-popover text-popover-foreground fixed right-4 bottom-4 z-50 flex max-h-[80vh] w-80 flex-col rounded-lg border shadow-lg"
     >

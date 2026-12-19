@@ -154,7 +154,7 @@ function Gallery() {
 /** Every shared component in every variant, light and dark side by side. */
 export function ComponentGallery() {
   return (
-    <main id="main" className="space-y-6 p-6">
+    <main id="main" tabIndex={-1} className="space-y-6 p-6 outline-none">
       <h1 className="text-2xl font-semibold">Component gallery</h1>
       <div className="grid gap-6 2xl:grid-cols-2">
         {(['light', 'dark'] as const).map((theme) => (

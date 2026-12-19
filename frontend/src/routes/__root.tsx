@@ -8,7 +8,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,
   errorComponent: ({ error }) => <CrashScreen requestId={isApiError(error) ? error.requestId : null} />,
   notFoundComponent: () => (
-    <main id="main" className="mx-auto max-w-2xl p-6">
+    <main id="main" tabIndex={-1} className="mx-auto max-w-2xl p-6 outline-none">
       <NotFoundPage />
     </main>
   ),

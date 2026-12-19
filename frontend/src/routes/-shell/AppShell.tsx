@@ -42,7 +42,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
           <UserMenu user={me.user} />
         </div>
       </TopBarFrame>
-      <main id="main" className="mx-auto max-w-screen-2xl px-4 py-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-screen-2xl px-4 py-6 outline-none">
         {children}
       </main>
     </div>

@@ -41,7 +41,7 @@ export function ForbiddenPage() {
 /** S10 crash: render error boundary. */
 export function CrashScreen({ requestId }: { requestId?: string | null }) {
   return (
-    <main id="main" className="mx-auto flex min-h-svh max-w-lg items-center p-6">
+    <main id="main" tabIndex={-1} className="mx-auto flex min-h-svh max-w-lg items-center p-6 outline-none">
       <EmptyState
         className="w-full"
         icon={TriangleAlert}

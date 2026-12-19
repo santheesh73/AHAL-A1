@@ -21,6 +21,7 @@ export const repoQueryOptions = (repoId: string) =>
       query.state.data && isBackfilling(query.state.data) ? POLL.repo : false,
   });
 
+/** `repoId` may be '' while a caller is still learning it (the prediction page); nothing is fetched then. */
 export function useRepo(repoId: string) {
-  return useQuery(repoQueryOptions(repoId));
+  return useQuery({ ...repoQueryOptions(repoId), enabled: repoId !== '' });
 }

@@ -170,8 +170,9 @@ function Report({ report }: { report: PredictionReportData }) {
                 const count = tabCount(t, report);
                 return (
                   <TabsTrigger key={t} value={t}>
-                    {TAB_LABEL[t]}
-                    {count !== null && <span className="tabular-nums"> ({formatCount(count)})</span>}
+                    <span className="tabular-nums">
+                      {count === null ? TAB_LABEL[t] : `${TAB_LABEL[t]} (${formatCount(count)})`}
+                    </span>
                   </TabsTrigger>
                 );
               })}
