@@ -975,20 +975,21 @@ Sent by the `coverage-recorder` Action (`actions/coverage-recorder`), normally n
   "entries": [ { "testFile": "src/billing/__tests__/invoice.test.ts", "file": "src/billing/invoice.ts", "ranges": [[1, 12], [20, 31]] } ] }
 ```
 
-- Paths are repo-relative POSIX paths without `.` or `..` segments; `ranges` are 1-based inclusive line ranges, sorted and non-overlapping.
+- Paths are repo-relative POSIX paths without `.` or `..` segments; `ranges` are 1-based inclusive line ranges (at most 2 147 483 647), sorted and non-overlapping. `entries` has at least one entry: a run that recorded nothing is not uploaded.
 - Caps: 10 MB decompressed, 200 000 entries, 10 000 ranges per entry.
-- `sha` must equal the token's `sha` claim, and the token's `ref` must be the repo's default branch.
-- Coverage is kept 12 months. A prediction uses the newest upload whose commit is its base commit or an ancestor of it (never one after the base); if that commit is more than 14 days older than the base, the report carries the `coverage_stale` warning.
+- `sha` must equal the token's `sha` claim; the token's `ref` must be the repo's default branch and its `event_name` `push`, `schedule` or `workflow_dispatch` (never a PR event such as `pull_request_target`).
+- The token is checked before the body is read.
+- Coverage is kept 12 months. A prediction uses the upload of the commit nearest its base among the base and its ancestors (`git rev-list` order, up to 2 000 commits back; never a commit after the base; the latest upload when one commit has several). If that commit is more than 14 days older than the base, the report carries the `coverage_stale` warning.
 
 **Responses**
 - `202` `{ "uploadId": "cov_…", "entries": 1234 }` — stored
 - `400 bad_request` — not JSON, or not valid gzip
 - `401 unauthenticated` — missing, invalid or expired token, or wrong audience or issuer
 - `404 not_found` — the token's repository is not installed or not enabled
-- `409 conflict` — `sha` differs from the token, or the run is not on the default branch
+- `409 conflict` — `sha` differs from the token, or the run is not a push, schedule or manual run on the default branch
 - `413 payload_too_large` — over a cap
 - `422 validation_failed` — malformed body or paths
-- `429 rate_limited` — more than 30 uploads per repository per hour
+- `429 rate_limited` — more than 30 uploads per repository per hour; `Retry-After` gives the seconds to wait
 
 ### S06 · `GET /actions/selected-tests?pr=<n>&sha=<head sha>`
 
@@ -1008,7 +1009,9 @@ Called by the `select-tests` Action on `pull_request`. The token must come from 
 
 The Action treats `all`, a timeout and every error as "run everything": it never fails the customer's build.
 
-**Responses:** `200` as above · `401 unauthenticated` · `404 not_found` · `422 validation_failed` · `429 rate_limited` (600 per repository per hour)
+**Responses:** `200` as above · `401 unauthenticated` · `404 not_found` · `422 validation_failed` · `429 rate_limited` (600 per repository per hour, with `Retry-After`)
+
+A repository that is not set up answers `404` and is remembered for 2 minutes, so a repository installed or re-enabled just now may answer `404` briefly. The `sha` query is not tied to the token (a `pull_request` token's `sha` is the merge commit), so a run can read the selection of any head of its own PR, never of another PR.
 
 ---
 

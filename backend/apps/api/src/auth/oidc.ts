@@ -64,10 +64,13 @@ export function createOidcVerifier(options: OidcVerifierOptions): OidcVerifier {
   const issuer = options.issuer.replace(/\/$/, '');
   let keys = new Map<string, KeyObject>();
   let fetchedAt = -Infinity;
+  /** Last fetch attempt, successful or not: an issuer outage costs at most one fetch per MIN_REFETCH_MS. */
+  let attemptedAt = -Infinity;
   let inflight: Promise<void> | null = null;
 
   async function refresh(): Promise<void> {
     inflight ??= (async () => {
+      attemptedAt = now();
       try {
         const res = await doFetch(`${issuer}/.well-known/jwks`, {
           signal: AbortSignal.timeout(5_000),
@@ -79,7 +82,11 @@ export function createOidcVerifier(options: OidcVerifierOptions): OidcVerifier {
         for (const jwk of body.keys ?? []) {
           if (jwk.kty !== 'RSA' || typeof jwk.kid !== 'string') continue;
           if (jwk.use !== undefined && jwk.use !== 'sig') continue;
-          next.set(jwk.kid, createPublicKey({ key: jwk, format: 'jwk' }));
+          try {
+            next.set(jwk.kid, createPublicKey({ key: jwk, format: 'jwk' }));
+          } catch {
+            // One malformed key must not reject the issuer's other keys.
+          }
         }
         keys = next;
         fetchedAt = now();
@@ -92,7 +99,8 @@ export function createOidcVerifier(options: OidcVerifierOptions): OidcVerifier {
 
   async function keyFor(kid: string): Promise<KeyObject> {
     const stale = now() - fetchedAt > JWKS_TTL_MS;
-    if (stale || (!keys.has(kid) && now() - fetchedAt > MIN_REFETCH_MS)) {
+    const mayFetch = now() - attemptedAt > MIN_REFETCH_MS;
+    if (mayFetch && (stale || !keys.has(kid))) {
       try {
         await refresh();
       } catch {
@@ -100,6 +108,7 @@ export function createOidcVerifier(options: OidcVerifierOptions): OidcVerifier {
         if (keys.size === 0) throw new OidcError('signing keys unavailable');
       }
     }
+    if (keys.size === 0) throw new OidcError('signing keys unavailable');
     const key = keys.get(kid);
     if (!key) throw new OidcError('unknown signing key');
     return key;

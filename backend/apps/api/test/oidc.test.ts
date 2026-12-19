@@ -100,4 +100,44 @@ describe('GitHub Actions OIDC verifier', () => {
     });
     await expect(v.verify(fake.sign(claims))).rejects.toThrow(/signing keys unavailable/);
   });
+
+  it('fetches at most once a minute while the issuer is down', async () => {
+    let calls = 0;
+    const v = createOidcVerifier({
+      issuer: 'http://127.0.0.1:9',
+      audience: 'ahal',
+      now,
+      fetch: () => {
+        calls++;
+        return Promise.reject(new Error('down'));
+      },
+    });
+    for (let i = 0; i < 5; i++)
+      await expect(v.verify(fake.sign(claims))).rejects.toThrow(/signing keys unavailable/);
+    expect(calls).toBe(1);
+    t += 61_000;
+    await expect(v.verify(fake.sign(claims))).rejects.toThrow(/signing keys unavailable/);
+    expect(calls).toBe(2);
+  });
+
+  it('skips a malformed key instead of rejecting the whole key set', async () => {
+    const real = await (await fetch(`${fake.issuer}/.well-known/jwks`)).json();
+    const v = createOidcVerifier({
+      issuer: fake.issuer,
+      audience: 'ahal',
+      now,
+      fetch: () =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              keys: [
+                { kty: 'RSA', kid: 'broken' },
+                ...(real as { keys: unknown[] }).keys,
+              ],
+            }),
+          ),
+        ),
+    });
+    await expect(v.verify(fake.sign(claims))).resolves.toMatchObject({ repositoryId: 42 });
+  });
 });

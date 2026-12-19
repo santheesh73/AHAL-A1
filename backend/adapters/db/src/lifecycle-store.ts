@@ -23,6 +23,8 @@ export const RETENTION = {
 const BATCH = 5_000;
 /** A snapshot cascades to all its symbols and edges (up to ~10^5 rows each), so snapshots go a few at a time. */
 const SNAPSHOT_BATCH = 20;
+/** A coverage upload cascades to up to 200 000 entries: one upload per transaction. */
+const COVERAGE_BATCH = 1;
 
 /** The login a purged installation's row keeps (the real one is customer data). */
 export const PURGED_LOGIN = '[deleted]';
@@ -376,7 +378,7 @@ export async function applyRetention(
         `DELETE FROM coverage_uploads WHERE id IN (
            SELECT id FROM coverage_uploads WHERE uploaded_at < $1 LIMIT $2)`,
         [graphsCutoff],
-        SNAPSHOT_BATCH, // an upload cascades to up to 200 000 entries
+        COVERAGE_BATCH,
       ),
     );
   }

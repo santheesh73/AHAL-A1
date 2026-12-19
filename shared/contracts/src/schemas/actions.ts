@@ -36,9 +36,12 @@ export const RepoRelativePathSchema = z
 export const CoverageRunnerSchema = z.enum(['vitest', 'jest']).meta({ id: 'CoverageRunner' });
 export type CoverageRunner = z.infer<typeof CoverageRunnerSchema>;
 
+/** Line numbers are stored as Postgres `integer`. */
+const MAX_LINE = 2_147_483_647;
+
 /** 1-based inclusive line range [start, end]. */
 const LineRangeSchema = z
-  .tuple([z.number().int().min(1), z.number().int().min(1)])
+  .tuple([z.number().int().min(1).max(MAX_LINE), z.number().int().min(1).max(MAX_LINE)])
   .refine(([s, e]) => s <= e, 'start must be ≤ end');
 
 export const CoverageEntrySchema = z
@@ -66,7 +69,8 @@ export const CoverageUploadRequestSchema = z
     /** The commit the tests ran on; must equal the OIDC token's `sha` claim. */
     sha: GitShaSchema,
     runner: CoverageRunnerSchema,
-    entries: z.array(CoverageEntrySchema).max(COVERAGE_UPLOAD_LIMITS.maxEntries),
+    /** At least one: an empty run is not uploaded (it would hide the previous coverage). */
+    entries: z.array(CoverageEntrySchema).min(1).max(COVERAGE_UPLOAD_LIMITS.maxEntries),
   })
   .meta({
     id: 'CoverageUploadRequest',

@@ -1673,6 +1673,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CoverageEntry"
+          minItems: 1
           maxItems: 200000
       required:
         - v
@@ -1700,8 +1701,10 @@ components:
             prefixItems:
               - type: integer
                 minimum: 1
+                maximum: 2147483647
               - type: integer
                 minimum: 1
+                maximum: 2147483647
           minItems: 1
           maxItems: 10000
       required:

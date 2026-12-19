@@ -54,6 +54,14 @@ describe('S05 coverage upload schema', () => {
     }
   });
 
+  it('rejects an empty upload and line numbers beyond a Postgres integer', () => {
+    const req = (entries: unknown[]) =>
+      CoverageUploadRequestSchema.safeParse({ v: 1, sha: SHA, runner: 'vitest', entries }).success;
+    expect(req([])).toBe(false);
+    expect(req([{ ...entry, ranges: [[1, 2_147_483_647]] }])).toBe(true);
+    expect(req([{ ...entry, ranges: [[1, 2_147_483_648]] }])).toBe(false);
+  });
+
   it('rejects unknown fields and versions', () => {
     expect(
       CoverageUploadRequestSchema.safeParse({ v: 2, sha: SHA, runner: 'vitest', entries: [] })

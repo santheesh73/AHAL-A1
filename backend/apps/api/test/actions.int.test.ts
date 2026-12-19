@@ -20,7 +20,7 @@ import {
 import { MOCK_WORLD, seedMockWorld } from '@ahal/db/mock-world';
 
 import { createOidcVerifier } from '../src/auth/oidc.js';
-import { ACTIONS_RATE_LIMITS } from '../src/routes/actions.js';
+import { ACTIONS_RATE_LIMITS, UNKNOWN_REPO_TTL_MS } from '../src/routes/actions.js';
 import {
   actionsClaims,
   startFakeOidcIssuer,
@@ -39,6 +39,10 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
   let oidc: FakeOidcIssuer;
   let app: FastifyInstance;
   let clock = new Date('2026-12-10T00:00:00Z');
+  /** Moves past the API's cache of unknown repositories (a 404 is remembered for UNKNOWN_REPO_TTL_MS). */
+  const forgetUnknownRepos = () => {
+    clock = new Date(clock.getTime() + UNKNOWN_REPO_TTL_MS + 1);
+  };
 
   const token = (
     over: { ref?: string; sha?: string; repositoryId?: number; eventName?: string } = {},
@@ -153,6 +157,17 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
       401,
       'unauthenticated',
     );
+    // Authentication runs before the body is read: an anonymous 11 MB body is a 401, not a 413.
+    await status(
+      app.inject({
+        method: 'POST',
+        url: '/actions/coverage',
+        headers: { 'content-type': 'application/json' },
+        payload: Buffer.alloc(11 * 1024 * 1024, 0x20),
+      }),
+      401,
+      'unauthenticated',
+    );
     await status(upload(body([entry]), token({}, { aud: 'someone-else' })), 401, 'unauthenticated');
     await status(
       upload(body([entry]), token({}, { exp: clock.getTime() / 1000 - 3600 })),
@@ -162,6 +177,12 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
     await status(upload(body([entry]), token({ repositoryId: 999_999 })), 404, 'not_found');
     await status(upload(body([entry]), token({ ref: 'refs/heads/feature' })), 409, 'conflict');
     await status(upload(body([entry]), token({ ref: 'refs/pull/482/merge' })), 409, 'conflict');
+    // pull_request_target runs on the default branch's ref but check out PR code: never coverage.
+    await status(
+      upload(body([entry]), token({ eventName: 'pull_request_target' })),
+      409,
+      'conflict',
+    );
     await status(upload(body([entry], 'd'.repeat(40)), token()), 409, 'conflict');
     await status(
       upload(body([{ ...entry, file: '../etc/passwd' }]), token()),
@@ -214,6 +235,10 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
     await withTenant(db, INST, (tx) =>
       tx.query('UPDATE repos SET disabled_at = NULL WHERE id = $1', [STOREFRONT.id]),
     );
+    // The 404 is cached, so the re-enabled repository answers again only after the cache window.
+    expect((await upload(body([entry]), token())).statusCode).toBe(404);
+    forgetUnknownRepos();
+    expect((await upload(body([entry]), token())).statusCode).toBe(202);
   });
 
   it('S05 finds a repository that moved to another installation', async () => {
@@ -337,10 +362,10 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
   it('rate-limits per repository per hour', async () => {
     clock = new Date('2026-12-11T00:00:00Z');
     const t = token({ ref: 'refs/pull/482/merge' });
-    let last = 0;
-    for (let i = 0; i <= ACTIONS_RATE_LIMITS.S06; i++)
-      last = (await selected(482, HEAD_482, t)).statusCode;
-    expect(last).toBe(429);
+    let last = { statusCode: 0, headers: {} as Record<string, unknown> };
+    for (let i = 0; i <= ACTIONS_RATE_LIMITS.S06; i++) last = await selected(482, HEAD_482, t);
+    expect(last.statusCode).toBe(429);
+    expect(Number(last.headers['retry-after'])).toBeGreaterThan(0);
     clock = new Date('2026-12-11T01:00:01Z');
     expect((await selected(482, HEAD_482, token({ ref: 'refs/pull/482/merge' }))).statusCode).toBe(
       200,

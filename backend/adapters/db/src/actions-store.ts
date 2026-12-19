@@ -14,6 +14,8 @@ export interface ActionsRepo {
   githubRepoId: number;
   fullName: string;
   defaultBranch: string;
+  /** True when the repository was found by scanning tenants (an index miss), not through `object_index`. */
+  scanned?: boolean;
 }
 
 async function enabledRepo(
@@ -53,6 +55,7 @@ async function servedInstallations(client: DbClient): Promise<string[]> {
 export async function actionsRepo(
   client: DbClient,
   githubRepoId: number,
+  options: { scan?: boolean } = {},
 ): Promise<ActionsRepo | null> {
   // The index key; the stored repo_id is the tenant's own ID for the repository.
   const key = repoIdOf(githubRepoId);
@@ -66,6 +69,8 @@ export async function actionsRepo(
     const repo = await enabledRepo(client, indexed, githubRepoId);
     if (repo) return { installationId: indexed, ...repo };
   }
+  // The scan is the expensive path (one transaction per served installation); callers budget it.
+  if (options.scan === false) return null;
   for (const installationId of served) {
     if (installationId === indexed) continue;
     const repo = await enabledRepo(client, installationId, githubRepoId);
@@ -75,7 +80,7 @@ export async function actionsRepo(
        ON CONFLICT (id) DO UPDATE SET installation_id = EXCLUDED.installation_id, repo_id = EXCLUDED.repo_id`,
       [key, installationId, repo.repoId],
     );
-    return { installationId, ...repo };
+    return { installationId, ...repo, scanned: true };
   }
   return null;
 }

@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { gunzip } from 'node:zlib';
 
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import {
   base32,
@@ -40,6 +40,16 @@ export interface ActionsDeps {
 /** Per repository per hour (Contract.md §14). Per API instance: a soft limit that only stops runaway loops. */
 export const ACTIONS_RATE_LIMITS = { S05: 30, S06: 600 } as const;
 const HOUR_MS = 3_600_000;
+/** An unknown `repository_id` is remembered this long, so one token cannot make every request scan every tenant. */
+export const UNKNOWN_REPO_TTL_MS = 120_000;
+/** Tenant scans (index misses) per API instance per minute; beyond it an unindexed repository answers 404 for now. */
+export const SCAN_BUDGET_PER_MINUTE = 60;
+/** Runs that may upload coverage: default-branch pushes, schedules and manual runs, never PR events. */
+export const COVERAGE_EVENTS: ReadonlySet<string> = new Set([
+  'push',
+  'schedule',
+  'workflow_dispatch',
+]);
 
 /** `cov_` + 10 chars of upload time + 16 random chars (ULID-like, like dismissal IDs). */
 export const newCoverageUploadId = (now: Date): string =>
@@ -117,6 +127,8 @@ export async function registerActionsRoutes(
 ): Promise<void> {
   const now = deps?.now ?? (() => new Date());
   const limited = createRepoLimiter();
+  const unknown = new Map<number, number>();
+  let scans = { start: 0, count: 0 };
 
   async function authenticate(request: FastifyRequest): Promise<ActionsClaims> {
     const header = request.headers.authorization;
@@ -133,23 +145,48 @@ export async function registerActionsRoutes(
     }
   }
 
+  const notSetUp = () => new HttpProblem('not_found', 'This repository is not set up with AHAL.');
+
+  /**
+   * The token's repository. Misses are cached and tenant scans budgeted: any GitHub repository can mint a valid token
+   * for this audience, so an unknown `repository_id` must stay cheap.
+   */
   async function repoOf(request: FastifyRequest, claims: ActionsClaims): Promise<ActionsRepo> {
-    const repo = await actionsRepo(deps!.db, claims.repositoryId);
-    if (!repo) {
-      request.log.info({ repository: claims.repository }, 'actions call for an unknown repository');
-      throw new HttpProblem('not_found', 'This repository is not set up with AHAL.');
+    const t = now().getTime();
+    const id = claims.repositoryId;
+    const until = unknown.get(id);
+    if (until !== undefined && until > t) throw notSetUp();
+    if (t - scans.start >= 60_000) scans = { start: t, count: 0 };
+    const scan = scans.count < SCAN_BUDGET_PER_MINUTE;
+    const repo = await actionsRepo(deps!.db, id, { scan });
+    if (repo?.scanned || (!repo && scan)) scans.count++;
+    if (!repo && !scan) {
+      request.log.warn({ repository: claims.repository }, 'actions tenant-scan budget exhausted');
+      throw notSetUp();
     }
+    if (!repo) {
+      if (unknown.size > 50_000) unknown.clear();
+      unknown.set(id, t + UNKNOWN_REPO_TTL_MS);
+      request.log.info({ repository: claims.repository }, 'actions call for an unknown repository');
+      throw notSetUp();
+    }
+    unknown.delete(id);
     return repo;
   }
 
-  function rateLimit(id: 'S05' | 'S06', repo: ActionsRepo): void {
-    const retry = limited(`${id}:${repo.repoId}`, ACTIONS_RATE_LIMITS[id], now().getTime());
-    if (retry !== null)
+  /** Per GitHub repository ID, checked before any database work. */
+  function rateLimit(id: 'S05' | 'S06', claims: ActionsClaims, reply: FastifyReply): void {
+    const retry = limited(`${id}:${claims.repositoryId}`, ACTIONS_RATE_LIMITS[id], now().getTime());
+    if (retry !== null) {
+      void reply.header('retry-after', String(retry));
       throw new HttpProblem(
         'rate_limited',
         `More than ${ACTIONS_RATE_LIMITS[id]} requests per hour for this repository; retry after ${retry} s.`,
       );
+    }
   }
+
+  const claimsOf = new WeakMap<FastifyRequest, ActionsClaims>();
 
   await app.register((scope, _options, done) => {
     // S05 reads the raw (possibly gzip) bytes itself: the caps apply to the decompressed body.
@@ -166,11 +203,22 @@ export async function registerActionsRoutes(
         bodyLimit: COVERAGE_UPLOAD_LIMITS.maxBytes,
         config: { rateLimit: false, endpoint: endpointById.S05 },
         schema: { response: { 202: endpointById.S05.responses[202].schema } },
+        // Authenticated and rate-limited before the (up to 10 MB) body is read.
+        onRequest: async (request, reply) => {
+          const claims = await authenticate(request);
+          rateLimit('S05', claims, reply);
+          claimsOf.set(request, claims);
+        },
       },
       async (request, reply) => {
-        const claims = await authenticate(request);
+        const claims = claimsOf.get(request)!;
         const repo = await repoOf(request, claims);
-        rateLimit('S05', repo);
+        if (!COVERAGE_EVENTS.has(claims.eventName))
+          return sendProblem(
+            reply,
+            'conflict',
+            `Coverage is accepted from push, schedule or workflow_dispatch runs only, not ${claims.eventName}.`,
+          );
         if (claims.ref !== `refs/heads/${repo.defaultBranch}`)
           return sendProblem(
             reply,
@@ -254,15 +302,15 @@ export async function registerActionsRoutes(
         response: { 200: endpointById.S06.responses[200].schema },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const claims = await authenticate(request);
+      rateLimit('S06', claims, reply);
       const { pr, sha } = request.query as { pr: number; sha: string };
       const fromPr =
         claims.ref === `refs/pull/${pr}/merge` || claims.ref === `refs/pull/${pr}/head`;
       if (!fromPr || !claims.eventName.startsWith('pull_request'))
         throw new HttpProblem('not_found', 'This token is not from a run of that pull request.');
       const repo = await repoOf(request, claims);
-      rateLimit('S06', repo);
       const decision = await withTenant(deps!.db, repo.installationId, async (tx) => {
         const settings = await actionsSettings(tx, repo.repoId);
         const gate = gateOf(await latestBacktestForDashboard(tx, repo.repoId));
