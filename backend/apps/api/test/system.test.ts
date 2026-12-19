@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HealthResponseSchema, ReadinessResponseSchema } from '@ahal/contracts';
 
 import { isPrivateAddress } from '../src/routes/system.js';
+import type { DashboardDeps } from '../src/routes/v1/types.js';
 import { buildTestApp, testEnv } from './helpers.js';
 
 let app: FastifyInstance | undefined;
@@ -124,6 +125,15 @@ describe('docs', () => {
     expect(Object.keys(doc.paths)).toContain('/repos');
     const ui = await app.inject({ method: 'GET', url: '/docs/' });
     expect(ui.statusCode).toBe(200);
+  });
+
+  it('refuses a seed user in production even past the config check', async () => {
+    const dashboard = {
+      seedUser: { login: 'dev', installationId: 'inst_01JD8Y3A1B2C' },
+    } as unknown as DashboardDeps;
+    await expect(buildTestApp({ env: { NODE_ENV: 'production' }, dashboard })).rejects.toThrow(
+      /SEED_USER_GITHUB_LOGIN is refused in production/,
+    );
   });
 
   it('is absent in production', async () => {

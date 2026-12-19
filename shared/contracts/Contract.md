@@ -1,6 +1,6 @@
 # AHAL AI — API Contract (v1)
 
-> **Status:** Draft v1.5 · 2026-12-09
+> **Status:** Draft v1.5.1 · 2026-12-19
 > **Location:** `shared/contracts/Contract.md`
 > **Owner:** Claude Code (`backend/`). **Consumer:** Antigravity (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.

@@ -8,7 +8,7 @@ the whole surface live on the local stack.
 Status: **done locally.**
 - E01–E16 and S01–S04 answer as Contract.md v1.5.1 says, against real Postgres and Redis.
 - No route returns 501.
-- API coverage is 95.2 % of lines.
+- API coverage is 95.5 % of lines.
 
 ## What exists, and where
 
@@ -44,7 +44,7 @@ Status: **done locally.**
    - the E16 patch rules.
 3. **Coverage.** `pnpm --filter @ahal/api test:coverage` runs the unit and integration suites in one Vitest run
    (shared `coverageRunConfig` preset) and fails under 85 % lines. `server.ts` and the barrel file are excluded.
-   - Result: 95.2 % lines, 83.1 % branches, 93.0 % functions (178 tests).
+   - Result after the review fixes: 95.5 % lines (181 tests).
    - CI's `test:int` job runs the API's integration tests through it, so they don't run twice.
 4. **`API_HOST`** (default `::`, unchanged behaviour). The listen address was hard-coded to `::`, which fails with
    `EAFNOSUPPORT` on hosts without IPv6, such as this sandbox. `0.0.0.0` works there.
@@ -131,10 +131,20 @@ The kickoff and Contract.md differ in four places. The contract wins (kickoff ru
 
 - `pnpm run ci` green.
 - `pnpm test:int` green.
-- `pnpm --filter @ahal/api test:coverage`: 95.2 % lines.
-- `pnpm contracts:build`: only `info.version` changes (1.5.0 → 1.5.1).
+- `pnpm --filter @ahal/api test:coverage`: 95.5 % lines.
+- `pnpm contracts:build`: only `info.version` changes (1.5.0 → 1.5.1); the package version and Contract.md header say 1.5.1 too.
 - The walkthrough above.
-- Independent review: see the commit log on this branch.
+- **Independent review:** no blockers; 3 should-fix and 5 nits.
+  - **Fixed:**
+    - the contract package version and the Contract.md header now say 1.5.1;
+    - a test for the GitHub-outage 503 (the session survives and recovers);
+    - a test that the seed grant never enters the permission cache;
+    - a failed grant lookup now logs a warning instead of a 500;
+    - a test of `buildApp`'s production guard;
+    - a redundant alias removed.
+  - **Left, both pre-existing:**
+    - the gate reason rounds 0.949 to "0.95 < 0.95";
+    - suspended installations are not excluded from visibility, the same as for GitHub-reported ones.
 
 ## Follow-ups
 

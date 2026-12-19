@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { MOCK_WORLD, seedMockWorld } from '@ahal/db/mock-world';
 
+import { permissionKey } from '../src/auth/visibility.js';
 import { startLiveHarness, type LiveHarness, type Session } from './live-harness.js';
 import { OUTSIDER, useMockWorld } from './mock-world-github.js';
 
@@ -66,6 +67,27 @@ describe('SEED_USER_GITHUB_LOGIN', () => {
       payload: { commentThreshold: 45 },
     });
     expect(res.statusCode, res.body).toBe(200);
+  });
+
+  it('never stores the grant in the permission cache', async () => {
+    const me = (await get('/me', seed)).json<{ user: { id: string } }>();
+    const cached = await h.cache.get(permissionKey(me.user.id));
+    expect(cached).not.toBeNull();
+    expect(cached).not.toContain(MOCK_WORLD.installation.id);
+  });
+
+  it('answers 503 when GitHub is down, keeps the session, and recovers', async () => {
+    const me = (await get('/me', seed)).json<{ user: { id: string } }>();
+    await h.cache.del(permissionKey(me.user.id));
+    h.github.failListings = 502;
+    try {
+      const res = await get('/repos', seed);
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toMatchObject({ code: 'unavailable' });
+    } finally {
+      h.github.failListings = null;
+    }
+    expect((await get('/repos', seed)).statusCode).toBe(200);
   });
 
   it('still answers 404 to any other login', async () => {

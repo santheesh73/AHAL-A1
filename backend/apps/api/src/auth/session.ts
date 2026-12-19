@@ -172,13 +172,12 @@ export function createAuth(deps: AuthDeps): Auth {
         const raw = request.unsignCookie(request.cookies[SESSION_COOKIE]!).value!;
         reply.setCookie(SESSION_COOKIE, raw, sessionCookieOptions(SESSION_TTL_MS / 1000));
       }
-      const live = session;
       const githubVisibility = async (): Promise<Visibility> => {
-        const cached = await cachedVisibility(deps.cache, live.user.id);
+        const cached = await cachedVisibility(deps.cache, session.user.id);
         if (cached) return cached;
         try {
-          const v = await fetchVisibility(deps.db, deps.github, await accessToken(live));
-          await storeVisibility(deps.cache, live.user.id, v);
+          const v = await fetchVisibility(deps.db, deps.github, await accessToken(session));
+          await storeVisibility(deps.cache, session.user.id, v);
           return v;
         } catch (e) {
           const revoked =
@@ -208,9 +207,15 @@ export function createAuth(deps: AuthDeps): Auth {
             const seed = deps.seedUser;
             if (seed === undefined || seed.login.toLowerCase() !== session.user.login.toLowerCase())
               return v;
-            // Applied after the cache, so turning the switch off takes effect at once.
-            const grant = await installationGrant(deps.db, seed.installationId);
-            return grant === null ? v : withSeedGrant(v, grant);
+            // Applied after the cache (never stored in it), so turning the switch off takes effect at once.
+            try {
+              const grant = await installationGrant(deps.db, seed.installationId);
+              return grant === null ? v : withSeedGrant(v, grant);
+            } catch (e) {
+              // Dev only: a half-seeded world (installation without its tenant schema) must not break sign-in.
+              request.log.warn({ err: (e as Error).message }, 'seed grant lookup failed');
+              return v;
+            }
           })()),
       };
       return ctx;

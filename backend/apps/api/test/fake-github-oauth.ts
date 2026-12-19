@@ -39,6 +39,8 @@ export interface FakeGitHubOAuth {
   tokenTtlS: number;
   /** How many API calls each path received. */
   calls: string[];
+  /** When set, the installation listings answer this status (a GitHub outage). */
+  failListings: number | null;
   close(): Promise<void>;
 }
 
@@ -83,6 +85,7 @@ export async function startFakeGitHubOAuth(options: {
     loginAs: null,
     tokenTtlS: 8 * 3600,
     calls: [],
+    failListings: null,
     issueCode(login) {
       const code = token('code');
       codes.set(code, login);
@@ -169,6 +172,8 @@ export async function startFakeGitHubOAuth(options: {
       const visible = fake.installations.filter((i) =>
         i.repos.some((r) => r.access[user.login] !== undefined),
       );
+      if (fake.failListings !== null && url.pathname.startsWith('/user/installations'))
+        return send(res, fake.failListings, { message: 'Server Error' });
       if (url.pathname === '/user/installations')
         return send(res, 200, {
           total_count: visible.length,
