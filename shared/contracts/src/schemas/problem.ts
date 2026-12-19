@@ -16,6 +16,7 @@ export const ERROR_STATUS = {
   gate_not_met: 409,
   undo_window_expired: 410,
   precondition_failed: 412,
+  payload_too_large: 413,
   validation_failed: 422,
   rate_limited: 429,
   internal: 500,

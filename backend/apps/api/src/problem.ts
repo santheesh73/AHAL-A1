@@ -23,6 +23,7 @@ const TITLES: Record<ErrorCode, string> = {
   gate_not_met: 'Gate not met',
   undo_window_expired: 'Undo window expired',
   precondition_failed: 'Precondition failed',
+  payload_too_large: 'Payload too large',
   validation_failed: 'Request validation failed',
   rate_limited: 'Too many requests',
   internal: 'Internal server error',

@@ -253,5 +253,25 @@
     "priority": "P0",
     "mockStates": [],
     "milestone": "B0"
+  },
+  {
+    "id": "S05",
+    "method": "POST",
+    "path": "/actions/coverage",
+    "fullPath": "/actions/coverage",
+    "auth": "oidc",
+    "priority": "P1",
+    "mockStates": [],
+    "milestone": "B11"
+  },
+  {
+    "id": "S06",
+    "method": "GET",
+    "path": "/actions/selected-tests",
+    "fullPath": "/actions/selected-tests",
+    "auth": "oidc",
+    "priority": "P1",
+    "mockStates": [],
+    "milestone": "B11"
   }
 ]

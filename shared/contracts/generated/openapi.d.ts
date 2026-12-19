@@ -345,6 +345,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/actions/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * S05 · Upload per-test line coverage (GitHub Action)
+         * @description Sent by the AHAL coverage-recorder Action on the default branch. Authorization: Bearer <GitHub Actions OIDC token> with audience `ahal`; the token names the repository. Paths and line numbers only, never source. Body may be gzip-compressed; 10 MB decompressed and 200 000 entries at most.
+         */
+        post: operations["uploadCoverage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actions/selected-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * S06 · Tests to run for a PR head (GitHub Action)
+         * @description Called by the AHAL select-tests Action on `pull_request`. The OIDC token must be from that repository and that PR (`ref` refs/pull/<pr>/merge). `selected` only when the repo enforces test selection, its gate holds and a complete prediction exists for `sha`; otherwise `all` with a reason, or `pending` while the analysis runs.
+         */
+        get: operations["selectedTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -364,7 +404,7 @@ export interface components {
             existingDismissalId?: components["schemas"]["DismissalId"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "invalid_oauth_state" | "unauthenticated" | "invalid_signature" | "forbidden" | "csrf_failed" | "not_found" | "conflict" | "gate_not_met" | "undo_window_expired" | "precondition_failed" | "validation_failed" | "rate_limited" | "internal" | "not_implemented" | "unavailable";
+        ErrorCode: "bad_request" | "invalid_oauth_state" | "unauthenticated" | "invalid_signature" | "forbidden" | "csrf_failed" | "not_found" | "conflict" | "gate_not_met" | "undo_window_expired" | "precondition_failed" | "payload_too_large" | "validation_failed" | "rate_limited" | "internal" | "not_implemented" | "unavailable";
         FieldError: {
             path: string;
             message: string;
@@ -850,6 +890,41 @@ export interface components {
         };
         /** @description Prometheus text exposition format. */
         PrometheusText: string;
+        CoverageUploadAccepted: {
+            uploadId: components["schemas"]["CoverageUploadId"];
+            entries: number;
+        };
+        /** @description Opaque ID with prefix `cov_`. Clients must not parse it. */
+        CoverageUploadId: string;
+        /** @description Per-test line coverage: paths and line numbers only, never source. May be sent gzip-compressed (Content-Encoding: gzip). */
+        CoverageUploadRequest: {
+            /** @enum {number} */
+            v: 1;
+            sha: components["schemas"]["GitSha"];
+            runner: components["schemas"]["CoverageRunner"];
+            entries: components["schemas"]["CoverageEntry"][];
+        };
+        /** @enum {string} */
+        CoverageRunner: "vitest" | "jest";
+        CoverageEntry: {
+            testFile: components["schemas"]["RepoRelativePath"];
+            file: components["schemas"]["RepoRelativePath"];
+            ranges: [
+                number,
+                number
+            ][];
+        };
+        RepoRelativePath: string;
+        SelectedTestsResponse: {
+            mode: components["schemas"]["SelectedTestsMode"];
+            reason: string;
+            /** @enum {string|null} */
+            runner: "jest" | "vitest" | "unknown" | null;
+            command: string | null;
+            files: string[];
+        };
+        /** @enum {string} */
+        SelectedTestsMode: "selected" | "all" | "pending";
     };
     responses: never;
     parameters: never;
@@ -2549,6 +2624,204 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    uploadCoverage: {
+        parameters: {
+            query?: never;
+            header: {
+                authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverageUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored; used by the next analysis whose base descends from `sha`. */
+            202: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageUploadAccepted"];
+                };
+            };
+            /** @description bad_request — a body that is not JSON or not valid gzip */
+            400: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unauthenticated — missing, invalid or expired OIDC token, or wrong audience */
+            401: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description not_found — the token’s repository is not installed or not enabled */
+            404: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description conflict — `sha` differs from the token’s `sha`, or the run is not on the default branch */
+            409: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description payload_too_large — over 10 MB decompressed or 200 000 entries */
+            413: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description validation_failed — malformed entries or paths */
+            422: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description rate_limited — see Retry-After */
+            429: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description internal — unexpected server error */
+            500: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    selectedTests: {
+        parameters: {
+            query: {
+                pr: number;
+                sha: components["schemas"]["GitSha"];
+            };
+            header: {
+                authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What to run. */
+            200: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectedTestsResponse"];
+                };
+            };
+            /** @description unauthenticated — missing, invalid or expired OIDC token, or wrong audience */
+            401: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description not_found — repository not installed or enabled, or the token is not from this PR */
+            404: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description validation_failed — bad `pr` or `sha` */
+            422: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description rate_limited — see Retry-After */
+            429: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description internal — unexpected server error */
+            500: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

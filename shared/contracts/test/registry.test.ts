@@ -10,10 +10,10 @@ import {
 } from '../src/index.js';
 
 describe('endpoint registry', () => {
-  it('has E01–E16 then S01–S04, in order', () => {
+  it('has E01–E16 then S01–S06, in order', () => {
     const expected = [
       ...Array.from({ length: 16 }, (_, i) => `E${String(i + 1).padStart(2, '0')}`),
-      ...Array.from({ length: 4 }, (_, i) => `S0${i + 1}`),
+      ...Array.from({ length: 6 }, (_, i) => `S0${i + 1}`),
     ];
     expect(ENDPOINT_IDS).toEqual(expected);
   });

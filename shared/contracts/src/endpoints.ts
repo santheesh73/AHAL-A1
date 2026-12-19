@@ -1,9 +1,12 @@
-// The endpoint registry: one entry per endpoint in Contract.md §5 (E01–E16, S01–S04), in order.
+// The endpoint registry: one entry per endpoint in Contract.md §5 (E01–E16, S01–S06), in order.
 // It drives OpenAPI generation, API route registration, mock validation and contract tests.
 import type { z } from 'zod';
 
 import {
   AccuracyResponseSchema,
+  ActionsOidcHeadersSchema,
+  CoverageUploadAcceptedSchema,
+  CoverageUploadRequestSchema,
   CreateDismissalRequestSchema,
   CsrfHeadersSchema,
   DismissalParamsSchema,
@@ -32,6 +35,8 @@ import {
   RepoSchema,
   RepoSettingsPatchSchema,
   RepoSettingsSchema,
+  SelectedTestsQuerySchema,
+  SelectedTestsResponseSchema,
   SettingsPatchHeadersSchema,
   WebhookAcceptedSchema,
   WebhookDuplicateSchema,
@@ -40,9 +45,17 @@ import {
   type ErrorCode,
 } from './schemas/index.js';
 
-export type AuthMode = 'none' | 'session' | 'session+csrf' | 'admin' | 'signature' | 'internal';
+export type AuthMode =
+  | 'none'
+  | 'session'
+  | 'session+csrf'
+  | 'admin'
+  | 'signature'
+  | 'internal'
+  /** A GitHub Actions OIDC token (Authorization: Bearer), B11. */
+  | 'oidc';
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
-export type Milestone = 'B0' | 'B6' | 'B7' | 'B8';
+export type Milestone = 'B0' | 'B6' | 'B7' | 'B8' | 'B11';
 export type ContentType = 'application/json' | 'application/problem+json' | 'text/plain';
 
 export interface ResponseHeaderDef {
@@ -536,6 +549,64 @@ export const endpoints = [
     },
     mockStates: [],
     milestone: 'B0',
+  }),
+  defineEndpoint({
+    id: 'S05',
+    method: 'POST',
+    path: '/actions/coverage',
+    mount: 'root',
+    auth: 'oidc',
+    operationId: 'uploadCoverage',
+    summary: 'Upload per-test line coverage (GitHub Action)',
+    description:
+      'Sent by the AHAL coverage-recorder Action on the default branch. Authorization: Bearer <GitHub Actions OIDC token> with audience `ahal`; the token names the repository. Paths and line numbers only, never source. Body may be gzip-compressed; 10 MB decompressed and 200 000 entries at most.',
+    tags: ['actions'],
+    priority: 'P1',
+    request: { headers: ActionsOidcHeadersSchema, body: CoverageUploadRequestSchema },
+    responses: {
+      202: json(
+        'Stored; used by the next analysis whose base descends from `sha`.',
+        CoverageUploadAcceptedSchema,
+      ),
+      400: problem('bad_request — a body that is not JSON or not valid gzip'),
+      401: problem('unauthenticated — missing, invalid or expired OIDC token, or wrong audience'),
+      404: problem('not_found — the token’s repository is not installed or not enabled'),
+      409: problem(
+        'conflict — `sha` differs from the token’s `sha`, or the run is not on the default branch',
+      ),
+      413: problem('payload_too_large — over 10 MB decompressed or 200 000 entries'),
+      422: problem('validation_failed — malformed entries or paths'),
+      429: problem('rate_limited — see Retry-After'),
+      500: problem('internal — unexpected server error'),
+    },
+    mockStates: [],
+    milestone: 'B11',
+  }),
+  defineEndpoint({
+    id: 'S06',
+    method: 'GET',
+    path: '/actions/selected-tests',
+    mount: 'root',
+    auth: 'oidc',
+    operationId: 'selectedTests',
+    summary: 'Tests to run for a PR head (GitHub Action)',
+    description:
+      'Called by the AHAL select-tests Action on `pull_request`. The OIDC token must be from that repository and that PR (`ref` refs/pull/<pr>/merge). `selected` only when the repo enforces test selection, its gate holds and a complete prediction exists for `sha`; otherwise `all` with a reason, or `pending` while the analysis runs.',
+    tags: ['actions'],
+    priority: 'P1',
+    request: { headers: ActionsOidcHeadersSchema, query: SelectedTestsQuerySchema },
+    responses: {
+      200: json('What to run.', SelectedTestsResponseSchema),
+      401: problem('unauthenticated — missing, invalid or expired OIDC token, or wrong audience'),
+      404: problem(
+        'not_found — repository not installed or enabled, or the token is not from this PR',
+      ),
+      422: problem('validation_failed — bad `pr` or `sha`'),
+      429: problem('rate_limited — see Retry-After'),
+      500: problem('internal — unexpected server error'),
+    },
+    mockStates: [],
+    milestone: 'B11',
   }),
 ] as const satisfies readonly EndpointDef[];
 
