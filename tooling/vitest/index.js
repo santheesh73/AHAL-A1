@@ -91,3 +91,31 @@ export function integrationConfig() {
     },
   });
 }
+
+/**
+ * Unit and integration tests in one run with coverage enforced (a deployable's services: `pnpm test:coverage`).
+ * @param {{ lines: number; coverageExclude?: string[] }} options
+ */
+export function coverageRunConfig(options) {
+  return defineConfig({
+    resolve,
+    ssr,
+    test: {
+      environment: 'node',
+      include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+      exclude: ['**/node_modules/**', '**/dist/**'],
+      passWithNoTests: false,
+      testTimeout: 120_000,
+      hookTimeout: 180_000,
+      fileParallelism: false,
+      coverage: {
+        enabled: true,
+        provider: 'v8',
+        include: ['src/**/*.ts'],
+        exclude: ['**/*.test.ts', ...(options.coverageExclude ?? [])],
+        reporter: ['text', 'text-summary'],
+        thresholds: { lines: options.lines },
+      },
+    },
+  });
+}

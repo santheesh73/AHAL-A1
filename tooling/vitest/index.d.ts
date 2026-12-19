@@ -11,3 +11,9 @@ export declare function unitConfig(options?: {
   include?: string[];
 }): UserConfig;
 export declare function integrationConfig(): UserConfig;
+/** Unit and integration tests in one run, failing under `lines` % line coverage of src. */
+export declare function coverageRunConfig(options: {
+  lines: number;
+  /** Extra globs left out of coverage (entry points, barrels). */
+  coverageExclude?: string[];
+}): UserConfig;
