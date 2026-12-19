@@ -11,6 +11,7 @@ short-lived job worktrees; see "Deletion" for how mirrors go.
 | --- | --- | --- | --- |
 | Code graphs | `graph_snapshots` (+ `symbols`, `edges`), `prediction_graphs` | 12 months | Rebuilt on demand from git; a snapshot a newer delta still builds on is kept |
 | CI data | `ci_runs` (+ `ci_jobs`, `ci_tests`) | 12 months (by completion) | Test durations and outcomes for recent calibration |
+| Uploaded coverage (B11) | `coverage_uploads` (+ `coverage_entries`) | 12 months (by upload) | Paths and line numbers only; a prediction uses the newest upload at or before its base commit |
 | Predictions and outcomes | `predictions`, `analyses`, `dismissals`, `outcome_windows` (+ `outcomes`), their `object_index` entries | 24 months | Calibration (B10) and the dashboard's accuracy trends |
 | Mined history | `commits`, `commit_files`, `cochange_pairs`, `bug_links`, `history_state` | While installed | Derived from the repository's own git history and needed for SZZ and co-change; re-mined on demand |
 | Repository settings, PR rows, usage | `repos`, `pull_requests`, `repo_usage` | While installed | Needed to serve the App |

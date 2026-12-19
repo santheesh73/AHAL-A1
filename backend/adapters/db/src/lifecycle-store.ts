@@ -4,7 +4,7 @@
 // The tenant schema is dropped, the installation's public rows (object index, audit entries about its repositories)
 // are deleted, and the installation row is kept as a tombstone: IDs, dates and row counts only.
 //
-// Retention (per live tenant, daily): graphs and CI data 12 months; predictions, their analyses, dismissals and
+// Retention (per live tenant, daily): graphs, CI data and uploaded coverage (B11) 12 months; predictions, their analyses, dismissals and
 // outcome windows 24 months. Mined history (commits, bug links, co-change) is derived from the repository's own git
 // history and is kept while the App is installed.
 import type pg from 'pg';
@@ -13,7 +13,7 @@ import { tenantSchemaName, type DbClient } from './client.js';
 import { withTenant } from './tenant.js';
 
 export const RETENTION = {
-  /** graph_snapshots (+ symbols, edges), prediction_graphs, ci_runs (+ ci_jobs, ci_tests). */
+  /** graph_snapshots (+ symbols, edges), prediction_graphs, ci_runs (+ ci_jobs, ci_tests), coverage_uploads (+ entries). */
   graphsAndCiMonths: 12,
   /** predictions, analyses, dismissals, outcome_windows (+ outcomes). */
   predictionsMonths: 24,
@@ -322,9 +322,12 @@ export async function applyRetention(
     );
     add(
       'predictions',
-      await deleteBatched(client, installationId, `DELETE FROM predictions WHERE id IN (${old} LIMIT $2)`, [
-        predictionsCutoff,
-      ]),
+      await deleteBatched(
+        client,
+        installationId,
+        `DELETE FROM predictions WHERE id IN (${old} LIMIT $2)`,
+        [predictionsCutoff],
+      ),
     );
   }
 
@@ -363,6 +366,17 @@ export async function applyRetention(
         `DELETE FROM ci_runs WHERE id IN (
            SELECT id FROM ci_runs WHERE COALESCE(completed_at, ingested_at) < $1 LIMIT $2)`,
         [graphsCutoff],
+      ),
+    );
+    add(
+      'coverage_uploads',
+      await deleteBatched(
+        client,
+        installationId,
+        `DELETE FROM coverage_uploads WHERE id IN (
+           SELECT id FROM coverage_uploads WHERE uploaded_at < $1 LIMIT $2)`,
+        [graphsCutoff],
+        SNAPSHOT_BATCH, // an upload cascades to up to 200 000 entries
       ),
     );
   }
@@ -404,7 +418,9 @@ export async function lastLifecycleSuccess(
 export async function retiredRepoIds(client: DbClient): Promise<string[]> {
   const reposOf = async (installationId: string): Promise<string[]> => {
     const schema = tenantSchemaName(installationId);
-    const exists = await client.pool.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [schema]);
+    const exists = await client.pool.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [
+      schema,
+    ]);
     if (!exists.rowCount) return [];
     return (await client.pool.query<{ id: string }>(`SELECT id FROM "${schema}".repos`)).rows.map(
       (r) => r.id,
