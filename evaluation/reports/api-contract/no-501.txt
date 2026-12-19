@@ -1,0 +1,17 @@
+E01 GET /auth/github/login 302
+E02 GET /auth/github/callback 400
+E03 POST /auth/logout 401
+E04 GET /me 401
+E05 GET /repos 401
+E06 GET /repos/{repoId} 401
+E07 GET /repos/{repoId}/overview 401
+E08 GET /repos/{repoId}/prs 401
+E09 GET /repos/{repoId}/prs/{prNumber} 401
+E10 GET /predictions/{predictionId} 401
+E11 GET /predictions/{predictionId}/graph 401
+E12 POST /predictions/{predictionId}/items/{itemId}/dismissals 401
+E13 DELETE /dismissals/{dismissalId} 401
+E14 GET /repos/{repoId}/accuracy 401
+E15 GET /repos/{repoId}/settings 401
+E16 PATCH /repos/{repoId}/settings 401
+any 501: False

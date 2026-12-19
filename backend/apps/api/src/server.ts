@@ -123,4 +123,4 @@ process.once('SIGTERM', () => void shutdown('SIGTERM'));
 process.once('SIGINT', () => void shutdown('SIGINT'));
 
 // '::' serves IPv4 (Fly's proxy) and IPv6 (Fly's private network, where Prometheus scrapes /metrics).
-await app.listen({ host: '::', port: config.API_PORT });
+await app.listen({ host: config.API_HOST, port: config.API_PORT });

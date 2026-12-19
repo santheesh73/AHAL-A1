@@ -74,6 +74,11 @@ export const ApiEnvSchema = z
     ...DbEnvSchema.shape,
     ...RedisEnvSchema.shape,
     API_PORT: port(4000),
+    /** Listen address: '::' (dual-stack, the default; Fly.io's private network is IPv6), or e.g. 0.0.0.0 on IPv4-only hosts. */
+    API_HOST: z.preprocess(
+      (v) => (v === '' || v === undefined ? '::' : v),
+      z.union([z.ipv4(), z.ipv6(), z.literal('localhost')]),
+    ),
     WEB_ORIGIN: required(z.url()),
     SESSION_SECRET: required(z.string().min(32, 'must be at least 32 characters')),
     GITHUB_APP_ID: optional(z.string().regex(/^\d+$/, 'must be numeric')),

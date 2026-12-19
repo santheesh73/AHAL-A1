@@ -963,6 +963,8 @@ Prometheus text format. Private network only; `404` from the public internet. In
 
 Every endpoint has fixtures in `shared/contracts/mocks/<endpointId>/`, one file per state. MSW serves them when `VITE_API_MODE=mock`. Each fixture is validated against its schema in CI (`pnpm contracts:check`). The API can also serve them live with `API_SERVE_MOCKS=true` (non-production only); it returns each endpoint's `default` state, or its first state when there is no `default`.
 
+**Local sign-in against the seeded mock world** (`pnpm db:seed:mock-world`, non-production only): either the dev fake GitHub (`pnpm --filter @ahal/api dev:fake-github`, which signs everyone in as the mock user), or a real test OAuth App with `SEED_USER_GITHUB_LOGIN=<login>`, which shows that login the mock world's repositories as admin without a GitHub access check. Both use the real OAuth code path; the config refuses the switch when `NODE_ENV=production`.
+
 **Fixture envelope.** Every fixture file is a JSON envelope, not a bare body:
 
 ```json
@@ -1005,7 +1007,7 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | E12–E13 | ☑ | ☑ | ☐ | B7 / B8 |
 | E14 | ☑ | ☑ | ☐ | B7 (needs B5 data) |
 | E15–E16 | ☑ | ☑ | ☐ | B7 |
-| S01–S04 | n/a | ☑ S01 (B6) | ☐ | B6 |
+| S01–S04 | n/a | ☑ (S01 B6; S02–S04 checked in the API-contract walkthrough) | ☐ | B6 / B9 |
 
 ---
 
@@ -1025,5 +1027,6 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.1 | 2026-11-29 | Paths updated for the `frontend/` · `backend/` · `shared/` repo layout; no API changes |
 | 1.2 | 2026-11-29 | Fixture envelope documented; 501 not_implemented added; all mocks ready |
 | 1.3 | 2026-12-06 | S01 handles `check_run.requested_action` (Acknowledge in `required_high` mode); S01 documents its `400 bad_request` and `503 unavailable` responses. Additive |
-| 1.5 | 2026-12-09 | Wording only, no schema change: `tests.estMinutesSaved` (E10) and E07 `ciMinutesSaved` are now populated from ingested CI test durations (B8) and their null rules are documented |
 | 1.4 | 2026-12-07 | E01–E16 live (local). Wording only, no schema change: E10's `ETag` covers the caller's dismissals (was "cache forever"); `GET`s send `Cache-Control: private, no-cache`; `401`/`403 csrf_failed` are checked before `422`; a revoked GitHub authorisation ends the session. Status table gains a *Live (local)* column |
+| 1.5 | 2026-12-09 | Wording only, no schema change: `tests.estMinutesSaved` (E10) and E07 `ciMinutesSaved` are now populated from ingested CI test durations (B8) and their null rules are documented |
+| 1.5.1 | 2026-12-19 | Documentation only, no schema or meaning change: E01–E16 and S01–S04 re-verified live (local) by the API-contract walkthrough (`docs/progress/API-CONTRACT.md`); local sign-in can also use `SEED_USER_GITHUB_LOGIN` (dev only, §15) |

@@ -1,0 +1,251 @@
+## System
+### S02 healthz
+GET /healthz → 200
+    x-request-id: 8ce4e22e-6130-4c89-9003-38a763bf611c
+    content-type: application/json; charset=utf-8
+    body: {"status":"ok"}
+
+### S03 readyz
+GET /readyz → 200
+    x-request-id: 37765291-b6d7-4c46-998b-cce6d5570ddc
+    content-type: application/json; charset=utf-8
+    body: {"status":"ready","checks":{"postgres":"ok","redis":"ok"}}
+
+## Signed out
+### E04 signed out → 401 problem+json with requestId
+GET /api/v1/me → 401
+    x-request-id: 9c9c9cf9-ef33-419a-896b-a96433f79781
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/unauthenticated","title":"Unauthenticated","status":401,"code":"unauthenticated","detail":"Sign in to continue.","instance":"/api/v1/me","requestId":"9c9c9cf9-ef33-419a-896b-a96433f79781"}
+
+## Sign-in (real OAuth code against the fake GitHub)
+### E02 callback
+GET /api/v1/auth/github/callback?code=code_66f808a3f695e48755eade57&state=XlrvtT_D7q7HFHyc1Yf3OABL5KwTSJEGkPjm5ixYcqo → 302
+    x-request-id: d9af9fdd-be15-4d43-a679-9d97f36deda9
+    ratelimit-limit: 600
+    location: http://localhost:5173/repos
+    body: 
+
+### E04 me
+GET /api/v1/me → 200
+    x-request-id: 67685c10-5f4b-48ae-9bf6-af1e26a21c2b
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "If-Wex4PF7A41QgUiheL-X-1o2u"
+    body: {"user":{"id":"usr_01JD8Y2M4K7Q","githubLogin":"shreekumar-b","name":"Shreekumar B","avatarUrl":"https://avatars.githubusercontent.com/u/1234567"},"installations":[{"id":"inst_01JD8Y3A1B2C","accountLogin":"team-ragnarok","accountType":"organization","repoCount
+
+## Read path
+### E05 repos
+GET /api/v1/repos → 200
+    x-request-id: acd70429-2b32-40f2-a936-0a02df28d2a5
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "x9NYgqpRdmpoWJiOo6K766ggTzX"
+    body: {"data":[{"id":"repo_01JD8Y6Q3W","installationId":"inst_01JD8Y3A1B2C","githubRepoId":812345678,"fullName":"team-ragnarok/storefront","defaultBranch":"main","private":true,"tier":"full","backfill":{"status":"completed","progress":1,"startedAt":"2026-11-20T08:00
+
+### E06 repo
+GET /api/v1/repos/repo_01JD8Y6Q3W → 200
+    x-request-id: cabed78d-9407-4934-839b-4eedbc25a1d5
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "bWjhEoCcuEuwsNnRan0ofEtkmoP"
+    body: {"id":"repo_01JD8Y6Q3W","installationId":"inst_01JD8Y3A1B2C","githubRepoId":812345678,"fullName":"team-ragnarok/storefront","defaultBranch":"main","private":true,"tier":"full","backfill":{"status":"completed","progress":1,"startedAt":"2026-11-20T08:00:00Z","co
+
+### E07 overview 30d
+GET /api/v1/repos/repo_01JD8Y6Q3W/overview?window=30d → 200
+    x-request-id: aa574639-5a69-4f8e-974b-28955ee8cbd2
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "Ucvqt0Dm829psC3I1zBWZwtMvrF"
+    body: {"repoId":"repo_01JD8Y6Q3W","window":"30d","generatedAt":"2026-12-19T11:23:25Z","predictions":{"total":9,"byBand":{"low":2,"medium":4,"high":3}},"dismissalRate":0,"unresolvedRate":0.0539,"ciMinutesSaved":null,"accuracy":{"recallAt25":0.64,"calibrated":false,"b
+
+### E08 prs
+GET /api/v1/repos/repo_01JD8Y6Q3W/prs → 200
+    x-request-id: a91b244c-15dd-4073-b231-4f94c66f1880
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "tu2whgI5msBrfa0-fFJUeXoczwG"
+    body: {"data":[{"id":"pr_01JDA1K2M3","number":482,"title":"Refactor price rounding in invoice util","url":"https://github.com/team-ragnarok/storefront/pull/482","author":{"login":"riya-dev","avatarUrl":"https://avatars.githubusercontent.com/u/7654321"},"state":"open
+
+### E09 pr
+GET /api/v1/repos/repo_01JD8Y6Q3W/prs/482 → 200
+    x-request-id: 991162d0-e833-409b-9cee-62bc742a17de
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "_wGcPDT1RTlSMkbNlAa6ap-9cSL"
+    body: {"pullRequest":{"id":"pr_01JDA1K2M3","number":482,"title":"Refactor price rounding in invoice util","url":"https://github.com/team-ragnarok/storefront/pull/482","author":{"login":"riya-dev","avatarUrl":"https://avatars.githubusercontent.com/u/7654321"},"state"
+
+### E10 prediction
+GET /api/v1/predictions/pred_01JDA1P9Q8 → 200
+    x-request-id: 86834b77-fded-4356-a49a-6f66016a6851
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "WpX73q1wZdsec8fjjDb_487PGlZ"
+    body: {"id":"pred_01JDA1P9Q8","repoId":"repo_01JD8Y6Q3W","prId":"pr_01JDA1K2M3","prNumber":482,"baseSha":"4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c","headSha":"9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f","inputHash":"sha256:bed454a557beb8c1dd791d10fe93600bcfee5e8f677d9
+
+### E10 again with If-None-Match → 304
+GET /api/v1/predictions/pred_01JDA1P9Q8 → 304
+    x-request-id: 216d7d29-9b38-4f75-9419-c1b6f9de9e73
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "WpX73q1wZdsec8fjjDb_487PGlZ"
+    body: {"id":"pred_01JDA1P9Q8","repoId":"repo_01JD8Y6Q3W","prId":"pr_01JDA1K2M3","prNumber":482,"baseSha":"4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c","headSha":"9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f","inputHash":"sha256:bed454a557beb8c1dd791d10fe93600bcfee5e8f677d9
+
+### E11 graph depth=2 source=STATIC
+GET /api/v1/predictions/pred_01JDA1P9Q8/graph?depth=2&source=STATIC → 200
+    x-request-id: 543fc2fe-ab2c-4c9d-8be2-ced4c914f317
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "tWSz1ZmnQjOBNW5NrWbbaAFxObn"
+    body: {"predictionId":"pred_01JDA1P9Q8","nodes":[{"id":"node_calculateTotal","label":"calculateTotal","kind":"function","ref":{"symbol":"src/billing/invoice.ts#calculateTotal","file":"src/billing/invoice.ts","line":88,"url":"https://github.com/team-ragnarok/storefro
+
+    nodes=32 edges=25 totalNodes=32 maxDepth=2 sources=["STATIC"]
+
+### E14 accuracy
+GET /api/v1/repos/repo_01JD8Y6Q3W/accuracy → 200
+    x-request-id: 2a99ff8a-9d23-4922-bda6-628ec1ca13ec
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    etag: "hIsqgK_x4aP_S_hB0knAJGmqfcR"
+    body: {"repoId":"repo_01JD8Y6Q3W","backtest":{"runId":"bt_01JD9A0F7H","status":"completed","preregistrationHash":"sha256:c3edd0d75048ae7d968e6129651236db866e59d9424585fc599c9e98ef51ed45","labelTiers":["T1","T2","T3"],"prCount":200,"completedAt":"2026-11-20T09:30:00Z
+
+### E15 settings
+GET /api/v1/repos/repo_01JD8Y6Q3W/settings → 200
+    x-request-id: ea3e9566-090a-4230-bbb3-dabc672aa1f1
+    ratelimit-limit: 600
+    etag: "BAGd5HjgFUDqWKyRlx-XXLNsT1Q.pQpyPnTJyjM_rfCvDuAN5y76a_N"
+    content-type: application/json; charset=utf-8
+    cache-control: private, no-cache
+    body: {"repoId":"repo_01JD8Y6Q3W","mode":"advisory","commentThreshold":30,"enforceTestSelection":false,"enforceTestSelectionEligible":true,"llmSummary":false,"budget":{"computeMinutesPerMonth":600,"llmTokensPerMonth":0},"usage":{"computeMinutesThisMonth":0,"llmToken
+
+## Dismissals
+### E12 without CSRF → 403
+POST /api/v1/predictions/pred_01JDA1P9Q8/items/item_01JDA1PA01/dismissals → 403
+    x-request-id: 56d41915-0c76-45c4-a33e-c5545ed0015a
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/csrf_failed","title":"CSRF check failed","status":403,"code":"csrf_failed","detail":"Missing or invalid X-CSRF-Token header.","instance":"/api/v1/predictions/pred_01JDA1P9Q8/items/item_01JDA1PA01/dismissals","requestId":"5
+
+### E12 dismiss
+POST /api/v1/predictions/pred_01JDA1P9Q8/items/item_01JDA1PA01/dismissals → 201
+    x-request-id: 3bb303f2-371b-4353-af31-204787b4cb4d
+    ratelimit-limit: 600
+    content-type: application/json; charset=utf-8
+    body: {"id":"dis_01MA70NP82WMX92XAXH8QKHK65","predictionId":"pred_01JDA1P9Q8","itemId":"item_01JDA1PA01","reason":"test_only","note":null,"createdAt":"2026-12-19T11:23:25Z","undoableUntil":"2026-12-20T11:23:25Z"}
+
+### E12 again → 409 conflict with existingDismissalId
+POST /api/v1/predictions/pred_01JDA1P9Q8/items/item_01JDA1PA01/dismissals → 409
+    x-request-id: 8025454b-37e5-44ef-a8e3-507b4ea1fae5
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/conflict","title":"Conflict","status":409,"code":"conflict","detail":"You already dismissed this item.","instance":"/api/v1/predictions/pred_01JDA1P9Q8/items/item_01JDA1PA01/dismissals","requestId":"8025454b-37e5-44ef-a8e3
+
+### E13 undo → 204
+DELETE /api/v1/dismissals/dis_01MA70NP82WMX92XAXH8QKHK65 → 204
+    x-request-id: 00c48fef-e558-41be-a227-218444bdd117
+    ratelimit-limit: 600
+    body: 
+
+### E13 again → 404
+DELETE /api/v1/dismissals/dis_01MA70NP82WMX92XAXH8QKHK65 → 404
+    x-request-id: 55e0619a-a226-4bb6-8355-c1a8c42be766
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/not_found","title":"Not found","status":404,"code":"not_found","detail":"The requested resource does not exist.","instance":"/api/v1/dismissals/dis_01MA70NP82WMX92XAXH8QKHK65","requestId":"55e0619a-a226-4bb6-8355-c1a8c42be
+
+## Settings
+### E16 with If-Match → 200
+PATCH /api/v1/repos/repo_01JD8Y6Q3W/settings → 200
+    x-request-id: dbf4388e-0313-450f-8fc4-8e4d902b24eb
+    ratelimit-limit: 600
+    etag: "Y6OcKlpVNIQST86RX6YC9uLwrgR.I7jn9_sXlgCTebX4cR0DVg-zbO8"
+    content-type: application/json; charset=utf-8
+    body: {"repoId":"repo_01JD8Y6Q3W","mode":"advisory","commentThreshold":35,"enforceTestSelection":false,"enforceTestSelectionEligible":true,"llmSummary":false,"budget":{"computeMinutesPerMonth":600,"llmTokensPerMonth":0},"usage":{"computeMinutesThisMonth":0,"llmToken
+
+### E16 with the stale If-Match → 412
+PATCH /api/v1/repos/repo_01JD8Y6Q3W/settings → 412
+    x-request-id: a076fc3d-3286-4673-a071-c4b7e6972dd0
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/precondition_failed","title":"Precondition failed","status":412,"code":"precondition_failed","detail":"The settings changed since they were read; reload and retry.","instance":"/api/v1/repos/repo_01JD8Y6Q3W/settings","requ
+
+### E16 llmSummary without tokens → 422
+PATCH /api/v1/repos/repo_01JD8Y6Q3W/settings → 422
+    x-request-id: f8e9e252-ac97-4b6e-8745-e87e50a8b70b
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/validation_failed","title":"Request validation failed","status":422,"code":"validation_failed","detail":"budget.llmTokensPerMonth: llmSummary requires budget.llmTokensPerMonth > 0","instance":"/api/v1/repos/repo_01JD8Y6Q3W
+
+### E16 enforceTestSelection on not-eligible repo_01JD8Y7R5X (admin: false) → 409, or 403 if not admin
+PATCH /api/v1/repos/repo_01JD8Y7R5X/settings → 403
+    x-request-id: 4eee8d35-1322-4f4a-a993-f79507218b0f
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/forbidden","title":"Forbidden","status":403,"code":"forbidden","detail":"Changing settings needs admin or maintain permission on the repository.","instance":"/api/v1/repos/repo_01JD8Y7R5X/settings","requestId":"4eee8d35-13
+
+### E16 enforceTestSelection on not-eligible repo_01JD8Y8S6Y (admin: true) → 409, or 403 if not admin
+PATCH /api/v1/repos/repo_01JD8Y8S6Y/settings → 409
+    x-request-id: 6df04012-e470-44d3-9a89-a73eddfc10b4
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/gate_not_met","title":"Gate not met","status":409,"code":"gate_not_met","detail":"Enforced test selection needs a completed backtest with test-selection recall ≥ 0.95 (current: none).","instance":"/api/v1/repos/repo_01JD
+
+## Not visible → 404
+### E06 unknown repo
+GET /api/v1/repos/repo_01ZZZZZZZZ → 404
+    x-request-id: a418fb15-8be5-4dc9-b3f6-0710d5d1439a
+    ratelimit-limit: 600
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/not_found","title":"Not found","status":404,"code":"not_found","detail":"The requested resource does not exist.","instance":"/api/v1/repos/repo_01ZZZZZZZZ","requestId":"a418fb15-8be5-4dc9-b3f6-0710d5d1439a"}
+
+## Webhooks
+### S01 bad signature → 401
+POST /webhooks/github → 401
+    x-request-id: ff4bab8c-a3d5-466c-a0a8-22ac455a0aeb
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/invalid_signature","title":"Invalid signature","status":401,"code":"invalid_signature","detail":"Webhook signature verification failed.","instance":"/webhooks/github","requestId":"ff4bab8c-a3d5-466c-a0a8-22ac455a0aeb"}
+
+### S01 good signature → 202
+POST /webhooks/github → 202
+    x-request-id: 5495a7c3-6901-438c-89a6-ad319817c3ef
+    content-type: application/json; charset=utf-8
+    body: {"accepted":true,"deliveryId":"walk-1797679405"}
+
+### S01 same delivery again → 200 duplicate
+POST /webhooks/github → 200
+    x-request-id: 03f49535-09bf-442d-be8b-db5ece091f0a
+    content-type: application/json; charset=utf-8
+    body: {"duplicate":true,"deliveryId":"walk-1797679405"}
+
+## Registry
+### OpenAPI
+GET /api/v1/openapi.json → 200
+    x-request-id: ff4d827e-6a98-40c1-b82f-23fc37d5ff10
+    content-type: application/json; charset=utf-8
+    body: {"openapi":"3.1.0","info":{"title":"AHAL API","version":"1.5.0","description":"AHAL dashboard API (v1) and system endpoints. Generated from the Zod schemas in shared/contracts; see Contract.md."},"servers":[{"url":"http://localhost:4000/api/v1","description":"
+
+    E paths: 0 path keys; operations: 20
+
+## Logout
+### E03 logout
+POST /api/v1/auth/logout → 204
+    x-request-id: 38c208ba-5d42-4af9-9305-67bb5ea5d6de
+    ratelimit-limit: 600
+    body: 
+
+### E04 after logout → 401
+GET /api/v1/me → 401
+    x-request-id: 800c8069-a2f2-409f-8ac8-cbc9a11c0ecb
+    content-type: application/problem+json; charset=utf-8
+    body: {"type":"https://docs.ahal.dev/errors/unauthenticated","title":"Unauthenticated","status":401,"code":"unauthenticated","detail":"Sign in to continue.","instance":"/api/v1/me","requestId":"800c8069-a2f2-409f-8ac8-cbc9a11c0ecb"}
+
+S04 /metrics → 200 text/plain; version=0.0.4; charset=utf-8

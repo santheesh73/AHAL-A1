@@ -41,6 +41,12 @@ describe('loadApiConfig', () => {
     }
   });
 
+  it('listens on :: by default and accepts an IPv4 address', () => {
+    expect(loadApiConfig(valid).API_HOST).toBe('::');
+    expect(loadApiConfig({ ...valid, API_HOST: '0.0.0.0' }).API_HOST).toBe('0.0.0.0');
+    expect(() => loadApiConfig({ ...valid, API_HOST: 'example.com' })).toThrow(/API_HOST/);
+  });
+
   it('refuses API_SERVE_MOCKS in production', () => {
     expect(() =>
       loadApiConfig({ ...valid, NODE_ENV: 'production', API_SERVE_MOCKS: 'true' }),
