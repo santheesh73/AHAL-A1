@@ -1,0 +1,177 @@
+/* AHAL design tokens (docs/frontend-spec.md §6). Tailwind v4, CSS-first. */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------- Base (shadcn/ui, zinc) + AHAL semantic tokens: light ---------- */
+:root {
+  --radius: 0.5rem; /* 8 px cards; inputs use radius-md = 6 px; badges are full */
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.141 0.005 285.823);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.141 0.005 285.823);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.141 0.005 285.823);
+  --primary: oklch(0.21 0.006 285.885);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.967 0.001 286.375);
+  /* zinc-600, not zinc-500: muted text must reach 4.5:1 on --muted as well as on --background. */
+  --muted-foreground: oklch(0.442 0.017 285.786);
+  --accent: oklch(0.967 0.001 286.375);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.004 286.32);
+  --input: oklch(0.92 0.004 286.32);
+  --ring: oklch(0.552 0.016 285.938);
+
+  /* Risk bands: text colour on a tinted background (spec §6.2). */
+  --risk-low: var(--color-emerald-700);
+  --risk-low-bg: var(--color-emerald-50);
+  --risk-medium: var(--color-amber-800);
+  --risk-medium-bg: var(--color-amber-50);
+  --risk-high: var(--color-red-700);
+  --risk-high-bg: var(--color-red-50);
+
+  --source-static: var(--color-sky-700);
+  --source-history: var(--color-violet-700);
+  --source-both: var(--color-teal-700);
+  --unresolved: var(--color-zinc-600);
+  --changed: var(--color-blue-600);
+  --status-warning: var(--color-amber-700);
+  --status-warning-bg: var(--color-amber-50);
+  --status-error: var(--color-red-700);
+  --status-error-bg: var(--color-red-50);
+  --status-success: var(--color-emerald-700);
+  --status-success-bg: var(--color-emerald-50);
+}
+
+/* ---------- Dark ---------- */
+.dark {
+  --background: oklch(0.141 0.005 285.823);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.21 0.006 285.885);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.21 0.006 285.885);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.92 0.004 286.32);
+  --primary-foreground: oklch(0.21 0.006 285.885);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.006 286.033);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.552 0.016 285.938);
+
+  --risk-low: var(--color-emerald-300);
+  --risk-low-bg: var(--color-emerald-950);
+  --risk-medium: var(--color-amber-300);
+  --risk-medium-bg: var(--color-amber-950);
+  --risk-high: var(--color-red-300);
+  --risk-high-bg: var(--color-red-950);
+
+  --source-static: var(--color-sky-300);
+  --source-history: var(--color-violet-300);
+  --source-both: var(--color-teal-300);
+  --unresolved: var(--color-zinc-400);
+  --changed: var(--color-blue-400);
+  --status-warning: var(--color-amber-300);
+  --status-warning-bg: var(--color-amber-950);
+  --status-error: var(--color-red-300);
+  --status-error-bg: var(--color-red-950);
+  --status-success: var(--color-emerald-300);
+  --status-success-bg: var(--color-emerald-950);
+}
+
+/* ---------- Tailwind theme mapping ---------- */
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale 12 / 14 (body) / 16 / 20 / 24 / 30 px = text-xs … text-3xl (Tailwind defaults). */
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-risk-low: var(--risk-low);
+  --color-risk-low-bg: var(--risk-low-bg);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-medium-bg: var(--risk-medium-bg);
+  --color-risk-high: var(--risk-high);
+  --color-risk-high-bg: var(--risk-high-bg);
+  --color-source-static: var(--source-static);
+  --color-source-history: var(--source-history);
+  --color-source-both: var(--source-both);
+  --color-unresolved: var(--unresolved);
+  --color-changed: var(--changed);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-error: var(--status-error);
+  --color-status-error-bg: var(--status-error-bg);
+  --color-status-success: var(--status-success);
+  --color-status-success-bg: var(--status-success-bg);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-sm antialiased;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    @apply font-mono;
+  }
+  /* Visible focus ring for every keyboard-focusable element (spec §12). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
