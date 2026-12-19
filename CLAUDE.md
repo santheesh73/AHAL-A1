@@ -26,6 +26,7 @@ infra/  tooling/  docs/  .github/
 ## Commands
 pnpm i | pnpm be:dev | pnpm test | pnpm test:int | pnpm lint | pnpm typecheck | pnpm run ci (`pnpm ci` is a pnpm built-in)
 pnpm contracts:build | pnpm fixtures:update | pnpm bench --repo <name>
+pnpm --filter @ahal/api test:coverage   (unit + int tests of the API in one run, ≥ 85 % lines; needs Docker; CI runs it in the test:int job)
 docker compose -f infra/docker-compose.yml up -d
 pnpm --filter @ahal/indexer spike --repo <name> --mode no-deps|with-deps   (B1 resolver spike; --report re-renders)
 node backend/apps/cli/dist/bin.js analyze --repo <path> --base <rev> --head <rev> [--json] [--no-scip] [--install] [--repo-name owner/name] [--pr <n>] [--history mined.json]   (B2/B4; build first; --install runs the repo's package manager; --history reads history before the base commit)
