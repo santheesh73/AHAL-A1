@@ -1,0 +1,120 @@
+import { QueryClient } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { api, bindQueryClient, call, setUnauthenticatedHandler } from './api';
+import { apiBaseUrl } from './env';
+import { isApiError } from './errors';
+import { queryKeys } from './query';
+
+const server = setupServer();
+const url = (path: string) => `${apiBaseUrl}${path}`;
+
+const problem = (status: number, code: string) =>
+  HttpResponse.json(
+    { type: 'about:blank', title: code, status, code, detail: code, instance: '/', requestId: 'r' },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+
+const me = (csrfToken: string) => ({
+  user: { id: 'usr_1', githubLogin: 'octo', name: null, avatarUrl: 'https://example.com/a.png' },
+  installations: [],
+  csrfToken,
+});
+
+let qc: QueryClient;
+const onUnauthenticated = vi.fn();
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
+beforeEach(() => {
+  qc = new QueryClient();
+  qc.setQueryData(queryKeys.me(), me('tok-1'));
+  bindQueryClient(qc);
+  setUnauthenticatedHandler(onUnauthenticated);
+});
+afterEach(() => {
+  server.resetHandlers();
+  onUnauthenticated.mockReset();
+  bindQueryClient(null);
+  setUnauthenticatedHandler(null);
+});
+
+const logout = () =>
+  call(() => api.POST('/auth/logout', { params: { header: { 'x-csrf-token': '' } } }));
+
+describe('api middleware', () => {
+  it('adds X-Request-Id to every request and X-CSRF-Token to mutations', async () => {
+    const seen: Headers[] = [];
+    server.use(
+      http.get(url('/me'), ({ request }) => {
+        seen.push(request.headers);
+        return HttpResponse.json(me('tok-1'));
+      }),
+      http.post(url('/auth/logout'), ({ request }) => {
+        seen.push(request.headers);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await call(() => api.GET('/me'));
+    await logout();
+    expect(seen[0]?.get('X-Request-Id')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(seen[0]?.get('X-CSRF-Token')).toBeNull();
+    expect(seen[1]?.get('X-CSRF-Token')).toBe('tok-1');
+  });
+
+  it('turns problem+json into ApiError', async () => {
+    server.use(http.get(url('/repos/repo_x'), () => problem(404, 'not_found')));
+    const error: unknown = await call(() =>
+      api.GET('/repos/{repoId}', { params: { path: { repoId: 'repo_x' } } }),
+    ).catch((e: unknown) => e);
+    expect(isApiError(error) && error.code).toBe('not_found');
+  });
+
+  it('on 403 csrf_failed refetches /me once and retries with the new token', async () => {
+    const tokens: (string | null)[] = [];
+    server.use(
+      http.post(url('/auth/logout'), ({ request }) => {
+        tokens.push(request.headers.get('X-CSRF-Token'));
+        return tokens.length === 1 ? problem(403, 'csrf_failed') : new HttpResponse(null, { status: 204 });
+      }),
+      http.get(url('/me'), () => HttpResponse.json(me('tok-2'))),
+    );
+    await logout();
+    expect(tokens).toEqual(['tok-1', 'tok-2']);
+  });
+
+  it('retries a csrf failure only once', async () => {
+    let posts = 0;
+    server.use(
+      http.post(url('/auth/logout'), () => {
+        posts += 1;
+        return problem(403, 'csrf_failed');
+      }),
+      http.get(url('/me'), () => HttpResponse.json(me('tok-2'))),
+    );
+    const error: unknown = await logout().catch((e: unknown) => e);
+    expect(isApiError(error) && error.code).toBe('csrf_failed');
+    expect(posts).toBe(2);
+  });
+
+  it('on 401 clears the cache and calls the unauthenticated handler', async () => {
+    server.use(http.get(url('/me'), () => problem(401, 'unauthenticated')));
+    await expect(call(() => api.GET('/me'))).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+    expect(qc.getQueryData(queryKeys.me())).toBeUndefined();
+  });
+
+  it('does not redirect when redirectOn401 is false', async () => {
+    server.use(http.get(url('/me'), () => problem(401, 'unauthenticated')));
+    await expect(call(() => api.GET('/me'), { redirectOn401: false })).rejects.toBeTruthy();
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it('maps network failures to network_error', async () => {
+    server.use(http.get(url('/me'), () => HttpResponse.error()));
+    const error: unknown = await call(() => api.GET('/me')).catch((e: unknown) => e);
+    expect(isApiError(error) && error.code).toBe('network_error');
+  });
+});

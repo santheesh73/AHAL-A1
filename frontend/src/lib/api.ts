@@ -1,0 +1,162 @@
+import type { QueryClient } from '@tanstack/react-query';
+import createClient, { type Middleware } from 'openapi-fetch';
+
+import type { MeResponse } from '@ahal/contracts';
+import type { paths } from '@ahal/contracts/generated';
+
+import { apiBaseUrl } from './env';
+import { ApiError, apiErrorFromResponse, networkError } from './errors';
+import { queryKeys } from './query';
+
+/**
+ * The only place the app talks HTTP (spec §5.2). Types come from @ahal/contracts; nothing here is
+ * hand-written API shape.
+ */
+
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+let boundQueryClient: QueryClient | null = null;
+
+/** Lets the client read the cached `/me` (CSRF token) and clear the cache on 401. */
+export function bindQueryClient(queryClient: QueryClient | null): void {
+  boundQueryClient = queryClient;
+}
+
+function currentReturnTo(): string {
+  const { pathname, search } = window.location;
+  return `${pathname}${search}`;
+}
+
+function defaultUnauthenticated(): void {
+  if (window.location.pathname.startsWith('/login')) return;
+  window.location.assign(`/login?returnTo=${encodeURIComponent(currentReturnTo())}`);
+}
+
+let unauthenticatedHandler: () => void = defaultUnauthenticated;
+
+/** Replaces the 401 redirect (the router uses client-side navigation; tests use a spy). */
+export function setUnauthenticatedHandler(handler: (() => void) | null): void {
+  unauthenticatedHandler = handler ?? defaultUnauthenticated;
+}
+
+/** The CSRF token from the cached `GET /me`, or '' before it has loaded. */
+export function csrfToken(): string {
+  return boundQueryClient?.getQueryData<MeResponse>(queryKeys.me())?.csrfToken ?? '';
+}
+
+export const requestMiddleware: Middleware = {
+  onRequest({ request }) {
+    if (!request.headers.has('X-Request-Id')) {
+      request.headers.set('X-Request-Id', crypto.randomUUID());
+    }
+    if (MUTATING.has(request.method.toUpperCase())) {
+      const token = csrfToken();
+      if (token) request.headers.set('X-CSRF-Token', token);
+    }
+    return request;
+  },
+};
+
+export const api = createClient<paths>({
+  baseUrl: apiBaseUrl,
+  credentials: 'include',
+  // Looked up on every call, so MSW (browser or node) and test spies that patch fetch see it.
+  fetch: (request: Request) => globalThis.fetch(request),
+});
+api.use(requestMiddleware);
+
+interface FetchResult<D> {
+  data?: D;
+  error?: unknown;
+  response: Response;
+}
+
+export interface CallOptions {
+  /** On 401, clear the cache and go to /login (default true). Login page calls turn it off. */
+  redirectOn401?: boolean;
+}
+
+export interface CallResult<D> {
+  data: D;
+  response: Response;
+}
+
+async function attempt<D>(fn: () => Promise<FetchResult<D>>): Promise<FetchResult<D>> {
+  try {
+    return await fn();
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    throw networkError(cause);
+  }
+}
+
+/** Refetches `/me` for a fresh CSRF token. Returns false if that fails too. */
+async function refreshSession(): Promise<boolean> {
+  if (!boundQueryClient) return false;
+  try {
+    await boundQueryClient.fetchQuery({
+      queryKey: queryKeys.me(),
+      queryFn: () => getMe(),
+      staleTime: 0,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Handles a 401: clears every cached query and leaves for the login page. */
+function handleUnauthenticated(): void {
+  boundQueryClient?.clear();
+  unauthenticatedHandler();
+}
+
+/**
+ * Runs one openapi-fetch call and returns its data, or throws an ApiError.
+ * - network failures → ApiError `network_error` (status 0)
+ * - `403 csrf_failed` → refetch `/me` once, retry once
+ * - `401` → clear the cache and redirect to /login?returnTo=… (unless redirectOn401 is false)
+ */
+export async function call<D>(
+  fn: () => Promise<FetchResult<D>>,
+  options: CallOptions = {},
+): Promise<CallResult<D>> {
+  const { redirectOn401 = true } = options;
+  let result = await attempt(fn);
+  let error = result.response.ok ? null : apiErrorFromResponse(result.response, result.error);
+
+  if (error?.code === 'csrf_failed' && (await refreshSession())) {
+    result = await attempt(fn);
+    error = result.response.ok ? null : apiErrorFromResponse(result.response, result.error);
+  }
+
+  if (error) {
+    if (error.status === 401 && redirectOn401) handleUnauthenticated();
+    throw error;
+  }
+  return { data: result.data as D, response: result.response };
+}
+
+/** `call` that also returns the response ETag (E10, E15). */
+export async function callWithEtag<D>(
+  fn: () => Promise<FetchResult<D>>,
+  options?: CallOptions,
+): Promise<{ data: D; etag: string | null }> {
+  const { data, response } = await call(fn, options);
+  return { data, etag: response.headers.get('ETag') };
+}
+
+/** E04. Shared by `useMe` and the CSRF refresh. */
+export async function getMe(options?: CallOptions): Promise<MeResponse> {
+  const { data } = await call(() => api.GET('/me'), options);
+  return data;
+}
+
+/** Full-page navigation target for E01 (the API sets the session cookie and redirects back). */
+export function githubLoginUrl(returnTo: string): string {
+  const url = new URL(`${apiBaseUrl}/auth/github/login`);
+  url.searchParams.set('returnTo', returnTo);
+  return url.toString();
+}
+
+export { ApiError };
