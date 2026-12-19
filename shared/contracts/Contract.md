@@ -1061,7 +1061,7 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | E14 | ☑ | ☑ | ☐ | B7 (needs B5 data) |
 | E15–E16 | ☑ | ☑ | ☐ | B7 |
 | S01–S04 | n/a | ☑ (S01 B6; S02–S04 checked in the API-contract walkthrough) | ☐ | B6 / B9 |
-| S05–S06 | n/a | ☐ | ☐ | B11 |
+| S05–S06 | n/a | ☑ (`backend/apps/api/test/actions.int.test.ts`; both Actions end to end in `backend/apps/worker/test/actions.e2e.int.test.ts`; real GitHub run: owner, `docs/actions.md`) | ☐ | B11 |
 
 ---
 
