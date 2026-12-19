@@ -32,6 +32,30 @@ const ROUTES: { path: string; endpoints: string[]; heading: RegExp }[] = [
 
 const ERROR_STATES = ['error-404', 'error-500'];
 
+/**
+ * Text that only the given state renders, so a case fails if that state's UI disappears
+ * (the route heading alone renders in every state).
+ */
+const STATE_TEXT: Record<string, RegExp> = {
+  'E04:no-installations': /Install AHAL/,
+  'E05:empty': /No repositories yet/,
+  'E05:backfilling': /Indexing history/,
+  'E05:backfill-failed': /^Failed$/,
+  'E05:low-history': /^Low history$/,
+  'E06:error-404': /Page not found/,
+  'E07:no-data': /No predictions yet/,
+  'E08:empty': /No pull requests match these filters/,
+  'E08:mixed-status': /^Queued$/,
+  'E09:error-404': /Page not found/,
+  'E10:error-404': /Page not found/,
+  'E10:with-summary': /Changing quoteShipping affects/,
+  'E10:low-history': /^Low history$/,
+  'E10:partial': /UNRESOLVED/,
+  'E14:no-backtest': /No backtest yet/,
+  'E14:not-eligible': /Not yet eligible/,
+  'E15:error-404': /Page not found/,
+};
+
 const cases = ROUTES.flatMap((route) =>
   route.endpoints.flatMap((id) =>
     [...(mockEndpointById.get(id)?.states ?? []), ...ERROR_STATES].map((state) => ({
@@ -67,6 +91,10 @@ describe('route smoke tests (every route × every mock state of its endpoints)',
     if (state === 'error-500') {
       expect(await screen.findByText("AHAL couldn't load this")).toBeInTheDocument();
     }
+    const stateText = STATE_TEXT[`${id}:${state}`];
+    if (stateText) {
+      expect((await screen.findAllByText(stateText, {}, { timeout: 3000 })).length).toBeGreaterThan(0);
+    }
     expect(consoleError).not.toHaveBeenCalled();
   });
 });
@@ -78,6 +106,20 @@ describe('auth and status routes', () => {
     expect(await screen.findByRole('button', { name: 'Sign in with GitHub' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toMatchObject({ returnTo: '/repos?q=store' });
+  });
+
+  it('a 401 from a page endpoint while /me is cached signs out without looping', async () => {
+    setMockState('E05', 'error-401');
+    const router = renderRoute('/repos');
+    expect(
+      await screen.findByRole('button', { name: 'Sign in with GitHub' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toMatchObject({ returnTo: '/repos' });
+    // Give a loop time to show itself: the page must stay on /login.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(router.state.location.pathname).toBe('/login');
+    expect(screen.getByRole('button', { name: 'Sign in with GitHub' })).toBeInTheDocument();
   });
 
   it('login shows the cancelled message', async () => {

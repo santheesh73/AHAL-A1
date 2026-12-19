@@ -53,7 +53,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
   if (failureCount >= MAX_QUERY_RETRIES) return false;
   if (!isApiError(error)) return false;
   if (error.code === 'rate_limited') {
-    notifyApiError(error);
+    notifyApiError(error, { retrying: true });
     return true;
   }
   return error.isRetryable;

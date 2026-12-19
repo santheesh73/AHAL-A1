@@ -97,6 +97,21 @@ function ReposPage() {
       <QueryView query={repos} skeleton={<PageSkeleton cards={0} />}>
         {(data) => {
           const rows = data.pages.flatMap((p) => p.data);
+          if (rows.length === 0 && search.q) {
+            return (
+              <EmptyState
+                title="No repositories match your search"
+                description={`Nothing matches “${search.q}”.`}
+                action={
+                  <Button asChild variant="outline">
+                    <Link to="/repos" search={{}}>
+                      Clear search
+                    </Link>
+                  </Button>
+                }
+              />
+            );
+          }
           if (rows.length === 0) {
             return (
               <EmptyState

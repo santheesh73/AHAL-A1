@@ -6,6 +6,7 @@ import {
   ListReposQuerySchema,
   LoginQuerySchema,
   OverviewQuerySchema,
+  PrStateSchema,
 } from '@ahal/contracts';
 
 /**
@@ -28,6 +29,10 @@ export const overviewSearch = z.object({
 });
 
 const prs = ListPullRequestsQuerySchema.shape;
+/** E08 `state` filter values in contract order: the PR states, then `all`. */
+export const PR_STATE_FILTER_OPTIONS = [...PrStateSchema.options, 'all'] as const satisfies readonly z.output<
+  typeof prs.state
+>[];
 export const prsSearch = z.object({
   state: prs.state.catch('open'),
   band: prs.band.catch(undefined),

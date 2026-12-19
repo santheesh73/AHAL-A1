@@ -144,13 +144,21 @@ export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 export const GENERIC_ERROR_TEXT =
   'Something went wrong on our side. Try again in a moment.';
 
-/** Toast copy for errors shown as toasts (spec §10). Returns null for codes handled elsewhere. */
-export function toastMessageFor(error: ApiError): string | null {
+/**
+ * Toast copy for errors shown as toasts (spec §10). Returns null for codes handled elsewhere.
+ * `retrying` is true only where the caller really retries (queries); mutations are never retried.
+ */
+export function toastMessageFor(error: ApiError, { retrying = false }: { retrying?: boolean } = {}): string | null {
   switch (error.code) {
     case 'rate_limited':
+      if (retrying) {
+        return error.retryAfter !== null
+          ? `Too many requests. Retrying in ${error.retryAfter}s`
+          : 'Too many requests. Retrying shortly';
+      }
       return error.retryAfter !== null
-        ? `Too many requests. Retrying in ${error.retryAfter}s`
-        : 'Too many requests. Retrying shortly';
+        ? `Too many requests. Try again in ${error.retryAfter}s`
+        : 'Too many requests. Try again in a moment.';
     case 'undo_window_expired':
       return 'Undo window has passed';
     case 'csrf_failed':

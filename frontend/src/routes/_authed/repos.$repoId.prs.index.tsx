@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { GitPullRequest } from 'lucide-react';
 
-import { prsSearch } from '../-search';
+import { PR_STATE_FILTER_OPTIONS, prsSearch } from '../-search';
 
 import { AnalysisStatusChip } from '@/components/common/AnalysisStatusChip';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { RiskCell } from '@/features/prs/components/RiskCell';
 import { prsQueryOptions, usePrs } from '@/features/prs/hooks/usePrs';
 import { formatCount } from '@/lib/format';
+import { PR_STATE_LABEL } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 
@@ -27,12 +28,11 @@ export const Route = createFileRoute('/_authed/repos/$repoId/prs/')({
   component: PrsPage,
 });
 
-const STATE_OPTIONS = [
-  { value: 'open', label: 'Open' },
-  { value: 'merged', label: 'Merged' },
-  { value: 'closed', label: 'Closed' },
-  { value: 'all', label: 'All' },
-] as const;
+// Options and their order come from the contract's E08 `state` enum (open, merged, closed, all).
+const STATE_OPTIONS = PR_STATE_FILTER_OPTIONS.map((value) => ({
+  value,
+  label: value === 'all' ? 'All' : PR_STATE_LABEL[value],
+}));
 
 /** S4 · Pull requests. F2 adds the band/status multi-selects, search and risk sort. */
 function PrsPage() {

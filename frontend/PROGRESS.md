@@ -2,7 +2,7 @@
 
 Milestone log for `frontend/` (FRONTEND-KICKOFF-CC.md §4.7). Newest entry last.
 
-## F0 · Foundation & skeleton — in progress
+## F0 · Foundation & skeleton — done (2026-12-19)
 
 Branch `claude/nifty-cray-86ht1u` (this session's push branch, instead of `fe/f0-foundation`).
 
@@ -14,7 +14,7 @@ Branch `claude/nifty-cray-86ht1u` (this session's push branch, instead of `fe/f0
 | 4 Shell + routes | done | Providers via router `Wrap`; `_authed` layout (shell skeleton, 401 → /login); S1 finished; top bar (installation + repo switchers, theme, user menu); repo frame (header, sub-nav → tab bar < 1024 px, breadcrumbs); every route with contract-built search schemas, loaders, polling, loading/empty/error, placeholder bodies tagged F1–F4; graph tab lazy-loads Cytoscape; S10 pages |
 | 5 Shared components | done | RiskBadge, ScoreMeter, Uncalibrated, SourceTag, TierBadge, AnalysisStatusChip, FileLink, CopyButton, RelativeTime, ShortSha, EmptyState, ErrorState, ChartWithTable, EvidencePath, each with a test; `/__dev/components` gallery (light + dark), `notFound` outside dev |
 | 6 Tests + gates | done | Route smoke tests (every route × every mock state of its endpoints, plus `error-404`/`error-500`); Playwright: sign-in flow, click-through, Mock panel, keyboard, axe on 20 route states in light + dark (0 violations); 80 review screenshots in `e2e/screenshots/F0/` |
-| 7 Verify + report | next | |
+| 7 Verify + report | done | All gates green; independent review: 2 must-fix bugs fixed with regression tests, smaller findings fixed or carried to F1–F4 (below); report below |
 
 Root changes approved by the owner during phase 1: `pnpm-workspace.yaml` `allowBuilds: msw: false`;
 `tooling/dependency-cruiser.cjs` resolves the `@/` alias through `frontend/tsconfig.json`.
@@ -56,3 +56,119 @@ Phase 6 notes:
 - Prediction tab switches replace the history entry (Back returns to the PR, not the previous tab).
 - Seen in screenshots, left for F1: at 375 px the repo switcher's chevron sits tight against the theme button;
   wide placeholder tables scroll sideways on phones.
+
+Phase 7 notes (independent review, fixed):
+- **401 redirect loop.** A 401 from any endpoint other than `/me` left the cached `/me` in place, so the login page
+  bounced straight back to `returnTo` and looped. The router's 401 handler now marks `/me` signed out (with the
+  401) before navigating, and again once an in-flight `/me` settles: loaders fetch page data alongside `/me`, so
+  its late success could otherwise undo the sign-out. `/me` has `retryOnMount: false` so the login page does not
+  refetch it. Tests: Vitest (E05 401 with `/me` cached) and e2e (Mock panel switches E05 to `error-401`).
+- **Settings lost-update.** `useSaveSettings` read the ETag from the cache at save time; a focus refetch could
+  move it on to another admin's save, so `If-Match` matched and their change was overwritten without a 412. The
+  mutation now takes `{ patch, etag }` from the form's snapshot and always sends `If-Match` (test added).
+- Rate-limit toasts for mutations no longer say "Retrying…" (mutations are not retried): "Try again in Ns".
+- PR state filter options come from the contract's `PrStateSchema` + `all` (`PR_STATE_FILTER_OPTIONS`).
+- Shell skeleton waits the 200 ms `<Delayed>` window like page skeletons.
+- Repo search with no matches says so ("No repositories match your search", Clear search) instead of the
+  install prompt.
+- Route smoke tests now assert each state's own text (`STATE_TEXT`), not just the route heading.
+- `RouterContext` moved to `src/lib/routerContext.ts`: root `pnpm depcruise` flagged a type-only cycle
+  `router.tsx → routeTree.gen.ts → __root.tsx → router.tsx`.
+
+Carried to later milestones (review findings, not F0 scope):
+- F1: overview "backfilling" banner reads E06, which has no `backfilling` fixture (API request filed), so it shows
+  only in tests. Repo switcher only knows the first page of E05 (label falls back to "Repositories" beyond it).
+- F2: PR list keeps the previous filter's rows (`keepPreviousData`) without an "updating" indicator.
+- F3: graph tab has no loading skeleton for E11 yet, and its aria-label names a List view that F3 adds.
+- F4: the settings form must build `{ patch, etag }` from the E15 response it rendered; E15 can return no ETag
+  (the form should then refuse to save and refetch).
+
+## F0 report
+
+**Gates (2026-12-19):** `pnpm install --frozen-lockfile` ✔ · `@ahal/web` lint ✔ · typecheck ✔ · test ✔ (127) ·
+build ✔ · e2e ✔ (45 passed; 80 screenshot cases opt-in) · axe 0 WCAG 2.1 AA violations on 20 route states ×
+light/dark · root `pnpm depcruise` ✔ · `contracts:check` ✔. Root `pnpm lint` / `pnpm typecheck` (turbo) could not
+run in this container (`Exec format error` spawning tasks; infra request filed); `@ahal/web` runs them directly.
+
+**Bundle:** initial JS (entry + modulepreloads) 209 KB gzip (budget 250 KB), CSS 16 KB gzip. Lazy: Cytoscape +
+dagre (`GraphCanvas`, 155 KB gzip), MSW browser worker (165 KB) and fixtures (47 KB, mock mode only), Mock panel,
+Query devtools (dev only), `/__dev/components` (never loaded in production: `beforeLoad` throws not-found first).
+Recharts is installed but not imported yet (F1/F4). zod-to-openapi is not in the bundle (tree-shaken; a
+`./schemas` subpath export is still requested so this does not depend on the bundler).
+
+**Commands:** `pnpm fe:dev` · `pnpm --filter @ahal/web test | e2e | lint | typecheck | build | gen:api`.
+E2E in a container with Chromium pre-installed: `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm --filter
+@ahal/web e2e --trace off`; screenshots: add `SCREENSHOTS=1` and the `screenshots` filter.
+
+**`src/` tree:**
+
+```
+src/
+  components/common/   shared AHAL components (+ tests), QueryView, status pages, AppProviders
+  components/ui/       shadcn/ui primitives (new-york-v4, copied; see README.md)
+  features/<area>/     hooks (+ components, utils) per area: auth, repos, overview, prs, predictions, graph,
+                       accuracy, settings — features never import each other
+  lib/                 api (only network door), errors, query (keys, retry, stale/poll), format, labels,
+                       types (generated schema aliases), env, theme, router, routerContext
+  mocks/               registry, handlers, state, browser/server, MockPanel
+  routes/              file routes; _authed/ (signed-in pages), -shell/ (top bar, repo frame), -dev/ (gallery),
+                       -search.ts (URL schemas from contract query schemas)
+  styles/              globals.css (Tailwind v4 tokens, light + dark)
+  test/                Vitest setup + render helpers
+  types/               ambient d.ts (cytoscape-dagre)
+e2e/                   Playwright specs (flows, a11y, screenshots) + screenshots/F0/
+```
+
+**Versions:** React 19.3.1 · Vite 8.4.4 · TypeScript 5.9.3 · TanStack Router 1.171.0 (plugin 1.170.1) ·
+TanStack Query 5.108.7 · openapi-fetch 0.17.0 · zod 4.6.7 · Tailwind 4.3.5 · radix-ui 1.9.1 · shadcn 4.24.1 ·
+lucide-react 1.94.0 · sonner 2.0.8 · cmdk 1.1.1 · date-fns 4.4.0 · cytoscape 3.35.1 + dagre 4.1.0 · recharts
+3.11.3 · react-hook-form 7.93.0 · MSW 2.15.0 · Vitest 5.1.2 · jsdom 31.3.0 · Testing Library 16.3.3 · Playwright
+1.66.1 · @axe-core/playwright 4.14.1 · ESLint 10.16.0 (jsx-a11y 6.10.2 works on ESLint 10). All pinned exactly.
+
+**Deviations from the kickoff / spec:**
+1. Branch `claude/nifty-cray-86ht1u`, not `fe/f0-foundation` (the only branch this session may push).
+2. Contract is v1.5 (kickoff says v1.2). E10 keeps `staleTime: Infinity`; the client honours ETag/304 and the
+   dismissal mutations update the cache themselves.
+3. Mock states named in the kickoff but missing as fixtures (E09 running/failed, E13 expired, E16 conflict,
+   shared 409/410/412/503, E06 non-admin/backfilling) are covered by test-only MSW overrides; API requests filed.
+4. MSW 2.15 (newest 2.x; 3.x exists, spec says MSW 2).
+5. shadcn/ui copied from the GitHub registry at a pinned commit (`ui.shadcn.com` blocked); destructive `Alert`
+   recoloured for AA contrast.
+6. TierBadge, AnalysisStatusChip and EvidencePath live in `components/common` (features may not import each
+   other).
+7. Version downgrades for pnpm's minimum release age: TanStack Query 5.108.7, react-hook-form 7.93.0.
+8. Two approved root edits: `pnpm-workspace.yaml` (`allowBuilds: msw: false`), `tooling/dependency-cruiser.cjs`
+   (`tsConfig` for the `@/` alias).
+9. Shell in `routes/-shell/`; signed-in pages under the pathless `_authed` layout; gallery file
+   `routes/[__dev].components.tsx`.
+10. ESLint `only-throw-error` allows TanStack `Redirect` / `NotFoundError` in `src/routes/**` (configured, not
+    disabled). No lint, test or axe check was disabled.
+11. `GitHubMark` (Octicons) since lucide 1.x has no brand icons.
+12. Mock-mode sign-in / log-out switch E04 between `default` and `error-401` (no OAuth server).
+13. Prediction tab switches replace the history entry.
+14. The screenshot spec is opt-in (`SCREENSHOTS=1`).
+
+**API requests** (docs/agents/api-requests.md, 2026-12-19): non-null generated types for Timestamp, Cursor,
+PredictionId, Score, RiskBand · E09 history `calibrated` · E06 `non-admin` / `backfilling` fixtures · E09
+running/failed, E13 expired, E16 conflict fixtures · shared error fixtures 409/410/412/503 · `./schemas` subpath
+export. **Infra requests:** Playwright CI job; turbo `Exec format error` in Claude Code containers.
+
+**Per-route status (mock mode):**
+
+| Route | Screen | Loading | Empty | Error 403/404/500 | Low history | Backfilling | Body |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `/login` | S1 | ✔ | — | ✔ (cancelled / failed) | — | — | finished |
+| `/repos` | S2 | ✔ | ✔ (none, no match) | ✔ | ✔ badge | ✔ progress | F1 table |
+| `/repos/$repoId` | S3 | ✔ | ✔ no data | ✔ | ✔ tier | test-only (E06 fixture missing) | F1 cards |
+| `/repos/$repoId/prs` | S4 | ✔ | ✔ | ✔ | — | — | F2 table |
+| `/repos/$repoId/prs/$prNumber` | S5 | ✔ | — | ✔ | ✔ tier | — | F2 cards |
+| `/predictions/$predictionId` | S6/S7 | ✔ | ✔ (tab counts) | ✔ | ✔ tier | — | F3 tabs + empty graph |
+| `/repos/$repoId/accuracy` | S8 | ✔ | ✔ no backtest | ✔ | — | — | F4 cards |
+| `/repos/$repoId/settings` | S9 | ✔ | — | ✔ | — | — | F4 (read-only banner) |
+| not found / forbidden / crash | S10 | — | — | ✔ | — | — | finished |
+
+Shell finished: top bar, installation switcher (hidden with one), repo switcher, theme, user menu, repo frame,
+sub-nav → tab bar < 1024 px, breadcrumbs, skip link.
+
+**F1 kickoff:** `MODE one-milestone · START F1 · GIT local-commits` — FRONTEND-KICKOFF-CC "F1 · Repos + overview" (S2 Repo list +
+Overview S3 bodies on the F0 shell; start from the "Carried to later milestones" list above).

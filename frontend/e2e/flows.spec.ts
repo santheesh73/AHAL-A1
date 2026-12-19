@@ -84,3 +84,13 @@ test('keyboard: skip link first, then the shell in reading order', async ({ page
   expect(stops[0]).toBe('Skip to content');
   expect(stops.some((s) => /Pull requests/.test(s))).toBe(true);
 });
+
+test('a 401 from a page endpoint signs out once and stays on login (no redirect loop)', async ({ page }) => {
+  await open(page, '/repos');
+  await page.keyboard.press('Control+Shift+M');
+  await page.getByRole('region', { name: 'Mock states' }).getByLabel(/^E05 /).selectOption('error-401');
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Frepos/);
+  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/login/);
+});

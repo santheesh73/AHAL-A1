@@ -2,7 +2,7 @@ import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
 import { CrashScreen, NotFoundPage } from '@/components/common/StatusPages';
 import { isApiError } from '@/lib/errors';
-import type { RouterContext } from '@/lib/router';
+import type { RouterContext } from '@/lib/routerContext';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,

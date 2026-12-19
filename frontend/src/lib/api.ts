@@ -33,13 +33,13 @@ function defaultUnauthenticated(): void {
   window.location.assign(`/login?returnTo=${encodeURIComponent(currentReturnTo())}`);
 }
 
-let unauthenticatedHandler: () => void = defaultUnauthenticated;
+let unauthenticatedHandler: (error: ApiError) => void = defaultUnauthenticated;
 
 /**
  * Replaces the 401 redirect (the router uses client-side navigation; tests use a spy). The handler
  * owns clearing the cache, so it can keep the `/me` error that the login page renders.
  */
-export function setUnauthenticatedHandler(handler: (() => void) | null): void {
+export function setUnauthenticatedHandler(handler: ((error: ApiError) => void) | null): void {
   unauthenticatedHandler = handler ?? defaultUnauthenticated;
 }
 
@@ -109,8 +109,8 @@ async function refreshSession(): Promise<boolean> {
   }
 }
 
-function handleUnauthenticated(): void {
-  unauthenticatedHandler();
+function handleUnauthenticated(error: ApiError): void {
+  unauthenticatedHandler(error);
 }
 
 /**
@@ -133,7 +133,7 @@ export async function call<D>(
   }
 
   if (error) {
-    if (error.status === 401 && redirectOn401) handleUnauthenticated();
+    if (error.status === 401 && redirectOn401) handleUnauthenticated(error);
     throw error;
   }
   return { data: result.data as D, response: result.response };

@@ -51,7 +51,9 @@ describe('errors', () => {
     const res = new Response(null, { status: 429, headers: { 'Retry-After': '12' } });
     const err = apiErrorFromResponse(res, problem(429, 'rate_limited'));
     expect(err.retryAfter).toBe(12);
-    expect(toastMessageFor(err)).toBe('Too many requests. Retrying in 12s');
+    expect(toastMessageFor(err, { retrying: true })).toBe('Too many requests. Retrying in 12s');
+    // Mutations are not retried, so their toast must not promise a retry.
+    expect(toastMessageFor(err)).toBe('Too many requests. Try again in 12s');
   });
 
   it('unknown codes become unknown, network errors are retryable', () => {

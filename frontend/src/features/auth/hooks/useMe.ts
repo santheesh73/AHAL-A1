@@ -9,6 +9,9 @@ export const meQueryOptions = () =>
     queryKey: queryKeys.me(),
     queryFn: () => getMe(),
     staleTime: STALE.me,
+    // After a 401 the router marks `/me` signed out; the login page must not refetch it on mount
+    // (a session the API still half-honours would bounce back and loop). Sign-in resets the query.
+    retryOnMount: false,
   });
 
 export function useMe() {

@@ -9,6 +9,7 @@ import { RepoSwitcher } from './RepoSwitcher';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
 
+import { Delayed } from '@/components/common/Delayed';
 import { Skeleton } from '@/components/ui/skeleton';
 
 function TopBarFrame({ children }: { children: ReactNode }) {
@@ -52,6 +53,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
 /** Shell skeleton while `/me` loads (spec §5.5). */
 export function ShellSkeleton() {
   return (
+    <Delayed>
     <div className="min-h-svh" role="status" aria-label="Loading">
       <TopBarFrame>
         <span className="mr-2 text-lg font-bold tracking-tight">AHAL</span>
@@ -66,5 +68,6 @@ export function ShellSkeleton() {
         <Skeleton className="h-40" />
       </div>
     </div>
+    </Delayed>
   );
 }
