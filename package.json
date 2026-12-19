@@ -30,6 +30,7 @@
     "calibration:test": "cd backend/calibration && uv run pytest && uv run ruff check .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "actions:check": "pnpm --filter @ahal/actions check:dist",
     "ci": "node scripts/ci.mjs"
   },
   "devDependencies": {

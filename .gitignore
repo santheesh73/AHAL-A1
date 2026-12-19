@@ -32,3 +32,6 @@ __pycache__/
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+# GitHub runs actions from the repository: their compiled code is committed (B11).
+!actions/dist/

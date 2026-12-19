@@ -31,6 +31,7 @@ jobs:
       - run: pnpm contracts:check
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm actions:check
 
   integration:
     name: integration (Postgres 16 + Redis 7)

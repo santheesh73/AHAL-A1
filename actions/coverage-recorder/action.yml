@@ -1,0 +1,44 @@
+name: AHAL coverage recorder
+description: >-
+  Runs each test file alone with coverage and uploads which source lines each test executed to AHAL (paths and line
+  numbers only, never source). Run it nightly on the default branch. Advisory: it never fails the build.
+author: AHAL
+inputs:
+  api-url:
+    description: AHAL API base URL (https).
+    required: true
+  runner:
+    description: vitest, jest, or auto (from package.json).
+    default: auto
+  command:
+    description: >-
+      The test runner command, as argv split on spaces (no shell). Default `npx vitest run` or `npx jest`.
+    default: ''
+  max-files:
+    description: At most this many test files (sorted by path) are recorded.
+    default: '500'
+  file-timeout-seconds:
+    description: A test file that runs longer is skipped.
+    default: '300'
+  timeout-minutes:
+    description: Stop recording after this long; what was recorded is still uploaded.
+    default: '60'
+  working-directory:
+    description: Where package.json and the test runner live, relative to the repository root.
+    default: .
+  audience:
+    description: OIDC audience AHAL expects.
+    default: ahal
+outputs:
+  status:
+    description: uploaded, skipped or failed.
+  entries:
+    description: Coverage entries AHAL stored.
+  upload-id:
+    description: AHAL's cov_… ID of the upload.
+runs:
+  using: node24
+  main: index.js
+branding:
+  icon: activity
+  color: blue

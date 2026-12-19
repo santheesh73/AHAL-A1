@@ -1,7 +1,15 @@
 // `pnpm ci`: the same gate CI runs, in order, stopping at the first failure.
 import { spawnSync } from 'node:child_process';
 
-const steps = ['lint', 'typecheck', 'depcruise', 'contracts:check', 'test', 'build'];
+const steps = [
+  'lint',
+  'typecheck',
+  'depcruise',
+  'contracts:check',
+  'test',
+  'build',
+  'actions:check',
+];
 for (const step of steps) {
   console.log(`\n▶ pnpm ${step}`);
   const { status } = spawnSync('pnpm', ['run', step], { stdio: 'inherit' });

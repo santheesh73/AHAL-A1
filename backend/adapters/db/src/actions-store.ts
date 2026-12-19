@@ -82,9 +82,10 @@ export async function actionsRepo(
 
 /** The repository's stored settings with defaults applied (enforceTestSelection lives here). */
 export async function actionsSettings(tx: TenantTx, repoId: string): Promise<StoredSettings> {
-  const { rows } = await tx.query<{ settings: unknown }>('SELECT settings FROM repos WHERE id = $1', [
-    repoId,
-  ]);
+  const { rows } = await tx.query<{ settings: unknown }>(
+    'SELECT settings FROM repos WHERE id = $1',
+    [repoId],
+  );
   return applySettingsPatch(
     { ...SETTINGS_DEFAULTS, budget: { ...SETTINGS_DEFAULTS.budget } },
     rows[0]?.settings ?? {},

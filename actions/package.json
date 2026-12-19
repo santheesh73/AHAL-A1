@@ -1,0 +1,25 @@
+{
+  "name": "@ahal/actions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AHAL's GitHub Actions (B11): coverage-recorder (per-test line coverage \u2192 S05) and select-tests (S06 \u2192 the tests to run). Node built-ins only; dist/ is committed.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check:dist": "node scripts/check-dist.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@ahal/contracts": "workspace:*",
+    "@ahal/eslint-config": "workspace:*",
+    "@ahal/tsconfig": "workspace:*",
+    "@ahal/vitest-config": "workspace:*",
+    "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
