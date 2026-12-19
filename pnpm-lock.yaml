@@ -753,6 +753,9 @@ importers:
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
+      '@vitest/coverage-v8':
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
       eslint:
         specifier: 10.16.0
         version: 10.16.0(supports-color@10.2.2)

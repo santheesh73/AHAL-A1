@@ -11,6 +11,11 @@ export interface FakeOidcIssuer {
   sign(claims: Record<string, unknown>, options?: { kid?: string; key?: KeyObject }): string;
   /** JWKS requests served so far. */
   jwksRequests(): number;
+  /**
+   * A runner's token-request endpoint for these claims, like `ACTIONS_ID_TOKEN_REQUEST_URL`: GET it with
+   * `Authorization: Bearer <requestToken>` (and `?audience=`) for `{ value: <signed token> }`.
+   */
+  tokenRequest(claims: Record<string, unknown>): { url: string; requestToken: string };
   close(): Promise<void>;
 }
 
@@ -23,7 +28,36 @@ export async function startFakeOidcIssuer(
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const kid = 'fake-key-1';
   let requests = 0;
+  const pending = new Map<string, Record<string, unknown>>();
+  let issued = 0;
+  const signToken = (
+    claims: Record<string, unknown>,
+    o: { kid?: string; key?: KeyObject } = {},
+  ) => {
+    const t = Math.floor(now() / 1000);
+    const payload = { iss: issuer, aud: 'ahal', iat: t, nbf: t, exp: t + 300, ...claims };
+    const head = b64({ alg: 'RS256', typ: 'JWT', kid: o.kid ?? kid });
+    const body = b64(payload);
+    const sig = rsaSign('RSA-SHA256', Buffer.from(`${head}.${body}`), o.key ?? privateKey);
+    return `${head}.${body}.${sig.toString('base64url')}`;
+  };
   const server: Server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://x');
+    const token = /^\/token\/(\w+)$/.exec(url.pathname);
+    if (token) {
+      const claims = pending.get(token[1]!);
+      if (!claims || req.headers.authorization !== `Bearer request-${token[1]}`) {
+        res.statusCode = 401;
+        res.end();
+        return;
+      }
+      const audience = url.searchParams.get('audience');
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({ value: signToken({ ...claims, ...(audience ? { aud: audience } : {}) }) }),
+      );
+      return;
+    }
     if (req.url === '/.well-known/jwks') {
       requests++;
       res.setHeader('content-type', 'application/json');
@@ -41,15 +75,13 @@ export async function startFakeOidcIssuer(
   const issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     issuer,
-    sign(claims, o = {}) {
-      const t = Math.floor(now() / 1000);
-      const payload = { iss: issuer, aud: 'ahal', iat: t, nbf: t, exp: t + 300, ...claims };
-      const head = b64({ alg: 'RS256', typ: 'JWT', kid: o.kid ?? kid });
-      const body = b64(payload);
-      const sig = rsaSign('RSA-SHA256', Buffer.from(`${head}.${body}`), o.key ?? privateKey);
-      return `${head}.${body}.${sig.toString('base64url')}`;
-    },
+    sign: signToken,
     jwksRequests: () => requests,
+    tokenRequest(claims) {
+      const id = String(++issued);
+      pending.set(id, claims);
+      return { url: `${issuer}/token/${id}`, requestToken: `request-${id}` };
+    },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
