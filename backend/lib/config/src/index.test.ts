@@ -48,6 +48,18 @@ describe('loadApiConfig', () => {
     expect(loadApiConfig({ ...valid, API_SERVE_MOCKS: 'true' }).API_SERVE_MOCKS).toBe(true);
   });
 
+  it('accepts SEED_USER_GITHUB_LOGIN outside production only', () => {
+    expect(
+      loadApiConfig({ ...valid, SEED_USER_GITHUB_LOGIN: 'dev-user' }).SEED_USER_GITHUB_LOGIN,
+    ).toBe('dev-user');
+    expect(() =>
+      loadApiConfig({ ...valid, NODE_ENV: 'production', SEED_USER_GITHUB_LOGIN: 'dev-user' }),
+    ).toThrow(/SEED_USER_GITHUB_LOGIN must be unset when NODE_ENV=production/);
+    expect(() => loadApiConfig({ ...valid, SEED_USER_GITHUB_LOGIN: 'not a login' })).toThrow(
+      /SEED_USER_GITHUB_LOGIN/,
+    );
+  });
+
   it('needs the OAuth client ID and secret together, and https GitHub URLs', () => {
     const c = loadApiConfig(valid);
     expect([c.GITHUB_OAUTH_URL, c.GITHUB_API_URL]).toEqual([

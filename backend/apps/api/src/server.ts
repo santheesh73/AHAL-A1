@@ -68,8 +68,21 @@ const dashboard =
         cipher: createTokenCipher(config.SESSION_SECRET),
         now: () => new Date(),
         webOrigin: config.WEB_ORIGIN.replace(/\/$/, ''),
+        ...(config.SEED_USER_GITHUB_LOGIN
+          ? {
+              seedUser: {
+                login: config.SEED_USER_GITHUB_LOGIN,
+                installationId: (await import('@ahal/db/mock-world')).MOCK_WORLD.installation.id,
+              },
+            }
+          : {}),
       }
     : undefined;
+if (dashboard?.seedUser)
+  logger.warn(
+    { login: dashboard.seedUser.login, installationId: dashboard.seedUser.installationId },
+    'SEED_USER_GITHUB_LOGIN set: this login sees the mock world without a GitHub check (dev only)',
+  );
 if (!dashboard)
   logger.warn('GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET not set: /api/v1 serves mocks or 501');
 

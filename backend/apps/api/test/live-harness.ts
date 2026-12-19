@@ -41,7 +41,11 @@ export const cookiesOf = (res: LightMyRequestResponse): string =>
     .join('; ');
 
 export async function startLiveHarness(
-  options: { start?: Date; container?: StartedPostgreSqlContainer } = {},
+  options: {
+    start?: Date;
+    container?: StartedPostgreSqlContainer;
+    seedUser?: { login: string; installationId: string };
+  } = {},
 ): Promise<LiveHarness> {
   const container =
     options.container ?? (await new PostgreSqlContainer('postgres:16-alpine').start());
@@ -74,6 +78,7 @@ export async function startLiveHarness(
         cipher: createTokenCipher(testEnv.SESSION_SECRET),
         now: () => clock.now,
         webOrigin: testEnv.WEB_ORIGIN,
+        ...(options.seedUser ? { seedUser: options.seedUser } : {}),
       },
     });
   const app = await instance(cache);

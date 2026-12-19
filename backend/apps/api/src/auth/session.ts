@@ -7,6 +7,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   deleteSession,
   findSession,
+  installationGrant,
   withSessionTokensLocked,
   touchSession,
   type DbClient,
@@ -29,6 +30,7 @@ import {
   fetchVisibility,
   permissionKey,
   storeVisibility,
+  withSeedGrant,
   type PermissionCache,
   type Visibility,
 } from './visibility.js';
@@ -54,6 +56,11 @@ export interface AuthDeps {
   cache: PermissionCache;
   cipher: TokenCipher;
   now: () => Date;
+  /**
+   * Dev only (`SEED_USER_GITHUB_LOGIN`, refused in production): the user with this GitHub login (case-insensitive)
+   * also sees this installation's repositories as admin, without GitHub confirming access.
+   */
+  seedUser?: { login: string; installationId: string };
 }
 
 export interface AuthContext {
@@ -165,35 +172,45 @@ export function createAuth(deps: AuthDeps): Auth {
         const raw = request.unsignCookie(request.cookies[SESSION_COOKIE]!).value!;
         reply.setCookie(SESSION_COOKIE, raw, sessionCookieOptions(SESSION_TTL_MS / 1000));
       }
+      const live = session;
+      const githubVisibility = async (): Promise<Visibility> => {
+        const cached = await cachedVisibility(deps.cache, live.user.id);
+        if (cached) return cached;
+        try {
+          const v = await fetchVisibility(deps.db, deps.github, await accessToken(live));
+          await storeVisibility(deps.cache, live.user.id, v);
+          return v;
+        } catch (e) {
+          const revoked =
+            (e instanceof HttpProblem && e.code === 'unauthenticated') ||
+            (e instanceof GitHubApiError && e.status === 401);
+          if (revoked) {
+            await endSession(reply, ctx);
+            throw unauthenticated();
+          }
+          if (e instanceof GitHubApiError) {
+            request.log.warn(
+              { status: e.status, err: e.message },
+              'GitHub permission lookup failed',
+            );
+            throw new HttpProblem('unavailable', 'GitHub is unavailable; retry shortly.');
+          }
+          throw e;
+        }
+      };
       let visibility: Promise<Visibility> | undefined;
       const ctx: AuthContext = {
         user: session.user,
         session,
         visibility: () =>
           (visibility ??= (async () => {
-            const cached = await cachedVisibility(deps.cache, session.user.id);
-            if (cached) return cached;
-            try {
-              const v = await fetchVisibility(deps.db, deps.github, await accessToken(session));
-              await storeVisibility(deps.cache, session.user.id, v);
+            const v = await githubVisibility();
+            const seed = deps.seedUser;
+            if (seed === undefined || seed.login.toLowerCase() !== session.user.login.toLowerCase())
               return v;
-            } catch (e) {
-              const revoked =
-                (e instanceof HttpProblem && e.code === 'unauthenticated') ||
-                (e instanceof GitHubApiError && e.status === 401);
-              if (revoked) {
-                await endSession(reply, ctx);
-                throw unauthenticated();
-              }
-              if (e instanceof GitHubApiError) {
-                request.log.warn(
-                  { status: e.status, err: e.message },
-                  'GitHub permission lookup failed',
-                );
-                throw new HttpProblem('unavailable', 'GitHub is unavailable; retry shortly.');
-              }
-              throw e;
-            }
+            // Applied after the cache, so turning the switch off takes effect at once.
+            const grant = await installationGrant(deps.db, seed.installationId);
+            return grant === null ? v : withSeedGrant(v, grant);
           })()),
       };
       return ctx;

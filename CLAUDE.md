@@ -45,7 +45,7 @@ node backend/apps/cli/dist/bin.js calibration publish --in weights.json [--activ
 Worker LLM env (B10, off by default): LLM_PROVIDER=groq + GROQ_MODEL (no default) + GROQ_API_KEY or GROQ_API_KEY_FILE, GROQ_API_URL, LLM_TIMEOUT_MS; only repos with llmSummary on send facts (never source); every sentence verified or dropped
 pnpm db:seed:mock-world   (B7: loads the contract mocks into DATABASE_URL; refused in production)
 pnpm --filter @ahal/api dev:fake-github   (B7: fake GitHub OAuth/API on :4010, logs in as the mock user)
-API dashboard env (B7): GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET (both or neither) make /api/v1 live, else mocks or 501; GITHUB_OAUTH_URL, GITHUB_API_URL (http only for localhost)
+API dashboard env (B7): GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET (both or neither) make /api/v1 live, else mocks or 501; GITHUB_OAUTH_URL, GITHUB_API_URL (http only for localhost); SEED_USER_GITHUB_LOGIN (dev only: that login sees the seeded mock world as admin)
 node backend/apps/cli/dist/bin.js dlq list | retry <id> | drop <id>   (B9; dead letters, needs REDIS_URL; runbook docs/runbooks/dead-letters.md)
 node backend/apps/cli/dist/bin.js data delete --installation <inst_…|github id> --confirm [--even-if-installed]   (B9; needs DATABASE_URL + REDIS_URL; irreversible purge, keeps a tombstone; docs/data-lifecycle.md)
 node backend/apps/cli/dist/bin.js reprocess --installation … --repo owner/name --pr <n> --base <sha> [--head <sha>]   (B9; needs DATABASE_URL + REDIS_URL)

@@ -118,6 +118,12 @@ Then run the API with `GITHUB_CLIENT_ID=dev-client`, `GITHUB_CLIENT_SECRET=dev-s
 `GITHUB_OAUTH_URL=http://localhost:4010` and `GITHUB_API_URL=http://localhost:4010`, and open
 `http://localhost:4000/api/v1/auth/github/login` (or the web app's login button).
 
+**Your own GitHub login on the mock world** (dev only): with a real (test) OAuth App, set
+`SEED_USER_GITHUB_LOGIN=<your login>` and seed the mock world. Sign-in is real OAuth; for that one login (case-insensitive)
+the API adds the seeded installation and its repositories to what GitHub reports, as admin, so every endpoint
+including E16 can be tried. It grants nothing before `pnpm db:seed:mock-world` runs, logs a warning at startup, and
+the config refuses it when `NODE_ENV=production`. Every other login is checked against GitHub as usual.
+
 ## 4. The first real end-to-end run (owner: to do)
 
 This is acceptance criterion 1 against real GitHub; B6 measured it only locally. Use your own test repository.

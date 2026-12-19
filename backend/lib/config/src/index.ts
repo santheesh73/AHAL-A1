@@ -87,6 +87,13 @@ export const ApiEnvSchema = z
     /** REST base URL for the user's installation listings. */
     GITHUB_API_URL: githubUrl('https://api.github.com'),
     API_SERVE_MOCKS: bool(false),
+    /**
+     * Dev only: this GitHub login sees the seeded mock world (`pnpm db:seed:mock-world`) as an admin, without GitHub
+     * confirming access. Sign-in stays real OAuth. Refused in production.
+     */
+    SEED_USER_GITHUB_LOGIN: optional(
+      z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, 'must be a GitHub login'),
+    ),
     METRICS_TOKEN: optional(z.string().min(16, 'must be at least 16 characters')),
     /** Number of reverse-proxy hops to trust for the client IP (0 = trust none). */
     TRUST_PROXY: z.preprocess(
@@ -100,6 +107,12 @@ export const ApiEnvSchema = z
         code: 'custom',
         path: ['API_SERVE_MOCKS'],
         message: 'must be false when NODE_ENV=production',
+      });
+    if (env.SEED_USER_GITHUB_LOGIN !== undefined && env.NODE_ENV === 'production')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SEED_USER_GITHUB_LOGIN'],
+        message: 'must be unset when NODE_ENV=production',
       });
     if ((env.GITHUB_CLIENT_ID === undefined) !== (env.GITHUB_CLIENT_SECRET === undefined))
       ctx.addIssue({

@@ -1,6 +1,7 @@
 // Dashboard users and sessions (B7, ADR 0017), public schema. The API owns cookie handling and token encryption: this
 // module stores only a session ID's hash and already-encrypted GitHub tokens.
 import type { DbClient } from './client.js';
+import { withTenant } from './tenant.js';
 
 export interface UserRecord {
   id: string;
@@ -260,4 +261,35 @@ export async function locateObject(
     [id],
   );
   return rows[0] ? { installationId: rows[0].installation_id, repoId: rows[0].repo_id } : null;
+}
+
+export interface InstallationGrant {
+  installation: ActiveInstallation;
+  /** GitHub repository IDs of the installation's enabled repositories. */
+  githubRepoIds: number[];
+}
+
+/**
+ * Dev only (`SEED_USER_GITHUB_LOGIN`): one registered installation and its enabled repositories, or null when it is not
+ * registered (the seed has not run) or is uninstalled.
+ */
+export async function installationGrant(
+  client: DbClient,
+  installationId: string,
+): Promise<InstallationGrant | null> {
+  const { rows } = await client.pool.query<{ github_installation_id: string }>(
+    'SELECT github_installation_id FROM installations WHERE id = $1 AND deleted_at IS NULL',
+    [installationId],
+  );
+  if (rows.length === 0) return null;
+  const [installation] = await activeInstallations(client, [
+    Number(rows[0]!.github_installation_id),
+  ]);
+  if (installation === undefined) return null;
+  const repos = await withTenant(client, installationId, (tx) =>
+    tx.query<{ github_repo_id: string }>(
+      'SELECT github_repo_id FROM repos WHERE disabled_at IS NULL AND github_repo_id IS NOT NULL ORDER BY id',
+    ),
+  );
+  return { installation, githubRepoIds: repos.rows.map((r) => Number(r.github_repo_id)) };
 }

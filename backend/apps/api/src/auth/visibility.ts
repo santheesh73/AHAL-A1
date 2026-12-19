@@ -5,7 +5,7 @@
 // The answer is cached per user for 5 minutes, so a permission change on GitHub shows within 5 minutes.
 import { z } from 'zod';
 
-import { activeInstallations, type DbClient } from '@ahal/db';
+import { activeInstallations, type DbClient, type InstallationGrant } from '@ahal/db';
 import type { GitHubUserClient } from '@ahal/github';
 
 export const PERMISSION_TTL_S = 300;
@@ -60,6 +60,33 @@ export async function fetchVisibility(
       repos.push({ githubRepoId: r.githubRepoId, installationId: inst.id, canAdmin: r.canAdmin });
   }
   return { installations, repos };
+}
+
+/**
+ * Dev only (`SEED_USER_GITHUB_LOGIN`): adds one installation and its repositories to a visibility map, as admin.
+ * Entries GitHub already reported are replaced, so the grant is the same whatever GitHub says.
+ */
+export function withSeedGrant(v: Visibility, grant: InstallationGrant): Visibility {
+  const inst = grant.installation;
+  return {
+    installations: [
+      ...v.installations.filter((i) => i.id !== inst.id),
+      {
+        id: inst.id,
+        githubInstallationId: inst.githubInstallationId,
+        accountLogin: inst.accountLogin,
+        accountType: inst.accountType ?? 'organization',
+      },
+    ],
+    repos: [
+      ...v.repos.filter((r) => r.installationId !== inst.id),
+      ...grant.githubRepoIds.map((githubRepoId) => ({
+        githubRepoId,
+        installationId: inst.id,
+        canAdmin: true,
+      })),
+    ],
+  };
 }
 
 /** The cached visibility, or null (absent, expired, unreadable or the cache is down). */

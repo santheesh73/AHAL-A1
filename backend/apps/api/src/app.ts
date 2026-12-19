@@ -46,6 +46,8 @@ export async function buildApp({
 }: BuildAppOptions): Promise<FastifyInstance> {
   if (config.API_SERVE_MOCKS && config.NODE_ENV === 'production')
     throw new Error('API_SERVE_MOCKS is refused in production');
+  if (dashboard?.seedUser && config.NODE_ENV === 'production')
+    throw new Error('SEED_USER_GITHUB_LOGIN is refused in production');
 
   // Pino's Logger is structurally a FastifyBaseLogger; annotate so Fastify infers the default logger type.
   const fastifyLogger: FastifyBaseLogger = logger;
