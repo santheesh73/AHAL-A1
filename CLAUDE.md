@@ -5,7 +5,7 @@ AHAL predicts a PR's blast radius, risk and tests from the repo's code graph and
 Spec: docs/prd.md. Plan: docs/implementation-plan.md. API: shared/contracts/Contract.md.
 
 ## Repo map
-frontend/              Antigravity owns this. Never edit.
+frontend/              Owned by Claude Code frontend sessions (frontend/CLAUDE.md). Backend sessions never edit it.
 backend/apps/          api (Fastify), worker (BullMQ), cli
 backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/: golden cases; `pnpm fixtures:update` renders expected.json and expected-report.json)
 backend/adapters/      db, github, history, indexer, outcomes, llm — the only I/O code

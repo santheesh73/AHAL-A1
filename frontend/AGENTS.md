@@ -1,4 +1,7 @@
-# AHAL frontend — Antigravity instructions
+# AHAL frontend — Claude Code (frontend sessions) instructions
+
+> frontend/CLAUDE.md and frontend/AGENTS.md hold the same text; change both together.
+> Session kickoff: docs/agents/prompts/FRONTEND-KICKOFF-CC.md.
 
 ## Scope
 Work only inside frontend/. Never edit shared/contracts, backend/ or any other folder.

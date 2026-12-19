@@ -1,6 +1,6 @@
 # @ahal/contracts
 
-The API contract and the only seam between `frontend/` (Antigravity) and `backend/` (Claude Code).
+The API contract and the only seam between `frontend/` (Claude Code frontend sessions) and `backend/` (Claude Code backend sessions).
 Human-readable spec: [Contract.md](./Contract.md). Source of truth: the Zod schemas in `src/schemas/`.
 
 | Path | What | Edited by hand? |

@@ -4,19 +4,19 @@ Nov 29, 2026
 
 ## 1. Summary
 
-AHAL is built as one TypeScript monorepo split by owner at the top level: `frontend/` for Antigravity, `backend/` for Claude Code, and `shared/contracts/` as the only seam between them. Claude Code owns the contract and the backend; Antigravity owns `frontend/` and builds against a mocked API generated from that contract, so both agents work in parallel from week 6 and meet at private beta in week 12.
+AHAL is built as one TypeScript monorepo split by owner at the top level: `frontend/` for Claude Code frontend sessions, `backend/` for Claude Code backend sessions, and `shared/contracts/` as the only seam between them. Backend sessions own the contract and the backend; frontend sessions own `frontend/` and builds against a mocked API generated from that contract, so both tracks work in parallel from week 6 and meet at private beta in week 12.
 
 | Track | Tool | Owns | Never touches |
 | --- | --- | --- | --- |
-| Backend, engine, infra | Claude Code | `backend/`, `shared/contracts/`, `evaluation/`, `infra/`, `tooling/`, `.github/` | `frontend/` |
-| Frontend dashboard | Antigravity | `frontend/` | Everything outside `frontend/`; reads `shared/contracts/` but never edits it |
-| Shared | Both (Claude Code writes, Antigravity reads) | `shared/contracts/` (Contract.md, OpenAPI spec, generated types, mock fixtures) | — |
+| Backend, engine, infra | Claude Code (backend sessions) | `backend/`, `shared/contracts/`, `evaluation/`, `infra/`, `tooling/`, `.github/` | `frontend/` |
+| Frontend dashboard | Claude Code (frontend sessions) | `frontend/` | Everything outside `frontend/`; reads `shared/contracts/` but never edits it |
+| Shared | Both (backend sessions write, frontend sessions read) | `shared/contracts/` (Contract.md, OpenAPI spec, generated types, mock fixtures) | — |
 | Product docs | You | `docs/` | — |
 
 **Four rules that keep the two agents from colliding:**
 
-1. **Contract first.** Every new endpoint is added to the Zod schemas in `shared/contracts/` by Claude Code before either side implements it. Antigravity requests changes in `docs/agents/api-requests.md`, never by editing the contract.
-2. **One owner per top-level folder.** Antigravity works on `fe/*` branches touching only `frontend/`; Claude Code works on `be/*` branches and never touches `frontend/`. CI rejects a PR that crosses the boundary.
+1. **Contract first.** Every new endpoint is added to the Zod schemas in `shared/contracts/` by a backend session before either side implements it. Frontend sessions requests changes in `docs/agents/api-requests.md`, never by editing the contract.
+2. **One owner per top-level folder.** Frontend sessions work on `fe/*` branches touching only `frontend/`; backend sessions work on `be/*` branches and never touches `frontend/`. CI rejects a PR that crosses the boundary.
 3. **Mocks before APIs.** The frontend runs entirely on MSW mocks from `shared/contracts/mocks/` until the real endpoint passes its contract test.
 4. **Deterministic core stays pure.** `backend/core/*` may not import adapters, the database, network, GitHub or LLM code; dependency-cruiser fails CI if they do (PRD FR-24).
 
@@ -92,7 +92,7 @@ One language (TypeScript) everywhere except calibration, which uses Python for i
 | Architecture checks | dependency-cruiser | Enforces the deterministic-core boundary in CI |
 | Tests | Vitest, Testcontainers (Postgres, Redis), fast-check | Unit, integration and property tests |
 
-### Frontend (Antigravity)
+### Frontend (Claude Code, frontend sessions)
 
 | Layer | Choice | Why |
 | --- | --- | --- |
@@ -119,11 +119,11 @@ One language (TypeScript) everywhere except calibration, which uses Python for i
 
 ## 4. Folder structure
 
-The repo is split at the top level by owner, so each agent fully owns its folders and the boundary between them is a single path rule. Owner tags in the tree: **\[AG\]** Antigravity, **\[CC\]** Claude Code, **\[shared\]** written by Claude Code and read by both.
+The repo is split at the top level by owner, so each agent fully owns its folders and the boundary between them is a single path rule. Owner tags in the tree: **\[FE\]** Claude Code frontend sessions, **\[CC\]** Claude Code, **\[shared\]** written by Claude Code and read by both.
 
 | Folder | Owner | What lives there | Ships as |
 | --- | --- | --- | --- |
-| `frontend/` | Antigravity | React dashboard | Static site on Cloudflare Pages |
+| `frontend/` | Claude Code (frontend sessions) | React dashboard | Static site on Cloudflare Pages |
 | `backend/` | Claude Code | API, worker, CLI, pure core, adapters, calibration | `api` + `worker` containers, weekly calibration job |
 | `shared/` | Claude Code writes, both read | API contract: Zod schemas, OpenAPI, generated types, mocks, `Contract.md` | Workspace package only |
 | `evaluation/` | Claude Code | Backtests, baselines, mutation labels, published reports | Runs in CI; not deployed |
@@ -133,7 +133,7 @@ The repo is split at the top level by owner, so each agent fully owns its folder
 
 ```text
 ahal/
-├── frontend/                              [AG] React dashboard · @ahal/web
+├── frontend/                              [FE] React dashboard · @ahal/web
 │   ├── src/
 │   │   ├── routes/                        TanStack Router file routes
 │   │   │   ├── __root.tsx
@@ -157,7 +157,7 @@ ahal/
 │   │   └── main.tsx
 │   ├── e2e/                               Playwright specs
 │   ├── public/
-│   ├── AGENTS.md                          Antigravity instructions
+│   ├── AGENTS.md, CLAUDE.md               frontend-session instructions
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.ts
@@ -272,13 +272,13 @@ packages:
 
 ## 5. Frontend–backend contract
 
-The contract is the only thing the two agents share, and it lives in `shared/contracts/`. Claude Code writes Zod schemas in `shared/contracts/src/schemas`, generates `openapi.yaml` and the TypeScript types, commits example responses to `shared/contracts/mocks/`, and keeps `shared/contracts/Contract.md` (the human-readable spec) in step. Antigravity imports the generated types from `@ahal/contracts` and serves the mocks through MSW.
+The contract is the only thing the two tracks share, and it lives in `shared/contracts/`. A backend session writes Zod schemas in `shared/contracts/src/schemas`, generates `openapi.yaml` and the TypeScript types, commits example responses to `shared/contracts/mocks/`, and keeps `shared/contracts/Contract.md` (the human-readable spec) in step. Frontend sessions import the generated types from `@ahal/contracts` and serves the mocks through MSW.
 
 ### Contract workflow
 
 1. Claude Code adds or changes a Zod schema and route signature, runs `pnpm contracts:build` (regenerates `openapi.yaml` and `generated/`, validates every mock against its schema) and updates `Contract.md` in the same PR.
 2. CI job `contracts.yml` fails if `openapi.yaml` is stale or any mock is invalid, and flags breaking changes with `oasdiff`.
-3. The change merges to `main` with a `contracts` label; Antigravity pulls and runs `pnpm --filter @ahal/web gen:api`.
+3. The change merges to `main` with a `contracts` label; a frontend session pulls and runs `pnpm --filter @ahal/web gen:api`.
 4. When the real endpoint lands, a contract test in `backend/apps/api` replays every mock request and validates the live response against the same schema.
 5. The frontend switches that endpoint from mock to real by setting `VITE_API_MODE=live`.
 
@@ -363,16 +363,16 @@ Eleven milestones, each one Claude Code session or a short series of them, each 
 | B4 | Risk score + test selection | 5–6 | `backend/core/risk`: terms, v0 weights, bands; static test reachability; coverage union; Jest/Vitest command; Nx/Turbo narrowing; test gaps | Fixture assertions; deterministic output for identical inputs (input hash) | FR-12–14, 16–18, NFR-07 |
 | B5 | Backtest + mutation bench | 6–9 | `evaluation/harness` (time-cutoff replay, recall@k, precision@k, curves); 4 baselines in `evaluation/baselines`; Stryker runner in `evaluation/mutation`; `evaluation/preregistration.md` | Published report in `evaluation/reports` on 3 repos, with methodology and failures | Section 9 |
 | B6 | GitHub App | 7–10 | Webhook route in `backend/apps/api` (signature check, dedup); `analyze-pr` job in `backend/apps/worker` with cancel-on-new-push; `adapters/github`: neutral check run + single comment updated in place; low-risk silence; installation + backfill flow | End-to-end on own repo: check within 90 s p95; comment edits, never duplicates | FR-01, 02, US-01–06, NFR-01, 05 |
-| B7 | Dashboard REST API | 8–11 | Routes in `shared/contracts/Contract.md` (E01–E16); GitHub OAuth sessions; tenant scoping; contract tests replay every mock | All contract tests green; Antigravity switches to live mode | US-07, 08, 10 |
+| B7 | Dashboard REST API | 8–11 | Routes in `shared/contracts/Contract.md` (E01–E16); GitHub OAuth sessions; tenant scoping; contract tests replay every mock | All contract tests green; the frontend switches to live mode | US-07, 08, 10 |
 | B8 | Outcome tracker | 9–11 | `adapters/outcomes` + worker jobs `ingest-ci` (Actions results, next 10 commits) and `track-outcomes` (14-day window, SZZ, reverts); dismissals | 100% of predictions linked to outcomes in staging | FR-22, 23 |
 | B9 | Hardening for private beta | 11–12 | Load test (NFR-06); budget caps; parse timeouts; error → neutral check; metrics and alerts via `backend/lib/observability`; data deletion on uninstall; deploy config in `infra/`; security review | All P0 FRs and NFRs pass; private beta gate met | NFR-01–11, US-12 |
 | B10 | Calibration + LLM summary | 13–18 | `backend/calibration` (Python): pooled prior, per-repo shrinkage, reliability curves; weights versioning; optional LLM summary in `adapters/llm` with graph verifier | ECE ≤ 0.05 on held-out data; verifier drops 100% of seeded fake symbols | FR-15, 21 |
 
 After B10: coverage recording Action (FR-19), enforced test-selection Action (US-09), Python parser, and Stage 2 ingestion follow the public-beta plan.
 
-## 8. Frontend plan (Antigravity)
+## 8. Frontend plan (Claude Code, frontend sessions)
 
-The frontend starts in week 6, once B0 has shipped the contracts package and the first mocks. Until B7 lands, every screen runs on MSW mocks, so Antigravity is never blocked by the backend.
+The frontend starts in week 6, once B0 has shipped the contracts package and the first mocks. Until B7 lands, every screen runs on MSW mocks, so the frontend sessions are never blocked by the backend.
 
 | # | Milestone | Weeks | Screens and tasks | Done when |
 | --- | --- | --- | --- | --- |
@@ -384,11 +384,11 @@ The frontend starts in week 6, once B0 has shipped the contracts package and the
 | F5 | Accuracy page + live switch | 11–12 | Backtest vs baselines (recall@k bars, recall-vs-budget curve), live dismissal trend; switch each endpoint to live as B7 contract tests pass | All screens work against staging API; Playwright smoke suite green |
 | F6 | Public beta polish | 13–20 | Trends over time, empty and error states review, WCAG 2.1 AA audit, performance budget (JS ≤ 250 KB gzip initial), onboarding checklist | Accessibility audit passes; Core Web Vitals green |
 
-**Design rules for Antigravity:** show evidence before opinion (file:line links everywhere); never hide UNRESOLVED; label scores "uncalibrated" when `calibrated: false`; risk bands use colour plus a text label (never colour alone).
+**Design rules for the frontend sessions:** show evidence before opinion (file:line links everywhere); never hide UNRESOLVED; label scores "uncalibrated" when `calibrated: false`; risk bands use colour plus a text label (never colour alone).
 
 ## 9. Build timeline
 
-| Week | Backend (Claude Code) | Frontend (Antigravity) |
+| Week | Backend (Claude Code, backend sessions) | Frontend (Claude Code, frontend sessions) |
 | --- | --- | --- |
 | 1 | B0 Scaffold + contracts · B1 Resolver spike starts | — |
 | 2 | B1 Resolver spike · B2 Graph + impact starts | — |
@@ -455,7 +455,7 @@ AHAL predicts a PR's blast radius, risk and tests from the repo's code graph and
 Spec: docs/prd.md. Plan: docs/implementation-plan.md. API: shared/contracts/Contract.md.
 
 ## Repo map
-frontend/              Antigravity owns this. Never edit.
+frontend/              Owned by Claude Code frontend sessions (frontend/CLAUDE.md). Backend sessions never edit it.
 backend/apps/          api (Fastify), worker (BullMQ), cli
 backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/)
 backend/adapters/      db, github, history, outcomes, llm — the only I/O code
@@ -482,12 +482,12 @@ docker compose -f infra/docker-compose.yml up -d
 Tests added; golden fixtures updated only with a reason in the PR; CI green; ADR written for any architecture change.
 ```
 
-### `frontend/AGENTS.md` (for Antigravity)
+### `frontend/CLAUDE.md` and `frontend/AGENTS.md` (for Claude Code frontend sessions)
 
-If your Antigravity setup reads rules from a different location, paste the same text into its workspace rules.
+Keep both files identical; Claude Code reads `CLAUDE.md`.
 
 ```markdown
-# AHAL frontend — Antigravity instructions
+# AHAL frontend — Claude Code (frontend sessions) instructions
 
 ## Scope
 Work only inside frontend/. Never edit shared/contracts, backend/ or any other folder.
@@ -523,10 +523,10 @@ Screen matches docs/frontend-spec.md, all mock states render, tests pass, axe re
 Start each session with a scoped prompt. Examples:
 
 - **Claude Code, B2:** "Implement milestone B2 from docs/implementation-plan.md. Build backend/core/graph and backend/core/impact as pure packages. Add the 10 golden fixtures in backend/core/fixtures. Don't touch frontend/. Stop when `pnpm test` and the architecture check pass, and summarise what remains."
-- **Antigravity, F2:** "Implement milestone F2 in frontend/: PR list, PR detail and prediction page, using the generated client and MSW mocks only. Follow frontend/AGENTS.md, endpoints E08–E10 in shared/contracts/Contract.md, and the PR comment spec in docs/prd.md Section 6. Cover every mock state."
+- **Claude Code (frontend), F2:** "Implement milestone F2 in frontend/: PR list, PR detail and prediction page, using the generated client and MSW mocks only. Follow frontend/AGENTS.md, endpoints E08–E10 in shared/contracts/Contract.md, and the PR comment spec in docs/prd.md Section 6. Cover every mock state."
 
 ### Coordination loop
 
 1. Weekly: review `docs/agents/api-requests.md`; Claude Code turns accepted requests into contract changes.
-2. Each contract change: Antigravity regenerates the client the same day (`pnpm --filter @ahal/web gen:api`).
+2. Each contract change: a frontend session regenerates the client the same day (`pnpm --filter @ahal/web gen:api`).
 3. Each backend milestone: update the endpoint status table in `shared/contracts/Contract.md` (mock / live).

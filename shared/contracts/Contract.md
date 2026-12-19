@@ -2,7 +2,7 @@
 
 > **Status:** Draft v1.5 · 2026-12-09
 > **Location:** `shared/contracts/Contract.md`
-> **Owner:** Claude Code (`backend/`). **Consumer:** Antigravity (`frontend/`).
+> **Owner:** Claude Code (`backend/`). **Consumer:** Claude Code frontend sessions (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.
 > **Scope:** Stage 1 (Predict) per PRD v1.0. All example values are illustrative mock data.
 
@@ -1011,11 +1011,11 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 
 ## 16. Change process
 
-1. **Request.** Antigravity (or anyone) adds a request to `docs/agents/api-requests.md`: endpoint, field, why, which screen.
+1. **Request.** A frontend session (or anyone) adds a request to `docs/agents/api-requests.md`: endpoint, field, why, which screen.
 2. **Change.** Claude Code edits the Zod schemas, runs `pnpm contracts:build` (regenerates `openapi.yaml` and `generated/`, validates mocks), updates this file and the mocks in the **same PR**.
 3. **Check.** CI `contracts.yml` fails on a stale spec, an invalid mock, or an unlabelled breaking change (`oasdiff`).
 4. **Breaking changes** need the `breaking-contract` label and a matching `frontend/` update merged the same day; otherwise add a new field and deprecate the old one.
-5. **Consume.** Antigravity runs `pnpm --filter @ahal/web gen:api` and adapts.
+5. **Consume.** A frontend session runs `pnpm --filter @ahal/web gen:api` and adapts.
 
 ### Changelog
 
