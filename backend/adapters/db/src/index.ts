@@ -10,3 +10,4 @@ export * from './outcome-store.js';
 export * from './lifecycle-store.js';
 export * from './calibration-store.js';
 export * from './coverage-store.js';
+export * from './actions-store.js';

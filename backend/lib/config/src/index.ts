@@ -91,6 +91,13 @@ export const ApiEnvSchema = z
     GITHUB_OAUTH_URL: githubUrl('https://github.com'),
     /** REST base URL for the user's installation listings. */
     GITHUB_API_URL: githubUrl('https://api.github.com'),
+    /** B11: issuer of the GitHub Actions OIDC tokens S05/S06 accept (JWKS at <issuer>/.well-known/jwks). */
+    ACTIONS_OIDC_ISSUER: githubUrl('https://token.actions.githubusercontent.com'),
+    /** B11: the `aud` the Actions request their OIDC token with. */
+    ACTIONS_OIDC_AUDIENCE: z.preprocess(
+      (v) => (v === '' || v === undefined ? 'ahal' : v),
+      z.string().min(1).max(200),
+    ),
     API_SERVE_MOCKS: bool(false),
     /**
      * Dev only: this GitHub login sees the seeded mock world (`pnpm db:seed:mock-world`) as an admin, without GitHub
