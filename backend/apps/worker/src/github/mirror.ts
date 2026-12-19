@@ -40,8 +40,8 @@ export interface Mirrors {
   mergeBase(path: string, a: string, b: string): Promise<string>;
   /** Committer time (epoch seconds) of a commit. */
   commitTime(path: string, sha: string): Promise<number>;
-  /** Whether `ancestor` is `sha` or one of its ancestors (false when either commit is not in the mirror). */
-  isAncestor(path: string, ancestor: string, sha: string): Promise<boolean>;
+  /** `sha` and its ancestors, nearest first (`git rev-list` order), at most `limit`; [] when `sha` is unknown. */
+  ancestors(path: string, sha: string, limit: number): Promise<string[]>;
   /** First-parent commits on the default branch. */
   commitCount(path: string): Promise<number>;
   /** Deletes a repository's mirror (repository removed from the App, or the App uninstalled). */
@@ -163,12 +163,12 @@ export function createMirrors(options: MirrorOptions): Mirrors {
         (await git(path, ['show', '-s', '--format=%ct', '--end-of-options', sha])).trim(),
       );
     },
-    async isAncestor(path, ancestor, sha) {
+    async ancestors(path, sha, limit) {
       try {
-        await git(path, ['merge-base', '--is-ancestor', '--end-of-options', ancestor, sha]);
-        return true;
+        const out = await git(path, ['rev-list', `--max-count=${limit}`, '--end-of-options', sha]);
+        return out.split('\n').filter((l) => /^[0-9a-f]{40}$/.test(l));
       } catch {
-        return false; // exit 1 (not an ancestor) or an unknown commit
+        return []; // an unknown commit
       }
     },
     async commitCount(path) {

@@ -1,6 +1,6 @@
 // Test discovery and the per-file coverage run. Each test file runs alone, so the coverage written is exactly what that
 // file executed. Commands are argv arrays (no shell); a failing or timed-out test file is skipped and counted.
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 export type Runner = 'vitest' | 'jest';
 
@@ -59,29 +59,54 @@ export interface RunResult {
   reason?: string;
 }
 
+/**
+ * Runs one test file. Output is discarded (`stdio: 'ignore'`), so a grandchild that outlives the run (a globalSetup
+ * server, Jest workers) cannot hold a pipe open; on timeout the whole process group is killed. Resolves on exit.
+ */
 export function runOnce(
   argv: string[],
   options: { cwd: string; timeoutMs: number; env: NodeJS.ProcessEnv },
 ): Promise<RunResult> {
   const [cmd, ...args] = argv;
   return new Promise((resolve) => {
-    execFile(
-      cmd!,
-      args,
-      {
-        cwd: options.cwd,
-        timeout: options.timeoutMs,
-        env: options.env,
-        maxBuffer: 64 * 1024 * 1024,
-      },
-      (err) => {
-        if (!err) return resolve({ ok: true });
-        const e = err as NodeJS.ErrnoException & { killed?: boolean; code?: number | string };
-        resolve({
-          ok: false,
-          reason: e.killed ? 'timed out' : `exit ${String(e.code ?? 'error')}`,
-        });
-      },
-    );
+    let timedOut = false;
+    let settled = false;
+    const done = (r: RunResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(r);
+    };
+    const child = spawn(cmd!, args, {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: 'ignore',
+      detached: process.platform !== 'win32',
+    });
+    const killGroup = (signal: NodeJS.Signals) => {
+      try {
+        if (child.pid !== undefined && process.platform !== 'win32')
+          process.kill(-child.pid, signal);
+        else child.kill(signal);
+      } catch {
+        // already gone
+      }
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup('SIGTERM');
+      // A process that ignores SIGTERM gets SIGKILL; the run is reported as timed out either way.
+      setTimeout(() => {
+        killGroup('SIGKILL');
+        done({ ok: false, reason: 'timed out' });
+      }, 5_000).unref();
+    }, options.timeoutMs);
+    child.on('error', (e) => done({ ok: false, reason: e.message }));
+    child.on('exit', (code, signal) => {
+      if (timedOut) return done({ ok: false, reason: 'timed out' });
+      // Leftover grandchildren of a finished run are not ours to keep.
+      killGroup('SIGKILL');
+      done(code === 0 ? { ok: true } : { ok: false, reason: `exit ${code ?? signal ?? 'error'}` });
+    });
   });
 }

@@ -69,6 +69,8 @@ describe('select-tests', () => {
       runner: 'vitest',
     });
     expect(f.urls[1]).toBe(`https://ahal.example.com/actions/selected-tests?pr=7&sha=${SHA}`);
+    // A fresh OIDC token before each poll: token, S06 (pending), token, S06.
+    expect(f.urls.filter((u) => u.startsWith('https://t.example'))).toHaveLength(2);
   });
 
   it('falls back to all on every other path, never throwing', async () => {

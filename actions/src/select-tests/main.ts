@@ -62,11 +62,13 @@ export async function selectTests(deps: SelectDeps): Promise<Selection> {
     const sha = event.pull_request?.head?.sha;
     if (!pr || !sha) return all('not a pull_request event');
 
-    const token = await requestIdToken(env, getInput(env, 'audience', 'ahal'), doFetch);
-    mask(token);
+    const audience = getInput(env, 'audience', 'ahal');
     const url = `${api}/actions/selected-tests?pr=${pr}&sha=${encodeURIComponent(sha)}`;
     const started = now();
     for (;;) {
+      // A fresh token per poll: GitHub's tokens live minutes, and wait-seconds may be up to an hour.
+      const token = await requestIdToken(env, audience, doFetch);
+      mask(token);
       const res = await doFetch(url, {
         headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
         signal: AbortSignal.timeout(30_000),

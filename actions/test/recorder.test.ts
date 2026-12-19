@@ -118,6 +118,32 @@ describe('coverage-recorder', () => {
     expect(target.ranges.some(([a, b]) => a! <= 3 && 3 <= b!)).toBe(true); // `return x * 2;` ran
   }, 120_000);
 
+  it('uploads nothing when the run recorded no coverage, so the previous upload stays in use', async () => {
+    const { dir, sha } = sampleRepo();
+    let posted = 0;
+    const fetchImpl = ((url: URL | string) => {
+      if (url.toString().startsWith('https://t.example'))
+        return Promise.resolve(new Response(JSON.stringify({ value: 'jwt' })));
+      posted++;
+      return Promise.resolve(new Response('{}', { status: 202 }));
+    }) as unknown as typeof fetch;
+    const r = await recordCoverage({
+      env: {
+        'INPUT_API-URL': 'https://ahal.example.com',
+        INPUT_COMMAND: 'node -e process.exit(1)',
+        INPUT_RUNNER: 'vitest',
+        GITHUB_WORKSPACE: dir,
+        GITHUB_SHA: sha,
+        ACTIONS_ID_TOKEN_REQUEST_URL: 'https://t.example/token',
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'rt',
+      },
+      fetch: fetchImpl,
+    });
+    expect(r).toMatchObject({ status: 'skipped', testFiles: 3, failedFiles: 3, entries: 0 });
+    expect(r.reason).toMatch(/no coverage recorded/);
+    expect(posted).toBe(0);
+  }, 120_000);
+
   it('never throws: an unreachable API is a failed (advisory) result', async () => {
     const { dir, sha } = sampleRepo();
     const r = await recordCoverage({

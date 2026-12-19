@@ -62,10 +62,16 @@ export async function recordCoverage(deps) {
         const entries = [];
         let failed = 0;
         let ran = 0;
+        let timedOut = false;
+        // Test processes get no way to mint this job's OIDC token.
+        const testEnv = { ...process.env, CI: 'true' };
+        delete testEnv.ACTIONS_ID_TOKEN_REQUEST_URL;
+        delete testEnv.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
         try {
             for (const test of tests) {
                 if (now() - started > budgetMs) {
                     warning(`AHAL: timeout-minutes reached after ${ran} of ${tests.length} test files`);
+                    timedOut = true;
                     break;
                 }
                 const local = prefix ? test.slice(prefix.length + 1) : test;
@@ -74,7 +80,7 @@ export async function recordCoverage(deps) {
                 const r = await runOnce(coverageArgs(runner, command, local, dir), {
                     cwd,
                     timeoutMs: fileTimeoutMs,
-                    env: { ...process.env, CI: 'true' },
+                    env: testEnv,
                 });
                 if (!r.ok) {
                     failed++;
@@ -94,6 +100,18 @@ export async function recordCoverage(deps) {
         finally {
             await rm(outDir, { recursive: true, force: true });
         }
+        // AHAL uses the upload nearest each PR's base, so a broken or cut-short night must not replace a good one.
+        const counts = { testFiles: ran, failedFiles: failed, entries: entries.length };
+        if (entries.length === 0)
+            return { status: 'skipped', ...counts, reason: 'no coverage recorded; nothing uploaded' };
+        if (timedOut || failed * 2 > ran)
+            return {
+                status: 'skipped',
+                ...counts,
+                reason: timedOut
+                    ? 'timeout-minutes reached; incomplete coverage not uploaded'
+                    : `${failed} of ${ran} test files failed; incomplete coverage not uploaded`,
+            };
         const body = { v: 1, sha, runner, entries };
         const raw = Buffer.from(JSON.stringify(body));
         if (raw.length > MAX_BYTES)

@@ -5,6 +5,7 @@ import {
   defaultCommand,
   detectRunner,
   isTestFile,
+  runOnce,
   splitCommand,
 } from '../src/coverage-recorder/runner.js';
 
@@ -48,5 +49,29 @@ describe('runner', () => {
       '--coverageDirectory=/tmp/c',
       '--ci',
     ]);
+  });
+});
+
+describe('runOnce', () => {
+  const node = process.execPath;
+  const opts = (timeoutMs: number) => ({ cwd: process.cwd(), timeoutMs, env: process.env });
+
+  it('reports success and the exit code', async () => {
+    expect(await runOnce([node, '-e', ''], opts(10_000))).toEqual({ ok: true });
+    expect(await runOnce([node, '-e', 'process.exit(3)'], opts(10_000))).toEqual({
+      ok: false,
+      reason: 'exit 3',
+    });
+  });
+
+  it('times out even when a grandchild keeps running with inherited stdio', async () => {
+    // The child starts a long-lived grandchild sharing its stdio, then hangs itself.
+    const script = `require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit' }); setTimeout(() => {}, 60000);`;
+    const started = Date.now();
+    expect(await runOnce([node, '-e', script], opts(500))).toEqual({
+      ok: false,
+      reason: 'timed out',
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
   });
 });

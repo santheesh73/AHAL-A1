@@ -69,7 +69,7 @@ export interface CoverageCandidate {
   uploadedAt: string;
 }
 
-/** A repository's uploads, newest first (the worker picks the first whose commit is an ancestor of the base). */
+/** A repository's uploads, newest first. */
 export async function coverageCandidates(
   tx: TenantTx,
   repoId: string,
@@ -85,6 +85,36 @@ export async function coverageCandidates(
     `SELECT id, commit_sha, runner, entries, uploaded_at FROM coverage_uploads
      WHERE repo_id = $1 ORDER BY uploaded_at DESC, id DESC LIMIT $2`,
     [repoId, limit],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    commitSha: r.commit_sha,
+    runner: r.runner,
+    entries: r.entries,
+    uploadedAt: r.uploaded_at.toISOString(),
+  }));
+}
+
+/**
+ * Uploads for these commits, newest first per commit (reruns of the same commit: the latest wins). The worker passes
+ * the base commit's ancestry, nearest first, and takes the first commit that has one (hard rule 5).
+ */
+export async function coverageUploadsAt(
+  tx: TenantTx,
+  repoId: string,
+  commitShas: readonly string[],
+): Promise<CoverageCandidate[]> {
+  if (commitShas.length === 0) return [];
+  const { rows } = await tx.query<{
+    id: string;
+    commit_sha: string;
+    runner: 'vitest' | 'jest';
+    entries: number;
+    uploaded_at: Date;
+  }>(
+    `SELECT id, commit_sha, runner, entries, uploaded_at FROM coverage_uploads
+     WHERE repo_id = $1 AND commit_sha = ANY($2::text[]) ORDER BY uploaded_at DESC, id DESC`,
+    [repoId, commitShas],
   );
   return rows.map((r) => ({
     id: r.id,

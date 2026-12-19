@@ -5,6 +5,7 @@ import {
   addRepos,
   coverageCandidates,
   coverageEntries,
+  coverageUploadsAt,
   createDb,
   migrate,
   registerInstallation,
@@ -112,6 +113,32 @@ describe('coverage store against Postgres 16', () => {
     });
     expect(await tenant((tx) => coverageEntries(tx, 'cov_00000000A1', []))).toEqual([]);
     expect(await tenant((tx) => coverageEntries(tx, 'cov_00000000A1'))).toHaveLength(12_000);
+  });
+
+  it('finds uploads by commit, newest first, and nothing for no commits', async () => {
+    const save = (id: string, sha: string, at: string) =>
+      tenant((tx) =>
+        saveCoverageUpload(
+          tx,
+          {
+            id,
+            repoId: REPO.id,
+            commitSha: sha,
+            runner: 'vitest',
+            runId: 1,
+            entries: [{ testFile: 'test/a.test.ts', file: 'src/a.ts', ranges: [[1, 2]] }],
+          },
+          new Date(at),
+        ),
+      );
+    await save('cov_00000000C1', 'c'.repeat(40), '2026-12-01T00:00:00Z');
+    await save('cov_00000000C2', 'c'.repeat(40), '2026-12-02T00:00:00Z'); // a rerun of the same commit
+    await save('cov_00000000D1', 'd'.repeat(40), '2026-12-03T00:00:00Z');
+    const found = await tenant((tx) =>
+      coverageUploadsAt(tx, REPO.id, ['c'.repeat(40), 'e'.repeat(40)]),
+    );
+    expect(found.map((u) => u.id)).toEqual(['cov_00000000C2', 'cov_00000000C1']);
+    expect(await tenant((tx) => coverageUploadsAt(tx, REPO.id, []))).toEqual([]);
   });
 
   it('rejects malformed rows at the database', async () => {

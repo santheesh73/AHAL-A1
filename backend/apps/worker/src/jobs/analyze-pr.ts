@@ -468,11 +468,11 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
             withTenant(db, tenant, (tx) =>
               testFileDurations(tx, repoId, new Date(baseTime * 1000)),
             ),
-          // B11, hard rule 5: the newest coverage upload whose commit is the base or one of its ancestors.
+          // B11, hard rule 5: the coverage upload nearest the base among the base and its ancestors.
           coverage: ({ baseSha, files }) =>
             coverageAtBase(db, tenant, repoId, {
               files,
-              isAncestor: (sha) => deps.mirrors.isAncestor(path, sha, baseSha),
+              ancestors: (limit) => deps.mirrors.ancestors(path, baseSha, limit),
               commitTime: (sha) => deps.mirrors.commitTime(path, sha),
               baseTime,
             }),

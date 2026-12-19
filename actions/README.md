@@ -35,7 +35,9 @@ steps:
     id: ahal
     with: { api-url: https://api.ahal.example }
   - if: steps.ahal.outputs.mode == 'selected'
-    run: npx vitest run ${{ steps.ahal.outputs.files }}
+    # Through env, never spliced into the script: file names are data, not shell.
+    env: { FILES: '${{ steps.ahal.outputs.files-json }}' }
+    run: node -e 'const f = JSON.parse(process.env.FILES); require("child_process").execFileSync("npx", ["vitest", "run", ...f], { stdio: "inherit" })'
   - if: steps.ahal.outputs.mode != 'selected'
     run: npx vitest run
 ```
