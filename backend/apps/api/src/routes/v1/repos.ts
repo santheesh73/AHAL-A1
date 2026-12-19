@@ -86,13 +86,13 @@ export function gateOf(bt: Backtest | null): Gate {
 // ── Aggregations ──────────────────────────────────────────────────────────
 
 /** UNRESOLVED call sites over all call sites the analyser met (UNRESOLVED + resolved static edges), pooled. */
-const unresolvedRate = (stats: readonly PredictionStat[]) => {
+export const unresolvedRate = (stats: readonly PredictionStat[]) => {
   const unresolved = stats.reduce((n, s) => n + s.unresolved, 0);
   const resolved = stats.reduce((n, s) => n + s.resolvedEdges, 0);
   return rate(unresolved, unresolved + resolved);
 };
 
-const dismissal = (stats: readonly PredictionStat[]) => {
+export const dismissal = (stats: readonly PredictionStat[]) => {
   const shown = stats.reduce((n, s) => n + s.shownItems, 0);
   const dismissed = stats.reduce((n, s) => n + s.dismissedItems, 0);
   return { shown, rate: shown < MIN_SHOWN_ITEMS ? null : rate(dismissed, shown) };
