@@ -96,11 +96,21 @@ describe('api middleware', () => {
     expect(posts).toBe(2);
   });
 
-  it('on 401 clears the cache and calls the unauthenticated handler', async () => {
+  it('on 401 calls the unauthenticated handler', async () => {
     server.use(http.get(url('/me'), () => problem(401, 'unauthenticated')));
     await expect(call(() => api.GET('/me'))).rejects.toMatchObject({ status: 401 });
     expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+
+  it('the default 401 handler clears the cache and leaves for /login', async () => {
+    setUnauthenticatedHandler(null);
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, pathname: '/repos', search: '?q=a', assign });
+    server.use(http.get(url('/me'), () => problem(401, 'unauthenticated')));
+    await expect(call(() => api.GET('/me'))).rejects.toMatchObject({ status: 401 });
     expect(qc.getQueryData(queryKeys.me())).toBeUndefined();
+    expect(assign).toHaveBeenCalledWith('/login?returnTo=%2Frepos%3Fq%3Da');
+    vi.unstubAllGlobals();
   });
 
   it('does not redirect when redirectOn401 is false', async () => {

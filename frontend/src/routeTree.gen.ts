@@ -10,11 +10,24 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AuthedPredictionsPredictionIdRouteImport } from './routes/_authed/predictions.$predictionId'
+import { Route as AuthedReposIndexRouteImport } from './routes/_authed/repos.index'
+import { Route as AuthedReposRepoIdRouteImport } from './routes/_authed/repos.$repoId'
+import { Route as AuthedReposRepoIdIndexRouteImport } from './routes/_authed/repos.$repoId.index'
+import { Route as AuthedReposRepoIdAccuracyRouteImport } from './routes/_authed/repos.$repoId.accuracy'
+import { Route as AuthedReposRepoIdSettingsRouteImport } from './routes/_authed/repos.$repoId.settings'
+import { Route as AuthedReposRepoIdPrsIndexRouteImport } from './routes/_authed/repos.$repoId.prs.index'
+import { Route as AuthedReposRepoIdPrsPrNumberRouteImport } from './routes/_authed/repos.$repoId.prs.$prNumber'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -22,30 +35,131 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedPredictionsPredictionIdRoute =
+  AuthedPredictionsPredictionIdRouteImport.update({
+    id: '/predictions/$predictionId',
+    path: '/predictions/$predictionId',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedReposIndexRoute = AuthedReposIndexRouteImport.update({
+  id: '/repos/',
+  path: '/repos/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedReposRepoIdRoute = AuthedReposRepoIdRouteImport.update({
+  id: '/repos/$repoId',
+  path: '/repos/$repoId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedReposRepoIdIndexRoute = AuthedReposRepoIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedReposRepoIdRoute,
+} as any)
+const AuthedReposRepoIdAccuracyRoute =
+  AuthedReposRepoIdAccuracyRouteImport.update({
+    id: '/accuracy',
+    path: '/accuracy',
+    getParentRoute: () => AuthedReposRepoIdRoute,
+  } as any)
+const AuthedReposRepoIdSettingsRoute =
+  AuthedReposRepoIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthedReposRepoIdRoute,
+  } as any)
+const AuthedReposRepoIdPrsIndexRoute =
+  AuthedReposRepoIdPrsIndexRouteImport.update({
+    id: '/prs/',
+    path: '/prs/',
+    getParentRoute: () => AuthedReposRepoIdRoute,
+  } as any)
+const AuthedReposRepoIdPrsPrNumberRoute =
+  AuthedReposRepoIdPrsPrNumberRouteImport.update({
+    id: '/prs/$prNumber',
+    path: '/prs/$prNumber',
+    getParentRoute: () => AuthedReposRepoIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/predictions/$predictionId': typeof AuthedPredictionsPredictionIdRoute
+  '/repos/$repoId': typeof AuthedReposRepoIdRouteWithChildren
+  '/repos/': typeof AuthedReposIndexRoute
+  '/repos/$repoId/accuracy': typeof AuthedReposRepoIdAccuracyRoute
+  '/repos/$repoId/settings': typeof AuthedReposRepoIdSettingsRoute
+  '/repos/$repoId/': typeof AuthedReposRepoIdIndexRoute
+  '/repos/$repoId/prs/$prNumber': typeof AuthedReposRepoIdPrsPrNumberRoute
+  '/repos/$repoId/prs/': typeof AuthedReposRepoIdPrsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/predictions/$predictionId': typeof AuthedPredictionsPredictionIdRoute
+  '/repos': typeof AuthedReposIndexRoute
+  '/repos/$repoId/accuracy': typeof AuthedReposRepoIdAccuracyRoute
+  '/repos/$repoId/settings': typeof AuthedReposRepoIdSettingsRoute
+  '/repos/$repoId': typeof AuthedReposRepoIdIndexRoute
+  '/repos/$repoId/prs/$prNumber': typeof AuthedReposRepoIdPrsPrNumberRoute
+  '/repos/$repoId/prs': typeof AuthedReposRepoIdPrsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authed/predictions/$predictionId': typeof AuthedPredictionsPredictionIdRoute
+  '/_authed/repos/$repoId': typeof AuthedReposRepoIdRouteWithChildren
+  '/_authed/repos/': typeof AuthedReposIndexRoute
+  '/_authed/repos/$repoId/accuracy': typeof AuthedReposRepoIdAccuracyRoute
+  '/_authed/repos/$repoId/settings': typeof AuthedReposRepoIdSettingsRoute
+  '/_authed/repos/$repoId/': typeof AuthedReposRepoIdIndexRoute
+  '/_authed/repos/$repoId/prs/$prNumber': typeof AuthedReposRepoIdPrsPrNumberRoute
+  '/_authed/repos/$repoId/prs/': typeof AuthedReposRepoIdPrsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/predictions/$predictionId'
+    | '/repos/$repoId'
+    | '/repos/'
+    | '/repos/$repoId/accuracy'
+    | '/repos/$repoId/settings'
+    | '/repos/$repoId/'
+    | '/repos/$repoId/prs/$prNumber'
+    | '/repos/$repoId/prs/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login'
-  id: '__root__' | '/' | '/login'
+  to:
+    | '/'
+    | '/login'
+    | '/predictions/$predictionId'
+    | '/repos'
+    | '/repos/$repoId/accuracy'
+    | '/repos/$repoId/settings'
+    | '/repos/$repoId'
+    | '/repos/$repoId/prs/$prNumber'
+    | '/repos/$repoId/prs'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authed'
+    | '/login'
+    | '/_authed/predictions/$predictionId'
+    | '/_authed/repos/$repoId'
+    | '/_authed/repos/'
+    | '/_authed/repos/$repoId/accuracy'
+    | '/_authed/repos/$repoId/settings'
+    | '/_authed/repos/$repoId/'
+    | '/_authed/repos/$repoId/prs/$prNumber'
+    | '/_authed/repos/$repoId/prs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthedRoute: typeof AuthedRouteWithChildren
   LoginRoute: typeof LoginRoute
 }
 
@@ -58,6 +172,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed': {
+      id: '/_authed'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -65,11 +186,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/predictions/$predictionId': {
+      id: '/_authed/predictions/$predictionId'
+      path: '/predictions/$predictionId'
+      fullPath: '/predictions/$predictionId'
+      preLoaderRoute: typeof AuthedPredictionsPredictionIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/repos/': {
+      id: '/_authed/repos/'
+      path: '/repos'
+      fullPath: '/repos/'
+      preLoaderRoute: typeof AuthedReposIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/repos/$repoId': {
+      id: '/_authed/repos/$repoId'
+      path: '/repos/$repoId'
+      fullPath: '/repos/$repoId'
+      preLoaderRoute: typeof AuthedReposRepoIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/repos/$repoId/': {
+      id: '/_authed/repos/$repoId/'
+      path: '/'
+      fullPath: '/repos/$repoId/'
+      preLoaderRoute: typeof AuthedReposRepoIdIndexRouteImport
+      parentRoute: typeof AuthedReposRepoIdRoute
+    }
+    '/_authed/repos/$repoId/accuracy': {
+      id: '/_authed/repos/$repoId/accuracy'
+      path: '/accuracy'
+      fullPath: '/repos/$repoId/accuracy'
+      preLoaderRoute: typeof AuthedReposRepoIdAccuracyRouteImport
+      parentRoute: typeof AuthedReposRepoIdRoute
+    }
+    '/_authed/repos/$repoId/settings': {
+      id: '/_authed/repos/$repoId/settings'
+      path: '/settings'
+      fullPath: '/repos/$repoId/settings'
+      preLoaderRoute: typeof AuthedReposRepoIdSettingsRouteImport
+      parentRoute: typeof AuthedReposRepoIdRoute
+    }
+    '/_authed/repos/$repoId/prs/': {
+      id: '/_authed/repos/$repoId/prs/'
+      path: '/prs'
+      fullPath: '/repos/$repoId/prs/'
+      preLoaderRoute: typeof AuthedReposRepoIdPrsIndexRouteImport
+      parentRoute: typeof AuthedReposRepoIdRoute
+    }
+    '/_authed/repos/$repoId/prs/$prNumber': {
+      id: '/_authed/repos/$repoId/prs/$prNumber'
+      path: '/prs/$prNumber'
+      fullPath: '/repos/$repoId/prs/$prNumber'
+      preLoaderRoute: typeof AuthedReposRepoIdPrsPrNumberRouteImport
+      parentRoute: typeof AuthedReposRepoIdRoute
+    }
   }
 }
 
+interface AuthedReposRepoIdRouteChildren {
+  AuthedReposRepoIdAccuracyRoute: typeof AuthedReposRepoIdAccuracyRoute
+  AuthedReposRepoIdSettingsRoute: typeof AuthedReposRepoIdSettingsRoute
+  AuthedReposRepoIdIndexRoute: typeof AuthedReposRepoIdIndexRoute
+  AuthedReposRepoIdPrsPrNumberRoute: typeof AuthedReposRepoIdPrsPrNumberRoute
+  AuthedReposRepoIdPrsIndexRoute: typeof AuthedReposRepoIdPrsIndexRoute
+}
+
+const AuthedReposRepoIdRouteChildren: AuthedReposRepoIdRouteChildren = {
+  AuthedReposRepoIdAccuracyRoute: AuthedReposRepoIdAccuracyRoute,
+  AuthedReposRepoIdSettingsRoute: AuthedReposRepoIdSettingsRoute,
+  AuthedReposRepoIdIndexRoute: AuthedReposRepoIdIndexRoute,
+  AuthedReposRepoIdPrsPrNumberRoute: AuthedReposRepoIdPrsPrNumberRoute,
+  AuthedReposRepoIdPrsIndexRoute: AuthedReposRepoIdPrsIndexRoute,
+}
+
+const AuthedReposRepoIdRouteWithChildren =
+  AuthedReposRepoIdRoute._addFileChildren(AuthedReposRepoIdRouteChildren)
+
+interface AuthedRouteChildren {
+  AuthedPredictionsPredictionIdRoute: typeof AuthedPredictionsPredictionIdRoute
+  AuthedReposRepoIdRoute: typeof AuthedReposRepoIdRouteWithChildren
+  AuthedReposIndexRoute: typeof AuthedReposIndexRoute
+}
+
+const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedPredictionsPredictionIdRoute: AuthedPredictionsPredictionIdRoute,
+  AuthedReposRepoIdRoute: AuthedReposRepoIdRouteWithChildren,
+  AuthedReposIndexRoute: AuthedReposIndexRoute,
+}
+
+const AuthedRouteWithChildren =
+  AuthedRoute._addFileChildren(AuthedRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthedRoute: AuthedRouteWithChildren,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport

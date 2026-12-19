@@ -29,12 +29,16 @@ function currentReturnTo(): string {
 
 function defaultUnauthenticated(): void {
   if (window.location.pathname.startsWith('/login')) return;
+  boundQueryClient?.clear();
   window.location.assign(`/login?returnTo=${encodeURIComponent(currentReturnTo())}`);
 }
 
 let unauthenticatedHandler: () => void = defaultUnauthenticated;
 
-/** Replaces the 401 redirect (the router uses client-side navigation; tests use a spy). */
+/**
+ * Replaces the 401 redirect (the router uses client-side navigation; tests use a spy). The handler
+ * owns clearing the cache, so it can keep the `/me` error that the login page renders.
+ */
 export function setUnauthenticatedHandler(handler: (() => void) | null): void {
   unauthenticatedHandler = handler ?? defaultUnauthenticated;
 }
@@ -105,9 +109,7 @@ async function refreshSession(): Promise<boolean> {
   }
 }
 
-/** Handles a 401: clears every cached query and leaves for the login page. */
 function handleUnauthenticated(): void {
-  boundQueryClient?.clear();
   unauthenticatedHandler();
 }
 
@@ -115,7 +117,7 @@ function handleUnauthenticated(): void {
  * Runs one openapi-fetch call and returns its data, or throws an ApiError.
  * - network failures → ApiError `network_error` (status 0)
  * - `403 csrf_failed` → refetch `/me` once, retry once
- * - `401` → clear the cache and redirect to /login?returnTo=… (unless redirectOn401 is false)
+ * - `401` → the unauthenticated handler: clear the cache and redirect to /login?returnTo=… (unless redirectOn401 is false)
  */
 export async function call<D>(
   fn: () => Promise<FetchResult<D>>,

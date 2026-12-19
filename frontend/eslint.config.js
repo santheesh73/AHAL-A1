@@ -61,6 +61,20 @@ export default [
     },
   },
   {
+    // TanStack Router's control flow throws redirect() / notFound(); allow exactly those two types.
+    files: ['src/routes/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        {
+          allow: [
+            { from: 'package', package: '@tanstack/router-core', name: ['Redirect', 'NotFoundError'] },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/lib/api.ts'],
     rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
   },

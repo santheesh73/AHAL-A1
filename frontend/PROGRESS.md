@@ -11,8 +11,8 @@ Branch `claude/nifty-cray-86ht1u` (this session's push branch, instead of `fe/f0
 | 1 Scaffold + toolchain | done | Vite 8, React 19, TS strict, Tailwind v4 tokens, shadcn/ui (copied from GitHub; registry host blocked), env validation, theme |
 | 2 Data layer | done | openapi-fetch client + middleware (request id, CSRF, problem+json → ApiError, csrf retry, 401 redirect), query keys/retry policy, format + labels, feature hooks with spec §5.3 polling, optimistic dismiss/undo |
 | 3 Mock system | done | Registry from `endpoints.json`, fixtures via `import.meta.glob`, `?mock=` + sessionStorage, `error-<status>` states, seeded 300–800 ms latency (0 in tests), `VITE_LIVE_ENDPOINTS` passthrough, Mock panel (Ctrl+Shift+M; mounted in phase 4), coverage test over every endpoint × state |
-| 4 Shell + routes | next | |
-| 5 Shared components | — | |
+| 4 Shell + routes | done | Providers via router `Wrap`; `_authed` layout (shell skeleton, 401 → /login); S1 finished; top bar (installation + repo switchers, theme, user menu); repo frame (header, sub-nav → tab bar < 1024 px, breadcrumbs); every route with contract-built search schemas, loaders, polling, loading/empty/error, placeholder bodies tagged F1–F4; graph tab lazy-loads Cytoscape; S10 pages |
+| 5 Shared components | next | |
 | 6 Tests + gates | — | |
 | 7 Verify + report | — | |
 
@@ -24,3 +24,14 @@ Version deviations: `@tanstack/react-query*` and `eslint-plugin-query` 5.108.7, 
 Found in phase 2: the generated OpenAPI types make `Timestamp`, `Cursor` and `PredictionId` nullable
 (`string | null`) while the Zod schemas are not. Cache data is typed with the generated
 `components['schemas']` types (`src/lib/types.ts`); filed in docs/agents/api-requests.md at the end of F0.
+
+Phase 4 notes:
+- Shell lives in `src/routes/-shell/` (router-ignored): it needs data from several features, and features may not import each other.
+- Authed routes sit under the pathless `_authed` layout (`src/routes/_authed/…`); the spec's file names are kept inside it.
+- ESLint: `only-throw-error` allows TanStack's `Redirect` / `NotFoundError` in `src/routes/**` (configured, not disabled).
+- lucide-react 1.x has no brand icons; `GitHubMark` is the MIT Octicons mark.
+- Mock-mode sign-in / log-out switch E04 between `default` and `error-401` (no OAuth server in mock mode).
+- Generated types also make `Score` and `RiskBand` nullable; `RiskBadge` renders "—" for null.
+- E09 history entries have no `calibrated` flag, so their badges cannot show "uncalibrated" (API request).
+- No E06 `non-admin` / `backfilling` fixture: the settings read-only banner and the overview backfill banner read E06,
+  so in mocks they are covered by test overrides only (API request).

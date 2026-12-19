@@ -2,21 +2,14 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './styles/globals.css';
 
-import { createRouter, RouterProvider } from '@tanstack/react-router';
+import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { EnvErrorScreen } from '@/components/common/EnvErrorScreen';
 import { env, envResult } from '@/lib/env';
-import { routeTree } from '@/routeTree.gen';
-
-const router = createRouter({ routeTree });
-
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: typeof router;
-  }
-}
+import { createAppQueryClient } from '@/lib/query';
+import { createAppRouter } from '@/lib/router';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('#root is missing from index.html');
@@ -29,14 +22,18 @@ async function startMocks(): Promise<void> {
   await startBrowserMocks();
 }
 
-await startMocks();
-
-root.render(
-  <StrictMode>
-    {envResult.ok ? (
+if (envResult.ok) {
+  await startMocks();
+  const router = createAppRouter(createAppQueryClient());
+  root.render(
+    <StrictMode>
       <RouterProvider router={router} />
-    ) : (
+    </StrictMode>,
+  );
+} else {
+  root.render(
+    <StrictMode>
       <EnvErrorScreen issues={envResult.issues} />
-    )}
-  </StrictMode>,
-);
+    </StrictMode>,
+  );
+}
