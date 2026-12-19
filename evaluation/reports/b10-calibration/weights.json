@@ -1,0 +1,531 @@
+{
+  "baseline": {
+    "ece": 0.130889,
+    "eceInterval": [
+      0.108406,
+      0.198022
+    ],
+    "reliability": [
+      {
+        "lower": 0.06,
+        "meanPredicted": 0.109259,
+        "n": 27,
+        "observed": 0.074074,
+        "upper": 0.13
+      },
+      {
+        "lower": 0.13,
+        "meanPredicted": 0.148148,
+        "n": 27,
+        "observed": 0.185185,
+        "upper": 0.18
+      },
+      {
+        "lower": 0.18,
+        "meanPredicted": 0.201852,
+        "n": 27,
+        "observed": 0.185185,
+        "upper": 0.23
+      },
+      {
+        "lower": 0.23,
+        "meanPredicted": 0.268519,
+        "n": 27,
+        "observed": 0.296296,
+        "upper": 0.31
+      },
+      {
+        "lower": 0.31,
+        "meanPredicted": 0.386667,
+        "n": 27,
+        "observed": 0.37037,
+        "upper": 0.46
+      },
+      {
+        "lower": 0.47,
+        "meanPredicted": 0.532593,
+        "n": 27,
+        "observed": 0.222222,
+        "upper": 0.6
+      },
+      {
+        "lower": 0.61,
+        "meanPredicted": 0.66,
+        "n": 27,
+        "observed": 0.333333,
+        "upper": 0.74
+      },
+      {
+        "lower": 0.75,
+        "meanPredicted": 0.791111,
+        "n": 27,
+        "observed": 0.518519,
+        "upper": 0.83
+      },
+      {
+        "lower": 0.84,
+        "meanPredicted": 0.87963,
+        "n": 27,
+        "observed": 0.740741,
+        "upper": 0.92
+      },
+      {
+        "lower": 0.92,
+        "meanPredicted": 0.942222,
+        "n": 27,
+        "observed": 0.814815,
+        "upper": 0.97
+      }
+    ],
+    "version": "v0-handset"
+  },
+  "input": {
+    "repos": [
+      "cal-com",
+      "tanstack-query",
+      "trpc"
+    ],
+    "rows": 900,
+    "sha256": "9d563ddc0972af4e82f88aa884024a7164007c83d4621ccab807e22b8984ece6"
+  },
+  "params": {
+    "eceTarget": 0.05,
+    "floorVariance": 0.25,
+    "minHeldOut": 50,
+    "minPositives": 50,
+    "shrinkagePrecision": [
+      2.978363,
+      4.0,
+      4.0,
+      4.0,
+      4.0,
+      2.717577,
+      4.0,
+      4.0
+    ]
+  },
+  "pooledByRepo": {
+    "cal-com": {
+      "ece": 0.127556,
+      "n": 90,
+      "positives": 42
+    },
+    "tanstack-query": {
+      "ece": 0.248778,
+      "n": 90,
+      "positives": 12
+    },
+    "trpc": {
+      "ece": 0.231778,
+      "n": 90,
+      "positives": 47
+    }
+  },
+  "v": 1,
+  "weights": [
+    {
+      "calibrated": false,
+      "ece": 0.157074,
+      "eceInterval": [
+        0.127592,
+        0.221194
+      ],
+      "intercept": -3.021803,
+      "n": {
+        "evaluation": 270,
+        "fit": 630
+      },
+      "positives": {
+        "evaluation": 101,
+        "fit": 330
+      },
+      "reliability": [
+        {
+          "lower": 0.08,
+          "meanPredicted": 0.162222,
+          "n": 27,
+          "observed": 0.296296,
+          "upper": 0.23
+        },
+        {
+          "lower": 0.23,
+          "meanPredicted": 0.265556,
+          "n": 27,
+          "observed": 0.074074,
+          "upper": 0.3
+        },
+        {
+          "lower": 0.31,
+          "meanPredicted": 0.341111,
+          "n": 27,
+          "observed": 0.148148,
+          "upper": 0.37
+        },
+        {
+          "lower": 0.38,
+          "meanPredicted": 0.402222,
+          "n": 27,
+          "observed": 0.259259,
+          "upper": 0.43
+        },
+        {
+          "lower": 0.44,
+          "meanPredicted": 0.45963,
+          "n": 27,
+          "observed": 0.111111,
+          "upper": 0.49
+        },
+        {
+          "lower": 0.5,
+          "meanPredicted": 0.52963,
+          "n": 27,
+          "observed": 0.333333,
+          "upper": 0.56
+        },
+        {
+          "lower": 0.57,
+          "meanPredicted": 0.606667,
+          "n": 27,
+          "observed": 0.444444,
+          "upper": 0.64
+        },
+        {
+          "lower": 0.64,
+          "meanPredicted": 0.667037,
+          "n": 27,
+          "observed": 0.481481,
+          "upper": 0.71
+        },
+        {
+          "lower": 0.71,
+          "meanPredicted": 0.751852,
+          "n": 27,
+          "observed": 0.740741,
+          "upper": 0.81
+        },
+        {
+          "lower": 0.82,
+          "meanPredicted": 0.857407,
+          "n": 27,
+          "observed": 0.851852,
+          "upper": 0.92
+        }
+      ],
+      "repo": null,
+      "scope": "pooled",
+      "terms": {
+        "depth": 0.0,
+        "fan_in": 0.72194,
+        "history": 1.669653,
+        "public_surface": 0.213857,
+        "size": 1.854986,
+        "test_gap": 0.516375,
+        "uncertainty": 0.932016
+      },
+      "version": "pooled-21d505d8"
+    },
+    {
+      "calibrated": false,
+      "ece": 0.140111,
+      "eceInterval": [
+        0.12375,
+        0.261008
+      ],
+      "intercept": -2.885854,
+      "n": {
+        "evaluation": 90,
+        "fit": 210
+      },
+      "positives": {
+        "evaluation": 42,
+        "fit": 128
+      },
+      "reliability": [
+        {
+          "lower": 0.12,
+          "meanPredicted": 0.218889,
+          "n": 9,
+          "observed": 0.222222,
+          "upper": 0.31
+        },
+        {
+          "lower": 0.32,
+          "meanPredicted": 0.388889,
+          "n": 9,
+          "observed": 0.111111,
+          "upper": 0.42
+        },
+        {
+          "lower": 0.42,
+          "meanPredicted": 0.454444,
+          "n": 9,
+          "observed": 0.111111,
+          "upper": 0.49
+        },
+        {
+          "lower": 0.49,
+          "meanPredicted": 0.518889,
+          "n": 9,
+          "observed": 0.333333,
+          "upper": 0.55
+        },
+        {
+          "lower": 0.55,
+          "meanPredicted": 0.585556,
+          "n": 9,
+          "observed": 0.555556,
+          "upper": 0.62
+        },
+        {
+          "lower": 0.63,
+          "meanPredicted": 0.648889,
+          "n": 9,
+          "observed": 0.555556,
+          "upper": 0.67
+        },
+        {
+          "lower": 0.68,
+          "meanPredicted": 0.713333,
+          "n": 9,
+          "observed": 0.666667,
+          "upper": 0.75
+        },
+        {
+          "lower": 0.75,
+          "meanPredicted": 0.773333,
+          "n": 9,
+          "observed": 0.555556,
+          "upper": 0.8
+        },
+        {
+          "lower": 0.8,
+          "meanPredicted": 0.848889,
+          "n": 9,
+          "observed": 0.666667,
+          "upper": 0.88
+        },
+        {
+          "lower": 0.89,
+          "meanPredicted": 0.91,
+          "n": 9,
+          "observed": 0.888889,
+          "upper": 0.93
+        }
+      ],
+      "repo": "cal-com",
+      "scope": "repo",
+      "terms": {
+        "depth": 0.0,
+        "fan_in": 0.548356,
+        "history": 1.84205,
+        "public_surface": 0.077576,
+        "size": 2.108267,
+        "test_gap": 0.620423,
+        "uncertainty": 0.827382
+      },
+      "version": "repo-cal-com-21d505d8"
+    },
+    {
+      "calibrated": false,
+      "ece": 0.256,
+      "eceInterval": [
+        0.214108,
+        0.324
+      ],
+      "intercept": -3.051066,
+      "n": {
+        "evaluation": 90,
+        "fit": 210
+      },
+      "positives": {
+        "evaluation": 12,
+        "fit": 96
+      },
+      "reliability": [
+        {
+          "lower": 0.08,
+          "meanPredicted": 0.154444,
+          "n": 9,
+          "observed": 0.0,
+          "upper": 0.21
+        },
+        {
+          "lower": 0.22,
+          "meanPredicted": 0.234444,
+          "n": 9,
+          "observed": 0.0,
+          "upper": 0.25
+        },
+        {
+          "lower": 0.25,
+          "meanPredicted": 0.268889,
+          "n": 9,
+          "observed": 0.111111,
+          "upper": 0.29
+        },
+        {
+          "lower": 0.29,
+          "meanPredicted": 0.311111,
+          "n": 9,
+          "observed": 0.0,
+          "upper": 0.33
+        },
+        {
+          "lower": 0.33,
+          "meanPredicted": 0.356667,
+          "n": 9,
+          "observed": 0.222222,
+          "upper": 0.37
+        },
+        {
+          "lower": 0.39,
+          "meanPredicted": 0.396667,
+          "n": 9,
+          "observed": 0.222222,
+          "upper": 0.41
+        },
+        {
+          "lower": 0.41,
+          "meanPredicted": 0.424444,
+          "n": 9,
+          "observed": 0.333333,
+          "upper": 0.44
+        },
+        {
+          "lower": 0.45,
+          "meanPredicted": 0.483333,
+          "n": 9,
+          "observed": 0.0,
+          "upper": 0.54
+        },
+        {
+          "lower": 0.55,
+          "meanPredicted": 0.575556,
+          "n": 9,
+          "observed": 0.0,
+          "upper": 0.62
+        },
+        {
+          "lower": 0.62,
+          "meanPredicted": 0.687778,
+          "n": 9,
+          "observed": 0.444444,
+          "upper": 0.8
+        }
+      ],
+      "repo": "tanstack-query",
+      "scope": "repo",
+      "terms": {
+        "depth": 0.135751,
+        "fan_in": 0.829648,
+        "history": 1.648814,
+        "public_surface": 0.144163,
+        "size": 1.97703,
+        "test_gap": 0.48375,
+        "uncertainty": 0.891901
+      },
+      "version": "repo-tanstack-query-21d505d8"
+    },
+    {
+      "calibrated": false,
+      "ece": 0.222111,
+      "eceInterval": [
+        0.151083,
+        0.300572
+      ],
+      "intercept": -3.317524,
+      "n": {
+        "evaluation": 90,
+        "fit": 210
+      },
+      "positives": {
+        "evaluation": 47,
+        "fit": 106
+      },
+      "reliability": [
+        {
+          "lower": 0.07,
+          "meanPredicted": 0.117778,
+          "n": 9,
+          "observed": 0.777778,
+          "upper": 0.17
+        },
+        {
+          "lower": 0.18,
+          "meanPredicted": 0.243333,
+          "n": 9,
+          "observed": 0.111111,
+          "upper": 0.28
+        },
+        {
+          "lower": 0.28,
+          "meanPredicted": 0.344444,
+          "n": 9,
+          "observed": 0.111111,
+          "upper": 0.39
+        },
+        {
+          "lower": 0.4,
+          "meanPredicted": 0.433333,
+          "n": 9,
+          "observed": 0.333333,
+          "upper": 0.45
+        },
+        {
+          "lower": 0.46,
+          "meanPredicted": 0.508889,
+          "n": 9,
+          "observed": 0.222222,
+          "upper": 0.54
+        },
+        {
+          "lower": 0.55,
+          "meanPredicted": 0.583333,
+          "n": 9,
+          "observed": 0.444444,
+          "upper": 0.61
+        },
+        {
+          "lower": 0.61,
+          "meanPredicted": 0.63,
+          "n": 9,
+          "observed": 0.444444,
+          "upper": 0.65
+        },
+        {
+          "lower": 0.65,
+          "meanPredicted": 0.682222,
+          "n": 9,
+          "observed": 0.777778,
+          "upper": 0.73
+        },
+        {
+          "lower": 0.73,
+          "meanPredicted": 0.772222,
+          "n": 9,
+          "observed": 1.0,
+          "upper": 0.81
+        },
+        {
+          "lower": 0.82,
+          "meanPredicted": 0.838889,
+          "n": 9,
+          "observed": 1.0,
+          "upper": 0.86
+        }
+      ],
+      "repo": "trpc",
+      "scope": "repo",
+      "terms": {
+        "depth": 0.0,
+        "fan_in": 0.735512,
+        "history": 1.938169,
+        "public_surface": 0.382325,
+        "size": 1.914786,
+        "test_gap": 0.442392,
+        "uncertainty": 0.863521
+      },
+      "version": "repo-trpc-21d505d8"
+    }
+  ]
+}

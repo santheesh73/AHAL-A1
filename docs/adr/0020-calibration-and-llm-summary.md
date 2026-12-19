@@ -28,7 +28,8 @@ no production outcome data yet, and the B5 backtest outputs hold neither term va
 5. **Weights are data, published to `calibration_runs`** (public migration 0004): version = scope + a hash of the input digest and fit parameters, so
    the same rows give the same version, and republishing a version with different weights is refused; at most one
    active row per scope and key (partial unique index, keys lower-cased). The CLI re-derives `calibrated` (ECE ≤ 0.05
-   on ≥ 50 held-out rows, with a curve) rather than trusting the file, and refuses negative term weights. The worker
+   on ≥ 50 held-out rows, with a curve) rather than trusting the file, and refuses negative term weights. Only
+   calibrated versions are activated (`--activate` skips the others; `--allow-uncalibrated` overrides). The worker
    resolves the active rows with calibrated before uncalibrated, then repository before pooled, else `V0_HANDSET`, cached for 5 minutes; a lookup error fails the job
    (retried) rather than scoring with unpublished weights. Golden fixtures stay on V0.
 6. **Groq through plain HTTPS, no SDK.** `groqProvider` posts to the OpenAI-compatible chat completions endpoint
@@ -50,6 +51,11 @@ no production outcome data yet, and the B5 backtest outputs hold neither term va
 - Benchmark labels are proxies (SZZ/revert/hotfix on three OSS repositories); per-repository refits on live
   outcomes are the path to customer-specific calibration. With ~90 held-out PRs per repository, ECE is noisy: the
   report gives the interval.
+- **The first fit missed the target** (`evaluation/reports/b10-calibration/report.md`): held-out ECE 15.7 % pooled,
+  14.0–25.6 % per repository, against 13.1 % for v0. The cause is non-stationary labels: tanstack-query's positive rate
+  falls from 46 % in the fit split to 13 % held out, mostly SZZ right-censoring (recent PRs have had less time to
+  attract a fix). Nothing was activated; v0 stays in force. A fixed SZZ maturity horizon would change the B5
+  preregistration's T2 tier, so it is the owner's call.
 - Weights changes alter `inputHash` (the weights version is an input), so a re-run after activation is a new
   prediction, as it should be.
 - Enabling the summary sends report metadata to Groq for opted-in repositories: documented in

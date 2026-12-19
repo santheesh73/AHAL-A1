@@ -41,7 +41,7 @@ Worker GitHub App env (B6, docs/github-app.md): DATABASE_URL + GITHUB_APP_ID + G
 node backend/apps/cli/dist/bin.js outcomes export --out outcomes.jsonl [--installation inst_…] [--repo repo_…] [--closed-only]   (B8; needs DATABASE_URL; one JSON line per outcome window, schema in backend/adapters/outcomes/README.md)
 node backend/apps/cli/dist/bin.js backtest --calibration --repo <name> --clone <full clone> --mined mined.json [--prs 300] [--out dir]   (B10: one JSONL row per PR, terms + label; default out evaluation/reports/b10-calibration)
 cd backend/calibration && uv run ahal-calibration fit --in rows.jsonl [--in …] --out weights.json [--report report.md] | reliability --weights weights.json | convert-outcomes --in outcomes.jsonl --out rows.jsonl   (B10)
-node backend/apps/cli/dist/bin.js calibration publish --in weights.json [--activate] | list | activate <version>   (B10; needs DATABASE_URL; worker uses active weights within 5 min: repo → pooled → v0)
+node backend/apps/cli/dist/bin.js calibration publish --in weights.json [--activate] [--allow-uncalibrated] | list | activate <version> [--allow-uncalibrated]   (B10; needs DATABASE_URL; worker uses active weights within 5 min: repo → pooled → v0)
 Worker LLM env (B10, off by default): LLM_PROVIDER=groq + GROQ_MODEL (no default) + GROQ_API_KEY or GROQ_API_KEY_FILE, GROQ_API_URL, LLM_TIMEOUT_MS; only repos with llmSummary on send facts (never source); every sentence verified or dropped
 pnpm db:seed:mock-world   (B7: loads the contract mocks into DATABASE_URL; refused in production)
 pnpm --filter @ahal/api dev:fake-github   (B7: fake GitHub OAuth/API on :4010, logs in as the mock user)

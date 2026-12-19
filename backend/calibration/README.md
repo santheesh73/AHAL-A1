@@ -19,7 +19,8 @@ uv run ahal-calibration fit --in data/trpc.rows.jsonl --in data/cal-com.rows.jso
 uv run ahal-calibration reliability --weights weights.json
 
 # 3. Publish (DATABASE_URL); the worker picks up active weights within 5 minutes
-node backend/apps/cli/dist/bin.js calibration publish --in weights.json [--activate]
+node backend/apps/cli/dist/bin.js calibration publish --in weights.json [--activate] [--allow-uncalibrated]
+# --activate only activates calibrated entries (ECE ≤ 0.05 on ≥ 50 held-out rows)
 node backend/apps/cli/dist/bin.js calibration list
 ```
 
