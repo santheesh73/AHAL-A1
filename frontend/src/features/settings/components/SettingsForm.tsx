@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { Lock } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -13,7 +13,7 @@ import {
   type RepoSettings,
 } from '@ahal/contracts';
 
-import { useSaveSettings } from '../hooks/useSaveSettings';
+import { useSaveSettings, type SettingsEntry } from '../hooks/useSaveSettings';
 import { diffPatch } from '../utils/diffPatch';
 import { UsageMeters } from './UsageMeters';
 
@@ -40,10 +40,7 @@ import { REPO_MODE_LABEL } from '@/lib/labels';
 import type { RepoSettingsData } from '@/lib/types';
 import { notifyApiError } from '@/lib/useApiErrorHandler';
 
-export interface SettingsEntry {
-  data: RepoSettingsData;
-  etag: string | null;
-}
+export type { SettingsEntry };
 
 /**
  * The form is typed with the contract's Zod type: the generated OpenAPI types mark timestamps
@@ -90,10 +87,12 @@ export function SettingsForm({
 }: {
   repoId: string;
   entry: SettingsEntry;
-  canAdmin: boolean;
+  /** E06 `permissions.canAdmin`; undefined while it loads (read-only, no banner yet). */
+  canAdmin: boolean | undefined;
   /** E14 `gates.reason`, shown when enforced test selection is not available. */
   gateReason: string | null | undefined;
-  onReload: () => Promise<SettingsEntry | undefined>;
+  /** Refetches E15; `error` when that failed. */
+  onReload: () => Promise<{ entry?: SettingsEntry; error?: unknown }>;
 }) {
   const id = useId();
   const save = useSaveSettings(repoId);
@@ -101,7 +100,9 @@ export function SettingsForm({
   const [forbidden, setForbidden] = useState(false);
   const [staleDialog, setStaleDialog] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const readOnly = !canAdmin || forbidden;
+  const readOnly = canAdmin !== true || forbidden;
+  const showReadOnlyBanner = canAdmin === false || forbidden;
+  const formRef = useRef<HTMLFormElement>(null);
 
   const form = useForm<RepoSettings>({
     resolver: zodResolver(RepoSettingsSchema),
@@ -135,7 +136,6 @@ export function SettingsForm({
   });
 
   const threshold = useWatch({ control, name: 'commentThreshold' });
-  const llmSummary = useWatch({ control, name: 'llmSummary' });
   const eligible = base.data.enforceTestSelectionEligible;
 
   const message = (path: Path): string | undefined => {
@@ -144,7 +144,7 @@ export function SettingsForm({
       | undefined;
     if (!e) return undefined;
     if (e.type === 'server') return e.message;
-    if (path === 'budget.llmTokensPerMonth' && llmSummary && e.message?.startsWith('llmSummary')) return LLM_NEEDS_TOKENS;
+    if (path === 'budget.llmTokensPerMonth' && e.message?.startsWith('llmSummary')) return LLM_NEEDS_TOKENS;
     return RANGE_MESSAGE[path] ?? e.message;
   };
   const described = (path: Path, help?: string) =>
@@ -152,13 +152,14 @@ export function SettingsForm({
   const errorText = (path: Path) => {
     const m = message(path);
     return m ? (
-      <p id={`${id}-${path}-error`} className="text-destructive text-sm">
+      <p id={`${id}-${path}-error`} className="text-destructive text-sm" aria-live="polite">
         {m}
       </p>
     ) : null;
   };
 
-  const onSubmit = handleSubmit(async (values) => {
+  const onSubmit = handleSubmit(
+    async (values) => {
     setFormError(null);
     const patch = diffPatch(base.data, values);
     if (!patch) return;
@@ -175,46 +176,76 @@ export function SettingsForm({
       if (!isApiError(error)) return notifyApiError(error);
       switch (error.code) {
         case 'gate_not_met':
-          setError('enforceTestSelection', { type: 'server', message: error.detail });
+          setError('enforceTestSelection', { type: 'server', message: error.detail }, { shouldFocus: true });
           return;
         case 'precondition_failed':
           setStaleDialog(true);
           return;
         case 'validation_failed': {
           const unmapped: string[] = [];
+          let focused = false;
           for (const fe of error.errors ?? []) {
             if ((WRITABLE as readonly string[]).includes(fe.path)) {
-              setError(fe.path as Path, { type: 'server', message: fe.message });
+              setError(fe.path as Path, { type: 'server', message: fe.message }, { shouldFocus: !focused });
+              focused = true;
             } else unmapped.push(fe.message);
           }
           if (unmapped.length > 0 || !error.errors?.length) setFormError(unmapped.join(' ') || error.detail);
           return;
         }
         case 'forbidden':
+          // The edits were not saved: show the stored settings, locked.
+          reset(asSettings(base.data));
           setForbidden(true);
           return;
         default:
           notifyApiError(error);
       }
     }
-  });
+    },
+    (invalid) => {
+      // A rule failing on a field the form does not show (read-only data from E15) would block Save
+      // silently; say so instead.
+      const shown = (path: string) => WRITABLE.some((w) => w === path || w.startsWith(`${path}.`));
+      if (Object.keys(invalid).some((k) => !shown(k)))
+        setFormError('These settings could not be checked. Reload the page and try again.');
+    },
+  );
 
   const reload = async () => {
+    const { entry: fresh, error } = await onReload();
+    if (!fresh || error) {
+      notifyApiError(error); // keep the dialog open; the edits stay until a reload works
+      return;
+    }
     setStaleDialog(false);
-    const fresh = await onReload();
-    if (fresh) setBase(fresh);
+    setBase(fresh);
+  };
+
+  // Discard goes to the newest settings seen, not an older base kept while editing (its ETag would
+  // make the next save fail with 412).
+  const discard = () => {
+    if (seen !== base) setBase(seen);
+    else reset(asSettings(base.data));
   };
 
   return (
     <div className="space-y-6">
-      {readOnly && (
+      {showReadOnlyBanner && (
         <Alert>
           <Lock aria-hidden="true" />
           <AlertDescription>Only repo admins and maintainers can change settings.</AlertDescription>
         </Alert>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <form noValidate onSubmit={(e) => void onSubmit(e)} aria-label="Repository settings">
+        <form
+          ref={formRef}
+          tabIndex={-1}
+          noValidate
+          onSubmit={(e) => void onSubmit(e)}
+          aria-label="Repository settings"
+          className="outline-none"
+        >
           <fieldset disabled={readOnly} className="space-y-6 rounded-lg border p-4">
             <legend className="sr-only">Repository settings{readOnly ? ' (read-only)' : ''}</legend>
 
@@ -256,6 +287,8 @@ export function SettingsForm({
                     <input
                       type="range"
                       aria-label="Comment threshold slider"
+                      aria-invalid={message('commentThreshold') ? true : undefined}
+                      aria-describedby={described('commentThreshold', `${id}-threshold-help`)}
                       min={L.commentThreshold.min}
                       max={L.commentThreshold.max}
                       step={1}
@@ -265,6 +298,7 @@ export function SettingsForm({
                       className="accent-foreground w-48"
                     />
                     <Input
+                      ref={field.ref}
                       id={`${id}-threshold`}
                       type="number"
                       inputMode="numeric"
@@ -295,6 +329,7 @@ export function SettingsForm({
                   name="enforceTestSelection"
                   render={({ field }) => (
                     <Switch
+                      ref={field.ref}
                       id={`${id}-enforce`}
                       checked={field.value}
                       onCheckedChange={field.onChange}
@@ -328,6 +363,7 @@ export function SettingsForm({
                   name="llmSummary"
                   render={({ field }) => (
                     <Switch
+                      ref={field.ref}
                       id={`${id}-llm`}
                       checked={field.value}
                       onCheckedChange={(v) => {
@@ -335,7 +371,8 @@ export function SettingsForm({
                         void form.trigger('budget.llmTokensPerMonth');
                       }}
                       disabled={readOnly}
-                      aria-describedby={`${id}-llm-help`}
+                      aria-invalid={message('llmSummary') ? true : undefined}
+                      aria-describedby={described('llmSummary', `${id}-llm-help`)}
                     />
                   )}
                 />
@@ -393,7 +430,7 @@ export function SettingsForm({
               </p>
               {!readOnly && (
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" disabled={!isDirty || isSubmitting} onClick={() => reset(asSettings(base.data))}>
+                  <Button type="button" variant="outline" disabled={!isDirty || isSubmitting} onClick={discard}>
                     Discard
                   </Button>
                   <Button type="submit" disabled={!isDirty || isSubmitting}>
@@ -408,7 +445,13 @@ export function SettingsForm({
       </div>
 
       <AlertDialog open={staleDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            // Save is disabled again after a reload; put focus on the form instead of the page.
+            e.preventDefault();
+            formRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Settings changed</AlertDialogTitle>
             <AlertDialogDescription>

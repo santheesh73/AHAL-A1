@@ -66,6 +66,9 @@ describe('Mark as wrong (DismissDialog → E12) and Undo (E13)', () => {
     ]);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as wrong' }));
     expect(await within(dialog).findByText('Choose a reason.')).toBeInTheDocument();
+    const radios = within(dialog).getAllByRole('radio');
+    expect(radios[0]).toHaveFocus();
+    expect(within(dialog).getByRole('radiogroup')).toHaveAccessibleDescription('Choose a reason.');
   });
 
   it('sends the reason, marks the row optimistically and moves focus to Undo', async () => {
@@ -141,5 +144,22 @@ describe('Mark as wrong (DismissDialog → E12) and Undo (E13)', () => {
     );
     expect(await screen.findByText('Undo window has passed')).toBeInTheDocument();
     expect(await screen.findByText('Marked wrong · Test-only change')).toBeInTheDocument();
+  });
+
+  it('Undo of a dismissal that is gone (404) leaves the item cleared', async () => {
+    const items = high.body.items.map((it, i) =>
+      i === 0 ? { ...it, dismissed: { dismissalId: 'dis_01JDA1PB01', reason: 'test_only' } } : it,
+    );
+    server.use(
+      http.get(`${apiBaseUrl}/predictions/${ID}`, () => HttpResponse.json({ ...high.body, items })),
+      http.delete(`${apiBaseUrl}/dismissals/dis_01JDA1PB01`, () => problem(404, 'not_found')),
+    );
+    renderReport();
+    await frameReady();
+    await userEvent.click(
+      await screen.findByRole('button', { name: `Undo marking ${firstLabel} as wrong` }, { timeout: 3000 }),
+    );
+    expect(await markButton()).toBeInTheDocument();
+    expect(screen.queryByText('Marked wrong · Test-only change')).not.toBeInTheDocument();
   });
 });

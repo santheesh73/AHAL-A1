@@ -91,7 +91,7 @@ export function DismissDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <fieldset className="space-y-2" aria-describedby={errors.reason ? `${id}-reason-error` : undefined}>
+          <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Reason</legend>
             <Controller
               control={control}
@@ -101,11 +101,13 @@ export function DismissDialog({
                   value={field.value ?? ''}
                   onValueChange={(v) => field.onChange(v)}
                   aria-invalid={errors.reason ? true : undefined}
+                  aria-describedby={errors.reason ? `${id}-reason-error` : undefined}
                   className="gap-2"
                 >
-                  {DismissalReasonSchema.options.map((r) => (
+                  {DismissalReasonSchema.options.map((r, i) => (
                     <div key={r} className="flex items-center gap-2">
-                      <RadioGroupItem value={r} id={`${id}-${r}`} />
+                      {/* The first radio takes the ref so a failed submit focuses the group. */}
+                      <RadioGroupItem ref={i === 0 ? field.ref : undefined} value={r} id={`${id}-${r}`} />
                       <Label htmlFor={`${id}-${r}`} className="font-normal">
                         {DISMISSAL_REASON_LABEL[r]}
                       </Label>
@@ -115,7 +117,7 @@ export function DismissDialog({
               )}
             />
             {errors.reason && (
-              <p id={`${id}-reason-error`} className="text-destructive text-sm">
+              <p id={`${id}-reason-error`} className="text-destructive text-sm" aria-live="polite">
                 Choose a reason.
               </p>
             )}

@@ -6,7 +6,8 @@ import { api, callWithEtag, csrfToken } from '@/lib/api';
 import { queryKeys } from '@/lib/query';
 import type { RepoSettingsData as RepoSettings } from '@/lib/types';
 
-interface SettingsEntry {
+/** E15/E16 data with the response's ETag (a client wrapper, not an API type). */
+export interface SettingsEntry {
   data: RepoSettings;
   etag: string | null;
 }
@@ -16,9 +17,9 @@ export interface SaveSettingsInput {
   /**
    * ETag of the E15 response the form was built from, not the cache's current one: a background
    * refetch may have moved the cache to someone else's save, and sending that ETag would overwrite it
-   * without the 412 the API uses to report the conflict.
+   * without the 412 the API uses to report the conflict. `null` (no ETag on E15) sends no If-Match.
    */
-  etag: string;
+  etag: string | null;
 }
 
 /**
@@ -33,7 +34,7 @@ export function useSaveSettings(repoId: string) {
         api.PATCH('/repos/{repoId}/settings', {
           params: {
             path: { repoId },
-            header: { 'x-csrf-token': csrfToken(), 'if-match': etag },
+            header: { 'x-csrf-token': csrfToken(), ...(etag ? { 'if-match': etag } : {}) },
           },
           body: patch,
         }),

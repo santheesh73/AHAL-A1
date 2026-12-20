@@ -65,8 +65,14 @@ export function ItemDismissal({ predictionId, item }: { predictionId: string; it
           type="button"
           variant="outline"
           size="sm"
+          // While E13 is in flight the item may come back dismissed; a second dismissal would race it.
+          aria-disabled={undo.isPending}
           aria-label={`Mark as wrong: ${label}`}
-          onClick={() => setOpen(true)}
+          className="aria-disabled:opacity-50"
+          onClick={() => {
+            if (undo.isPending) return;
+            setOpen(true);
+          }}
         >
           Mark as wrong
         </Button>

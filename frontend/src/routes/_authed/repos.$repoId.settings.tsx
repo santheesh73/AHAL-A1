@@ -21,7 +21,7 @@ function SettingsPage() {
   const repo = useRepo(repoId);
   // E14 gives the reason when enforced test selection is not available yet.
   const accuracy = useAccuracy(repoId);
-  const canAdmin = repo.data?.permissions.canAdmin ?? false;
+  const canAdmin = repo.data?.permissions.canAdmin;
 
   return (
     <div className="space-y-6">
@@ -33,7 +33,10 @@ function SettingsPage() {
             entry={entry}
             canAdmin={canAdmin}
             gateReason={accuracy.data?.gates.reason}
-            onReload={async () => (await settings.refetch()).data}
+            onReload={async () => {
+              const r = await settings.refetch();
+              return r.isError ? { error: r.error } : { entry: r.data };
+            }}
           />
         )}
       </QueryView>

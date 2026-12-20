@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 
 import { api, call, csrfToken } from '@/lib/api';
+import { isApiError } from '@/lib/errors';
 import { queryKeys } from '@/lib/query';
 import type { PredictionReportData as PredictionReport } from '@/lib/types';
 import { notifyApiError } from '@/lib/useApiErrorHandler';
@@ -14,7 +15,7 @@ export interface UndoDismissalVars {
 }
 
 /**
- * E13. Optimistic: clears `item.dismissed`. On any error the dismissal is restored; `410` toasts
+ * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; on any other error the dismissal is restored; `410` toasts
  * "Undo window has passed" (via notifyApiError).
  */
 export function useUndoDismissal(predictionId: string) {
@@ -34,6 +35,11 @@ export function useUndoDismissal(predictionId: string) {
       return { previous };
     },
     onError: (error, { itemId }, context) => {
+      // 404: the dismissal no longer exists, so the item is not dismissed; keep it cleared.
+      if (isApiError(error) && error.code === 'not_found') {
+        notifyApiError(error);
+        return;
+      }
       if (context?.previous !== undefined) {
         const previous = context.previous;
         queryClient.setQueryData<PredictionReport>(key, (r) =>

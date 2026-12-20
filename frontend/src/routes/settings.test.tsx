@@ -26,9 +26,10 @@ const problem = (status: number, code: string, extra: Record<string, unknown> = 
   );
 
 function renderSettings() {
-  const router = createAppRouter(testQueryClient(), createMemoryHistory({ initialEntries: [`/repos/${REPO}/settings`] }));
+  const queryClient = testQueryClient();
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [`/repos/${REPO}/settings`] }));
   render(<RouterProvider router={router} />);
-  return router;
+  return { router, queryClient };
 }
 
 /** PATCH bodies and If-Match headers. */
@@ -150,6 +151,64 @@ describe('S9 settings', () => {
     expect(save()).toBeDisabled();
   });
 
+  it('Discard after a background refetch shows the newer settings and saves with their ETag', async () => {
+    let version = 3;
+    server.use(
+      http.get(url, () =>
+        HttpResponse.json(
+          { ...settings.body, commentThreshold: version === 3 ? 30 : 45 },
+          { headers: { ETag: `"settings-${REPO}-v${version}"` } },
+        ),
+      ),
+    );
+    const calls = patchLog();
+    const { queryClient } = renderSettings();
+    await form();
+    setNumber(threshold(), '60');
+    version = 4;
+    await queryClient.refetchQueries();
+    // The edit is kept while the refetch lands.
+    expect(threshold()).toHaveValue(60);
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(threshold()).toHaveValue(45));
+    setNumber(threshold(), '50');
+    await userEvent.click(save());
+    await waitFor(() => expect(calls).toEqual([{ body: { commentThreshold: 50 }, ifMatch: `"settings-${REPO}-v4"` }]));
+  });
+
+  it('sends no If-Match when E15 had no ETag', async () => {
+    server.use(http.get(url, () => HttpResponse.json(settings.body)));
+    const calls = patchLog();
+    renderSettings();
+    await form();
+    setNumber(threshold(), '35');
+    await userEvent.click(save());
+    await waitFor(() => expect(calls).toEqual([{ body: { commentThreshold: 35 }, ifMatch: null }]));
+  });
+
+  it('a failed Reload keeps the 412 dialog open and the edits', async () => {
+    let failGet = false;
+    server.use(
+      http.get(url, () =>
+        failGet ? problem(500, 'internal') : HttpResponse.json(settings.body, { headers: { ETag: ETAG } }),
+      ),
+      http.patch(url, () => {
+        failGet = true;
+        return problem(412, 'precondition_failed');
+      }),
+    );
+    renderSettings();
+    await form();
+    setNumber(threshold(), '60');
+    await userEvent.click(save());
+    const dialog = await screen.findByRole('alertdialog', { name: 'Settings changed' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByText(/Something went wrong|internal/i)).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Settings changed' })).toBeInTheDocument();
+    // The modal hides the form from the accessibility tree; the edit is still there behind it.
+    expect(screen.getByRole('spinbutton', { name: 'Comment threshold', hidden: true })).toHaveValue(60);
+  });
+
   it('422 maps errors[].path to the field', async () => {
     server.use(http.patch(url, () => HttpResponse.json(invalid.body, { status: 422 })));
     renderSettings();
@@ -169,6 +228,8 @@ describe('S9 settings', () => {
     expect(await screen.findByText('Only repo admins and maintainers can change settings.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(threshold()).toBeDisabled();
+    // The unsaved edit is not left on screen as if it were stored.
+    expect(threshold()).toHaveValue(30);
   });
 
   it('non-admins get a read-only form', async () => {
@@ -200,7 +261,7 @@ describe('S9 settings', () => {
   });
 
   it('asks before leaving with unsaved changes', async () => {
-    const router = renderSettings();
+    const { router } = renderSettings();
     await form();
     setNumber(threshold(), '50');
     await userEvent.click(screen.getAllByRole('link', { name: 'Pull requests' })[0]!);

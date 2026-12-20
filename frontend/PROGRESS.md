@@ -302,3 +302,48 @@ Gates: lint, typecheck clean; Vitest 207; Playwright 123; `pnpm depcruise` clean
 
 ## Next
 MODE one-milestone · START F4 · GIT local-commits
+
+---
+
+# F4 · Feedback + settings (S9, DismissDialog, §5.4) — report
+
+Branch `claude/nifty-cray-86ht1u`. Commits: DismissDialog + Mark as wrong; S9 settings form, save, error paths, unsaved guard; F4 states/e2e/axe/screenshots; review fixes + this report.
+
+## Acceptance evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| E12 every state (`created`, `conflict`, errors) | `dismiss.test.tsx`: reason body sent, optimistic "Marked wrong · reason", focus to Undo, toast with Undo; 409 keeps it dismissed under `existingDismissalId` and Undo deletes that one; 500 rolls back with focus on Mark as wrong. e2e keyboard-only mark → Undo |
+| E13 every state | Undo clears optimistically; 410 restores the mark and toasts "Undo window has passed"; 404 keeps it cleared (the dismissal is gone); Mark as wrong is `aria-disabled` while E13 is in flight |
+| DismissDialog rules | reasons in contract order and required (focus to the first radio, error described on the group); note required for Other, 1–500 chars, counter "n / 500", trimmed note sent. Form schema pipes into `CreateDismissalRequestSchema` |
+| E15 every state (`default`, `non-admin`) | `settings.test.tsx`: values, threshold preview, usage meters, last-updated line; non-admin read-only (fieldset disabled, banner, no Save/Discard); `enforceTestSelectionEligible: false` disables the switch with the E14 reason and a link to Accuracy |
+| E16 every state incl. `gate-not-met` | 409 `gate_not_met` → server detail inline on the switch, focused, `aria-invalid`; 412 → "Settings changed" dialog, Reload loads the other change (a failed reload keeps the dialog and the edits); 422 maps `errors[].path` to fields (unknown paths → form alert); 403 resets to the stored values and goes read-only |
+| Saving sends only changed fields + If-Match | `diffPatch.test.ts`; request log in Vitest and e2e: `{commentThreshold:45}` with `If-Match: "settings-repo_01JD8Y6Q3W-v3"`; budget with only its changed key; no If-Match when E15 had no ETag; Discard after a background refetch shows the newer values and saves with their ETag |
+| Optimistic updates roll back on error | E12 500 rollback, E13 410 restore (Vitest) |
+| Unsaved-changes guard | TanStack Router `useBlocker` + AlertDialog "Discard unsaved changes?" [Stay] [Discard changes]; `beforeunload` while dirty (Vitest + e2e) |
+| States | smoke + axe 0 violations, light and dark: settings, settings-not-eligible, -dirty, -invalid, -gate-not-met, -unsaved-dialog, -500, dismiss-dialog, prediction-dismissed |
+
+Gates: lint, typecheck clean; Vitest 233 (38 files); Playwright 142 + 1 (the F3 500-node timing test failed once under 4 workers at full load, then passed 3/3 alone at 5.5–6.8 s wall time per test); `pnpm depcruise` clean (574 modules). Initial JS 205.6 KB gzip (budget 250); settings route chunk 6.9 KB gzip. Screenshots `e2e/screenshots/F4/` (36, reviewed).
+
+## Independent review: fixed
+- Discard after a background refetch reset to the old base and ETag (next save → false 412) → Discard moves to the newest settings seen.
+- A missing ETag was sent as `If-Match: ""` → no header when E15 has none.
+- Server and field errors were not announced or focused → `setError(…, { shouldFocus })`, field refs on the threshold input and switches, errors in `aria-live` text; DismissDialog describes the error on the radio group and focuses its first radio.
+- 403 left the unsaved edits on a read-only form → resets to the stored values first.
+- Mark as wrong could race an in-flight Undo → `aria-disabled` while E13 runs.
+- Undo 404 restored a dismissal that no longer exists → stays cleared.
+- A failed Reload in the 412 dialog silently reset the form → keeps the dialog open, toasts the error; after a successful reload focus goes to the form.
+- LLM summary switch had no error description → `aria-invalid` + described by its error and help; slider carries the same invalid/description as the number input.
+- Nits: token-budget copy chosen from the error, not the toggle; an error on a field the form does not show sets a form alert instead of a silent no-op; read-only (no banner) while E06 loads; `SettingsEntry` declared once.
+
+## Deviations (agreed / known)
+- No E16 412, E13 410 or E06 non-admin fixtures: covered by test overrides; already requested (docs/agents/api-requests.md rows 13 and 15), so no new rows.
+- F2/F3 screenshots were not regenerated, although the Affected table now always has the Actions column (Mark as wrong).
+- Read-only uses `<fieldset disabled>` (controls are skipped by Tab); the banner and an sr-only legend say why.
+- Character counter counts the trimmed note (what is sent).
+
+## Known gaps
+- The 500-node timing test is sensitive to CPU load when run with 4 workers in this container.
+
+## Next
+MODE one-milestone · START F5 · GIT local-commits
