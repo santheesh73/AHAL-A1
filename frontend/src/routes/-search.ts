@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  GraphNodeIdSchema,
   GraphQuerySchema,
   ListPullRequestsQuerySchema,
   ListReposQuerySchema,
@@ -49,4 +50,8 @@ export const predictionSearch = z.object({
   depth: GraphQuerySchema.shape.depth.catch(6),
   source: GraphQuerySchema.shape.source.catch(undefined),
   view: z.enum(['graph', 'list']).default('graph').catch('graph'),
+  /** Selected graph node (S7); kept while it exists after a refetch. */
+  node: GraphNodeIdSchema.optional().catch(undefined),
+  /** Graph search (highlights matching nodes). */
+  q: z.string().min(1).max(200).optional().catch(undefined),
 });

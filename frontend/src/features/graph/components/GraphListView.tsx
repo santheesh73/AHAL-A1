@@ -1,0 +1,125 @@
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { FileLink } from '@/components/common/FileLink';
+import { SourceTag } from '@/components/common/SourceTag';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ITEM_KIND_LABEL } from '@/lib/labels';
+import type { Schemas } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+type Graph = Schemas['GraphResponse'];
+type Node = Graph['nodes'][number];
+type SortKey = 'label' | 'kind' | 'depth' | 'source';
+
+const COLUMNS: { key: SortKey; label: string }[] = [
+  { key: 'label', label: 'Node' },
+  { key: 'kind', label: 'Kind' },
+  { key: 'depth', label: 'Depth' },
+  { key: 'source', label: 'Source' },
+];
+
+/**
+ * S7 List view: the same nodes as the canvas, as a sortable table. The screen-reader and keyboard
+ * path; API order until a column is sorted.
+ */
+export function GraphListView({
+  graph,
+  selected,
+  matches,
+  onSelect,
+}: {
+  graph: Graph;
+  selected: string | undefined;
+  matches: ReadonlySet<string> | null;
+  onSelect: (id: string) => void;
+}) {
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
+  const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
+  // Parents: nodes that depend on this one (edges run dependent → dependency).
+  const parents = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const e of graph.edges) {
+      const p = byId.get(e.source);
+      if (!p || !byId.has(e.target)) continue;
+      m.set(e.target, [...(m.get(e.target) ?? []), p.label]);
+    }
+    return m;
+  }, [graph, byId]);
+
+  const rows = useMemo(() => {
+    const list = matches ? graph.nodes.filter((n) => matches.has(n.id)) : graph.nodes;
+    if (!sort) return list;
+    const value = (n: Node) => (sort.key === 'kind' ? ITEM_KIND_LABEL[n.kind] : n[sort.key]);
+    return [...list].sort((a, b) => {
+      const va = value(a);
+      const vb = value(b);
+      const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb));
+      return sort.dir === 'asc' ? c : -c;
+    });
+  }, [graph, matches, sort]);
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+
+  return (
+    <Table aria-label="Graph nodes">
+      <TableHeader>
+        <TableRow>
+          {COLUMNS.map((c) => {
+            const active = sort?.key === c.key;
+            return (
+              <TableHead
+                key={c.key}
+                aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+              >
+                <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1">
+                  {c.label}
+                  {active &&
+                    (sort.dir === 'asc' ? (
+                      <ArrowUp aria-hidden="true" className="size-3.5" />
+                    ) : (
+                      <ArrowDown aria-hidden="true" className="size-3.5" />
+                    ))}
+                </button>
+              </TableHead>
+            );
+          })}
+          <TableHead>File</TableHead>
+          <TableHead>Parents</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((n) => {
+          const isSelected = n.id === selected;
+          return (
+            <TableRow key={n.id} data-state={isSelected ? 'selected' : undefined}>
+              <TableCell>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelect(n.id)}
+                  className={cn('text-left font-medium hover:underline', n.isChanged && 'text-changed')}
+                >
+                  {n.label}
+                  {n.isChanged && <span className="text-muted-foreground ml-1 text-xs font-normal">(changed)</span>}
+                </button>
+              </TableCell>
+              <TableCell>{ITEM_KIND_LABEL[n.kind]}</TableCell>
+              <TableCell className="tabular-nums">{n.depth}</TableCell>
+              <TableCell>
+                <SourceTag source={n.source} />
+              </TableCell>
+              <TableCell className="max-w-64">
+                <FileLink target={n.ref} />
+              </TableCell>
+              <TableCell className="text-muted-foreground max-w-64 text-xs whitespace-normal">
+                {(parents.get(n.id) ?? []).join(', ') || '—'}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}

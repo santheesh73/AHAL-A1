@@ -1,14 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { lazy, Suspense } from 'react';
+import { useCallback } from 'react';
 
 import { PREDICTION_TABS, type PredictionTab, predictionSearch } from '../-search';
 import { RepoFrame } from '../-shell/RepoFrame';
 
-import { ErrorState } from '@/components/common/ErrorState';
 import { QueryView } from '@/components/common/QueryView';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useGraph } from '@/features/graph/hooks/useGraph';
+import { GraphTab, type GraphTabParams } from '@/features/graph/components/GraphTab';
 import { AffectedTable } from '@/features/predictions/components/AffectedTable';
 import { ReportHeader } from '@/features/predictions/components/ReportHeader';
 import { RiskPanel } from '@/features/predictions/components/RiskPanel';
@@ -22,10 +20,6 @@ import { useRepo } from '@/features/repos/hooks/useRepo';
 import { formatCount } from '@/lib/format';
 import type { PredictionReportData } from '@/lib/types';
 
-
-const GraphCanvas = lazy(() =>
-  import('@/features/graph/components/GraphCanvas').then((m) => ({ default: m.GraphCanvas })),
-);
 
 export const Route = createFileRoute('/_authed/predictions/$predictionId')({
   validateSearch: predictionSearch,
@@ -78,9 +72,14 @@ function PredictionPage() {
 }
 
 function Report({ report, repoName }: { report: PredictionReportData; repoName?: string }) {
-  const { tab, depth, source, view } = Route.useSearch();
+  const { tab, depth, source, view, node, q } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const graph = useGraph(report.id ?? '', { depth, source, limit: 500 }, tab === 'graph');
+  const graphParams = { depth, source, view, node, q };
+  const onGraphChange = useCallback(
+    (patch: Partial<GraphTabParams>) =>
+      void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true }),
+    [navigate],
+  );
   const { risk } = report;
 
   return (
@@ -132,17 +131,7 @@ function Report({ report, repoName }: { report: PredictionReportData; repoName?:
             </TabsContent>
 
             <TabsContent value="graph" className="pt-4">
-              {/* F3: GraphControls (depth, source, search, fit, zoom), NodeDetails, GraphListView. */}
-              <p className="text-muted-foreground mb-2 text-xs">
-                Depth {depth} · {source ?? 'all sources'} · {view === 'list' ? 'list view' : 'graph view'}
-              </p>
-              {graph.isError ? (
-                <ErrorState error={graph.error} onRetry={() => void graph.refetch()} />
-              ) : (
-                <Suspense fallback={<Skeleton className="h-[480px] w-full" />}>
-                  <GraphCanvas graph={graph.data} />
-                </Suspense>
-              )}
+              {tab === 'graph' && <GraphTab report={report} params={graphParams} onChange={onGraphChange} />}
             </TabsContent>
           </Tabs>
         </div>
