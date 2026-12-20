@@ -1,0 +1,107 @@
+import { Link } from '@tanstack/react-router';
+
+import { AnalysisStatusChip } from '@/components/common/AnalysisStatusChip';
+import { RelativeTime } from '@/components/common/RelativeTime';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { RiskCell } from '@/features/prs/components/RiskCell';
+import { isAnalysisInFlight } from '@/features/prs/hooks/usePrs';
+import { formatCount } from '@/lib/format';
+import type { Schemas } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+type Pr = Schemas['PullRequestSummary'];
+
+/**
+ * S4 table, rows in API order. Each row is a real link (stretched `::after` on the title link), so
+ * Ctrl/Cmd-click and middle-click open a new tab and there is no `<tr>` click handler. Counts fold
+ * under the title below 640 px so Risk and Status stay visible.
+ */
+export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
+  const inFlight = prs.filter(isAnalysisInFlight).length;
+  return (
+    <>
+      <p className="sr-only" aria-live="polite" role="status">
+        {inFlight > 0 ? `Analysing ${formatCount(inFlight)} pull ${inFlight === 1 ? 'request' : 'requests'}` : ''}
+      </p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Pull request</TableHead>
+            <TableHead>Risk</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">Affected</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">Tests</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">Gaps</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">Unresolved</TableHead>
+            <TableHead className="hidden sm:table-cell">Status</TableHead>
+            <TableHead className="hidden sm:table-cell">Updated</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {prs.map((pr) => {
+            const a = pr.latestAnalysis;
+            const gaps = a?.testGaps ?? 0;
+            return (
+              <TableRow key={pr.id} className="relative">
+                <TableCell className="max-w-md">
+                  <Link
+                    to="/repos/$repoId/prs/$prNumber"
+                    params={{ repoId, prNumber: pr.number }}
+                    className="block truncate font-medium hover:underline after:absolute after:inset-0"
+                  >
+                    #{pr.number} {pr.title}
+                  </Link>
+                  <span className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs">
+                    <img src={pr.author.avatarUrl} alt="" className="size-4 rounded-full" />
+                    {pr.author.login}
+                  </span>
+                  {/* Below 640 px the count, status and time columns fold into this cell. */}
+                  <span className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:hidden">
+                    {a && <AnalysisStatusChip status={a.status} />}
+                    {a && (
+                      <span>
+                        {formatCount(a.itemsTotal)} affected · {formatCount(a.testsSelected)} tests ·{' '}
+                        <span className={cn(gaps > 0 && 'text-status-warning font-medium')}>
+                          {formatCount(a.testGaps)} gaps
+                        </span>{' '}
+                        · {formatCount(a.unresolved)} unresolved
+                      </span>
+                    )}
+                    <RelativeTime iso={pr.updatedAt} />
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <span className="relative z-10 inline-flex">
+                    <RiskCell analysis={a} />
+                  </span>
+                </TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                  {formatCount(a?.itemsTotal)}
+                </TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                  {formatCount(a?.testsSelected)}
+                </TableCell>
+                <TableCell
+                  className={cn(
+                    'hidden text-right tabular-nums sm:table-cell',
+                    gaps > 0 && 'text-status-warning font-medium',
+                  )}
+                >
+                  {formatCount(a?.testGaps)}
+                </TableCell>
+                <TableCell className="hidden text-right tabular-nums sm:table-cell">
+                  {formatCount(a?.unresolved)}
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  {a ? <AnalysisStatusChip status={a.status} /> : '—'}
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  <RelativeTime iso={pr.updatedAt} />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </>
+  );
+}
