@@ -25,7 +25,7 @@ describe('OverviewCards', () => {
     expect(card('Dismissal rate').getByText('18%')).toBeInTheDocument();
     expect(card('Dismissal rate').getByText('Share of shown items marked wrong')).toBeInTheDocument();
     expect(card('CI minutes saved').getByText('30.7 h')).toBeInTheDocument();
-    expect(card('CI minutes saved').getByText(/34% less than running all tests \(estimated\)/)).toBeInTheDocument();
+    expect(card('CI minutes saved').getByText(/34% vs run-all \(estimated\)/)).toBeInTheDocument();
     expect(card('Accuracy').getByText('64% recall@25')).toBeInTheDocument();
     expect(card('Accuracy').getByRole('button', { name: 'uncalibrated' })).toBeInTheDocument();
     expect(card('Accuracy').getByRole('link', { name: 'View accuracy' })).toHaveAttribute(

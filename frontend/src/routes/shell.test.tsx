@@ -37,4 +37,15 @@ describe('shell', () => {
     expect(await screen.findByText('Indexing history, 42%', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(await screen.findByText('Still indexing history: numbers are partial.')).toBeInTheDocument();
   });
+
+  it('does not say "still indexing" when the history import failed', async () => {
+    server.use(
+      http.get(`${apiBaseUrl}/repos/${repo.body.id}`, () =>
+        HttpResponse.json({ ...repo.body, backfill: { ...repo.body.backfill, status: 'failed', progress: 0.3 } }),
+      ),
+    );
+    renderAt(`/repos/${repo.body.id}`);
+    expect(await screen.findByText('History import failed', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText('Still indexing history: numbers are partial.')).not.toBeInTheDocument();
+  });
 });

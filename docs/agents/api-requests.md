@@ -14,6 +14,7 @@ Claude Code reviews this table weekly and turns accepted requests into contract 
 | 2026-12-19 | Claude Code (frontend) | Mock fixtures E09 `running` / `failed`, E13 `expired`, E16 `conflict` | Listed as states in FRONTEND-KICKOFF-CC but missing from `shared/contracts/mocks`; their UI paths are tested with test-only MSW overrides. | PR detail (F2), prediction (F3), settings (F4) | requested |
 | 2026-12-19 | Claude Code (frontend) | Shared error fixtures `mocks/errors/409`, `410`, `412`, `503` | Dismiss conflict (409), undo window passed (410), settings ETag mismatch (412) and maintenance (503) have UI handling but no fixture to switch to in the Mock panel. | Prediction (F3), settings (F4), all | requested |
 | 2026-12-19 | Claude Code (frontend) | `@ahal/contracts` subpath export `./schemas` (schemas, ids, endpoints without `openapi.ts`) | The root export re-exports `openapi.ts` (zod-to-openapi). Vite tree-shakes it out of the F0 bundle today (checked), but a schemas-only entry keeps that from depending on bundler behaviour. Low priority. | All | requested |
+| 2026-12-20 | Claude Code (frontend) | E04 mock fixture `multiple-installations` (2+ installations) | The repo-list installation filter and the top-bar switcher only render with more than one installation; no fixture has that, so they are covered by test overrides only, not by the Mock panel. | Repo list (F1) | requested |
 
 ## Infra requests (frontend → repo owners, F0)
 

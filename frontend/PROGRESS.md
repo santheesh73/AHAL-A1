@@ -172,3 +172,42 @@ sub-nav → tab bar < 1024 px, breadcrumbs, skip link.
 
 **F1 kickoff:** `MODE one-milestone · START F1 · GIT local-commits` — FRONTEND-KICKOFF-CC "F1 · Repos + overview" (S2 Repo list +
 Overview S3 bodies on the F0 shell; start from the "Carried to later milestones" list above).
+
+---
+
+# F1 · Repos + overview (S2, S3) — report
+
+Branch `claude/nifty-cray-86ht1u`. Commits: repo list, overview cards, lazy risk trend, header polish, F1 states/tests, review fixes.
+
+## Acceptance evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Every state of E04/E05/E06/E07 renders, incl. `error-404`/`error-500` | `e2e/routes.ts` F1 states (repos, backfilling, empty, low-history, backfill-failed, no-installations, 500, overview, overview-table, overview-backfilling, overview-no-data); axe 0 violations in light and dark; screenshots in `e2e/screenshots/F1/` (44, reviewed) |
+| Backfill progress updates by polling, no reload | `repos.list.test.tsx` (0.4 → 0.7 with fake timers, `POLL.repos`); e2e "E05 re-requested while backfilling" |
+| Null metrics never show `0`/`NaN` | `OverviewCards.test.tsx` per-null wording, no NaN, real zeros still render |
+| Search and installation filter survive a reload | e2e flow; `repos.list.test.tsx` URL read on load |
+| Changing the window refetches only E07 | `overview.test.tsx` (request log), e2e `?window=` flow |
+
+Gates: lint, typecheck clean; Vitest 147; Playwright 62; `pnpm depcruise` clean. Recharts chunk 121 KB gzip (lazy); main `index` chunk 69.8 KB gzip.
+
+## Independent review: fixed
+- Backfill banner said "Still indexing" for a failed import → now only while pending/running (test added).
+- Overview empty state hid the UNRESOLVED line → shown there too.
+- "Clear search" dropped `installationId` → keeps it.
+- Header backfill live region is always mounted.
+- CI card wording is now "{rate} vs run-all" (no composed sentence).
+
+## Known gaps / deviations
+- No E04 fixture with 2+ installations: filter is Vitest-only (API request filed).
+- No E06 `backfilling` fixture: banner is test-only (F0 request).
+- Static mocks cannot tick progress in the Mock panel.
+- Not unit-tested: search debounce, Load more, failed-status tooltip text (e2e/screenshots only).
+- At 375 px History and Last activity are folded under the repo name (columns hidden).
+- Stretched-link rows verified in Chromium only.
+
+## Open questions
+- Overview empty-state link `https://docs.ahal.dev/install` is in neither the spec nor the contract; confirm the URL.
+
+## Next
+MODE one-milestone · START F2 · GIT local-commits

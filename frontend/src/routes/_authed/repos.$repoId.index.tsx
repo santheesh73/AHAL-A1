@@ -15,7 +15,7 @@ import { RiskTrend } from '@/features/overview/components/RiskTrend';
 import { UnresolvedRate } from '@/features/overview/components/UnresolvedRate';
 import { overviewQueryOptions, useOverview } from '@/features/overview/hooks/useOverview';
 import { useRepo } from '@/features/repos/hooks/useRepo';
-
+import { isBackfilling } from '@/features/repos/hooks/useRepos';
 
 export const Route = createFileRoute('/_authed/repos/$repoId/')({
   validateSearch: overviewSearch,
@@ -33,7 +33,7 @@ function OverviewPage() {
   const navigate = Route.useNavigate();
   const overview = useOverview(repoId, window);
   const repo = useRepo(repoId);
-  const backfilling = repo.data && repo.data.backfill.status !== 'completed';
+  const backfilling = repo.data !== undefined && isBackfilling(repo.data);
 
   return (
     <div className="space-y-6">
@@ -54,19 +54,22 @@ function OverviewPage() {
       <QueryView query={overview}>
         {(data) =>
           data.predictions.total === 0 ? (
-            <EmptyState
-              icon={BarChart3}
-              title="No predictions yet"
-              description="AHAL shows numbers here once it has analysed pull requests in this window."
-              action={
-                <Button asChild variant="outline">
-                  <a href="https://docs.ahal.dev/install" target="_blank" rel="noreferrer">
-                    Read the install guide
-                    <span className="sr-only">(opens in a new tab)</span>
-                  </a>
-                </Button>
-              }
-            />
+            <div className="space-y-6">
+              <EmptyState
+                icon={BarChart3}
+                title="No predictions yet"
+                description="AHAL shows numbers here once it has analysed pull requests in this window."
+                action={
+                  <Button asChild variant="outline">
+                    <a href="https://docs.ahal.dev/install" target="_blank" rel="noreferrer">
+                      Read the install guide
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </Button>
+                }
+              />
+              <UnresolvedRate rate={data.unresolvedRate} />
+            </div>
           ) : (
             <div className="space-y-6">
               <OverviewCards overview={data} repoId={repoId} />

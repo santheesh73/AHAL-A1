@@ -147,7 +147,7 @@ function ReposPage() {
                 description={`Nothing matches “${search.q}”.`}
                 action={
                   <Button asChild variant="outline">
-                    <Link to="/repos" search={{}}>
+                    <Link to="/repos" search={(prev) => ({ ...prev, q: undefined })}>
                       Clear search
                     </Link>
                   </Button>

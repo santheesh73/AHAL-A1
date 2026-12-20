@@ -83,7 +83,7 @@ export function OverviewCards({ overview, repoId }: { overview: RepoOverviewData
           <>
             <Value>{formatMinutes(ciMinutesSaved.total)}</Value>
             <Note>
-              {formatRate(ciMinutesSaved.percentVsRunAll)} less than running all tests
+              {formatRate(ciMinutesSaved.percentVsRunAll)} vs run-all
               {!ciMinutesSaved.enforced && ' (estimated)'}
             </Note>
           </>
