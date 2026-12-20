@@ -11,6 +11,7 @@ import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { OverviewCards } from '@/features/overview/components/OverviewCards';
+import { RiskTrend } from '@/features/overview/components/RiskTrend';
 import { UnresolvedRate } from '@/features/overview/components/UnresolvedRate';
 import { overviewQueryOptions, useOverview } from '@/features/overview/hooks/useOverview';
 import { useRepo } from '@/features/repos/hooks/useRepo';
@@ -70,7 +71,7 @@ function OverviewPage() {
             <div className="space-y-6">
               <OverviewCards overview={data} repoId={repoId} />
               <UnresolvedRate rate={data.unresolvedRate} />
-              {/* Risk trend chart: next commit. */}
+              <RiskTrend rows={data.riskTrend} />
               <p className="text-sm">
                 <Link
                   to="/repos/$repoId/prs"
