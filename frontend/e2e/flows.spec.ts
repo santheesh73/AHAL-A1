@@ -138,3 +138,68 @@ test.describe('F1 · repo list and overview', () => {
     await expect(page.getByRole('button', { name: 'View as chart' })).toBeFocused();
   });
 });
+
+test.describe('F2 · PR list, PR detail and report', () => {
+  test('filters survive a reload and back/forward', async ({ page }) => {
+    await open(page, '/repos/' + REPO + '/prs');
+    const risk = page.getByRole('group', { name: 'Risk' });
+    await risk.getByRole('button', { name: 'High' }).click();
+    await expect(page).toHaveURL(/band=high/);
+    await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'Highest risk' }).click();
+    await expect(page).toHaveURL(/sort=risk/);
+    await page.reload();
+    await expect(page).toHaveURL(/band=high/);
+    await expect(page).toHaveURL(/sort=risk/);
+    await expect(risk.getByRole('button', { name: 'High' })).toHaveAttribute('aria-pressed', 'true');
+    await page.goBack();
+    await expect(page).not.toHaveURL(/sort=risk/);
+    await expect(page).toHaveURL(/band=high/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/band=/);
+  });
+
+  test('rows are real links: href set, click on empty space opens the PR', async ({ page }) => {
+    await open(page, '/repos/' + REPO + '/prs');
+    const first = page.locator('tbody tr').first().getByRole('link').first();
+    await expect(first).toHaveAttribute('href', new RegExp(`/repos/${REPO}/prs/\\d+`));
+    await page.locator('tbody tr').first().click({ position: { x: 4, y: 4 } });
+    await expect(page).toHaveURL(new RegExp(`/repos/${REPO}/prs/\\d+$`));
+  });
+
+  test('the PR list is requested again while a row is queued or running', async ({ page }) => {
+    const calls: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.endsWith(`/repos/${REPO}/prs`)) calls.push(r.url());
+    });
+    await open(page, '/repos/' + REPO + '/prs?state=all', 'E08:mixed-status');
+    const before = calls.length;
+    expect(before).toBeGreaterThan(0);
+    await expect.poll(() => calls.length, { timeout: 25_000 }).toBeGreaterThan(before);
+  });
+
+  test('evidence expands by keyboard and the tab survives a reload', async ({ page }) => {
+    await open(page, `/predictions/${PRED}`, 'E10:high');
+    const toggle = page.getByRole('button', { name: /Show evidence for/ }).first();
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('list', { name: 'Evidence path' })).toBeVisible();
+    await page.getByRole('tab', { name: /^Tests/ }).click();
+    await expect(page).toHaveURL(/tab=tests/);
+    await page.reload();
+    await expect(page.getByRole('tab', { name: /^Tests/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('copy button copies the exact command and announces it', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page, `/predictions/${PRED}?tab=tests`, 'E10:high');
+    const command = await page.locator('code').first().innerText();
+    await page.getByRole('button', { name: /Copy command/ }).click();
+    await expect(page.getByText('Copied')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+  });
+
+  test('Unresolved shows its count in the tab label even at 0', async ({ page }) => {
+    await open(page, `/predictions/${PRED}`, 'E10:zero-unresolved');
+    await expect(page.getByRole('tab', { name: 'Unresolved (0)' })).toBeVisible();
+  });
+});

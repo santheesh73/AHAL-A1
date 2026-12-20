@@ -13,8 +13,8 @@ type Pr = Schemas['PullRequestSummary'];
 
 /**
  * S4 table, rows in API order. Each row is a real link (stretched `::after` on the title link), so
- * Ctrl/Cmd-click and middle-click open a new tab and there is no `<tr>` click handler. Counts fold
- * under the title below 640 px so Risk and Status stay visible.
+ * Ctrl/Cmd-click and middle-click open a new tab and there is no `<tr>` click handler. Below 640 px the
+ * Risk cell and the counts fold under the title so the title stays readable.
  */
 export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
   const inFlight = prs.filter(isAnalysisInFlight).length;
@@ -27,7 +27,7 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
         <TableHeader>
           <TableRow>
             <TableHead>Pull request</TableHead>
-            <TableHead>Risk</TableHead>
+            <TableHead className="hidden sm:table-cell">Risk</TableHead>
             <TableHead className="hidden text-right sm:table-cell">Affected</TableHead>
             <TableHead className="hidden text-right sm:table-cell">Tests</TableHead>
             <TableHead className="hidden text-right sm:table-cell">Gaps</TableHead>
@@ -42,11 +42,11 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
             const gaps = a?.testGaps ?? 0;
             return (
               <TableRow key={pr.id} className="relative">
-                <TableCell className="max-w-md">
+                <TableCell className="w-full max-w-0 sm:w-auto sm:max-w-[15rem]">
                   <Link
                     to="/repos/$repoId/prs/$prNumber"
                     params={{ repoId, prNumber: pr.number }}
-                    className="block truncate font-medium hover:underline after:absolute after:inset-0"
+                    className="line-clamp-2 font-medium hover:underline after:absolute after:inset-0 sm:block sm:truncate"
                   >
                     #{pr.number} {pr.title}
                   </Link>
@@ -54,22 +54,24 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
                     <img src={pr.author.avatarUrl} alt="" className="size-4 rounded-full" />
                     {pr.author.login}
                   </span>
-                  {/* Below 640 px the count, status and time columns fold into this cell. */}
+                  {/* Below 640 px the risk, counts and time fold into this cell. */}
                   <span className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:hidden">
-                    {a && <AnalysisStatusChip status={a.status} />}
+                    <span className="relative z-10">
+                      <RiskCell analysis={a} />
+                    </span>
                     {a && (
                       <span>
-                        {formatCount(a.itemsTotal)} affected · {formatCount(a.testsSelected)} tests ·{' '}
+                        Affected {formatCount(a.itemsTotal)} · Tests {formatCount(a.testsSelected)} ·{' '}
                         <span className={cn(gaps > 0 && 'text-status-warning font-medium')}>
-                          {formatCount(a.testGaps)} gaps
+                          Gaps {formatCount(a.testGaps)}
                         </span>{' '}
-                        · {formatCount(a.unresolved)} unresolved
+                        · Unresolved {formatCount(a.unresolved)}
                       </span>
                     )}
                     <RelativeTime iso={pr.updatedAt} />
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden sm:table-cell">
                   <span className="relative z-10 inline-flex">
                     <RiskCell analysis={a} />
                   </span>

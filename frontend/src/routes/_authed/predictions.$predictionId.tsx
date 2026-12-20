@@ -90,7 +90,9 @@ function Report({ report, repoName }: { report: PredictionReportData; repoName?:
       <WarningsBanner report={report} />
 
       <div className="grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <RiskPanel risk={risk} />
+        <div className="self-start">
+          <RiskPanel risk={risk} />
+        </div>
 
         <div className="min-w-0 space-y-6">
           <SummaryCard summary={report.summary} />

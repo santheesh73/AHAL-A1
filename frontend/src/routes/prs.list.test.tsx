@@ -111,7 +111,7 @@ describe('S4 polling', () => {
     expect(within(table).getAllByText('Queued').length).toBeGreaterThan(0);
 
     await vi.advanceTimersByTimeAsync(POLL.prs + 500);
-    expect(await screen.findByText('41', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect((await screen.findAllByText('41', {}, { timeout: 3000 })).length).toBeGreaterThan(0);
     expect(within(screen.getByRole('table')).queryByText('Queued')).not.toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
   });

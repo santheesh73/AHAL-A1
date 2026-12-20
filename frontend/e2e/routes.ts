@@ -8,7 +8,7 @@ export interface RouteState {
   path: string;
   mock?: string;
   /** Milestone whose screens this state belongs to (screenshots go to e2e/screenshots/<milestone>/). */
-  milestone?: 'F1';
+  milestone?: 'F1' | 'F2';
   /** Extra steps after the page settles (for example opening a toggle). */
   after?: (page: Page) => Promise<void>;
 }
@@ -35,11 +35,48 @@ export const ROUTES: RouteState[] = [
   },
   { name: 'overview-backfilling', path: `/repos/${REPO}`, mock: 'E07:backfilling', milestone: 'F1' },
   { name: 'overview-no-data', path: `/repos/${REPO}`, mock: 'E07:no-data', milestone: 'F1' },
-  { name: 'prs', path: `/repos/${REPO}/prs`, mock: 'E08:mixed-status' },
-  { name: 'prs-empty', path: `/repos/${REPO}/prs`, mock: 'E08:empty' },
-  { name: 'pr', path: `/repos/${REPO}/prs/482` },
-  { name: 'prediction', path: `/predictions/${PRED}` },
-  { name: 'prediction-unresolved', path: `/predictions/${PRED}?tab=unresolved`, mock: 'E10:partial' },
+  { name: 'prs', path: `/repos/${REPO}/prs`, milestone: 'F2' },
+  { name: 'prs-mixed-status', path: `/repos/${REPO}/prs?state=all`, mock: 'E08:mixed-status', milestone: 'F2' },
+  { name: 'prs-empty', path: `/repos/${REPO}/prs`, mock: 'E08:empty', milestone: 'F2' },
+  {
+    name: 'prs-filtered',
+    path: `/repos/${REPO}/prs?state=all&band=high,medium&status=completed,partial&q=price&sort=risk`,
+    milestone: 'F2',
+  },
+  { name: 'prs-500', path: `/repos/${REPO}/prs`, mock: 'E08:error-500', milestone: 'F2' },
+  { name: 'pr', path: `/repos/${REPO}/prs/482`, milestone: 'F2' },
+  { name: 'pr-404', path: `/repos/${REPO}/prs/482`, mock: 'E09:error-404', milestone: 'F2' },
+  { name: 'pr-500', path: `/repos/${REPO}/prs/482`, mock: 'E09:error-500', milestone: 'F2' },
+  { name: 'prediction', path: `/predictions/${PRED}`, mock: 'E10:high', milestone: 'F2' },
+  ...(['medium', 'low', 'partial', 'over-budget', 'low-history', 'with-summary', 'zero-unresolved'] as const).map(
+    (state): RouteState => ({
+      name: `prediction-${state}`,
+      path: `/predictions/${PRED}`,
+      mock: `E10:${state}`,
+      milestone: 'F2',
+    }),
+  ),
+  {
+    name: 'prediction-evidence',
+    path: `/predictions/${PRED}`,
+    mock: 'E10:high',
+    milestone: 'F2',
+    after: async (page) => {
+      await page.getByRole('button', { name: /Show evidence for/ }).first().click();
+      await page.getByRole('list', { name: 'Evidence path' }).waitFor();
+    },
+  },
+  { name: 'prediction-tests', path: `/predictions/${PRED}?tab=tests`, mock: 'E10:high', milestone: 'F2' },
+  { name: 'prediction-gaps', path: `/predictions/${PRED}?tab=gaps`, mock: 'E10:high', milestone: 'F2' },
+  { name: 'prediction-unresolved', path: `/predictions/${PRED}?tab=unresolved`, mock: 'E10:partial', milestone: 'F2' },
+  {
+    name: 'prediction-unresolved-zero',
+    path: `/predictions/${PRED}?tab=unresolved`,
+    mock: 'E10:zero-unresolved',
+    milestone: 'F2',
+  },
+  { name: 'prediction-404', path: `/predictions/${PRED}`, mock: 'E10:error-404', milestone: 'F2' },
+  { name: 'prediction-500', path: `/predictions/${PRED}`, mock: 'E10:error-500', milestone: 'F2' },
   { name: 'prediction-graph', path: `/predictions/${PRED}?tab=graph` },
   { name: 'accuracy', path: `/repos/${REPO}/accuracy` },
   { name: 'accuracy-no-backtest', path: `/repos/${REPO}/accuracy`, mock: 'E14:no-backtest' },

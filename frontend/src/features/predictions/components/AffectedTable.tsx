@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 export function AffectedTable({ report }: { report: PredictionReportData }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const undo = useUndoDismissal(report.id ?? '');
+  // The Actions column appears once something can be undone; Mark as wrong arrives with F4.
+  const anyDismissed = report.items.some((i) => i.dismissed);
   const toggle = (id: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -37,8 +39,8 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
             <TableHead>Symbol</TableHead>
             <TableHead className="text-right">Depth</TableHead>
             <TableHead>Source</TableHead>
-            <TableHead>Marked</TableHead>
-            <TableHead className="w-48">Actions</TableHead>
+            <TableHead>Flags</TableHead>
+            {anyDismissed && <TableHead className="w-48">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -83,6 +85,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                       {item.isChanged && <Badge variant="outline">Changed</Badge>}
                     </span>
                   </TableCell>
+                  {anyDismissed && (
                   <TableCell>
                     {item.dismissed ? (
                       <span className="flex flex-wrap items-center gap-2 text-xs">
@@ -102,11 +105,12 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                       </span>
                     ) : null}
                   </TableCell>
+                  )}
                 </TableRow>
                 {expanded && (
                   <TableRow id={panelId}>
                     <TableCell />
-                    <TableCell colSpan={5} className="whitespace-normal">
+                    <TableCell colSpan={anyDismissed ? 5 : 4} className="whitespace-normal">
                       <EvidencePath evidence={item.evidence} />
                     </TableCell>
                   </TableRow>
