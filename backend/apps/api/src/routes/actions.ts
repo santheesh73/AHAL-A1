@@ -233,7 +233,7 @@ export async function registerActionsRoutes(
             bytes = await gunzipLimited(raw);
           } catch (e) {
             if (e instanceof RangeError || (e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE')
-              return sendProblem(reply, 'payload_too_large', 'Over 10 MB decompressed.');
+              return sendProblem(reply, 'bad_request', 'Over 10 MB decompressed.');
             return sendProblem(reply, 'bad_request', 'The body is not valid gzip.');
           }
         }
@@ -247,8 +247,13 @@ export async function registerActionsRoutes(
         if (Array.isArray(count) && count.length > COVERAGE_UPLOAD_LIMITS.maxEntries)
           return sendProblem(
             reply,
-            'payload_too_large',
+            'validation_failed',
             `Over ${COVERAGE_UPLOAD_LIMITS.maxEntries} entries.`,
+            {
+              errors: [
+                { path: 'entries', message: `At most ${COVERAGE_UPLOAD_LIMITS.maxEntries}` },
+              ],
+            },
           );
         const parsed = CoverageUploadRequestSchema.safeParse(json);
         if (!parsed.success) {

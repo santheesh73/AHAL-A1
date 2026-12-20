@@ -404,7 +404,7 @@ export interface components {
             existingDismissalId?: components["schemas"]["DismissalId"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "invalid_oauth_state" | "unauthenticated" | "invalid_signature" | "forbidden" | "csrf_failed" | "not_found" | "conflict" | "gate_not_met" | "undo_window_expired" | "precondition_failed" | "payload_too_large" | "validation_failed" | "rate_limited" | "internal" | "not_implemented" | "unavailable";
+        ErrorCode: "bad_request" | "invalid_oauth_state" | "unauthenticated" | "invalid_signature" | "forbidden" | "csrf_failed" | "not_found" | "conflict" | "gate_not_met" | "undo_window_expired" | "precondition_failed" | "validation_failed" | "rate_limited" | "internal" | "not_implemented" | "unavailable";
         FieldError: {
             path: string;
             message: string;
@@ -2653,7 +2653,7 @@ export interface operations {
                     "application/json": components["schemas"]["CoverageUploadAccepted"];
                 };
             };
-            /** @description bad_request — a body that is not JSON or not valid gzip */
+            /** @description bad_request — not JSON, not valid gzip, or over 10 MB (raw or decompressed) */
             400: {
                 headers: {
                     /** @description Request ID (echoed or generated). */
@@ -2697,18 +2697,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description payload_too_large — over 10 MB decompressed or 200 000 entries */
-            413: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description validation_failed — malformed entries or paths */
+            /** @description validation_failed — malformed entries or paths, or over 200 000 entries */
             422: {
                 headers: {
                     /** @description Request ID (echoed or generated). */

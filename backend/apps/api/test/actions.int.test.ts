@@ -157,7 +157,7 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
       401,
       'unauthenticated',
     );
-    // Authentication runs before the body is read: an anonymous 11 MB body is a 401, not a 413.
+    // Authentication runs before the body is read: an anonymous 11 MB body is a 401, not a 400.
     await status(
       app.inject({
         method: 'POST',
@@ -219,9 +219,9 @@ describe('S05/S06 GitHub Actions endpoints (live, local)', () => {
       },
       payload: gzipSync(Buffer.alloc(11 * 1024 * 1024, 0x20)),
     });
-    expect(bomb.statusCode).toBe(413);
+    expect(bomb.statusCode).toBe(400);
     const many = Array.from({ length: 200_001 }, () => 0);
-    await status(upload(body(many), token()), 413, 'payload_too_large');
+    await status(upload(body(many), token()), 422, 'validation_failed');
   });
 
   it('S05 refuses a disabled repository and a suspended installation', async () => {

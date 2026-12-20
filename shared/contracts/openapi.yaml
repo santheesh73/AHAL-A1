@@ -111,7 +111,6 @@ components:
         - gate_not_met
         - undo_window_expired
         - precondition_failed
-        - payload_too_large
         - validation_failed
         - rate_limited
         - internal
@@ -3833,7 +3832,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CoverageUploadAccepted"
         "400":
-          description: bad_request — a body that is not JSON or not valid gzip
+          description: bad_request — not JSON, not valid gzip, or over 10 MB (raw or decompressed)
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
@@ -3876,19 +3875,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
-        "413":
-          description: payload_too_large — over 10 MB decompressed or 200 000 entries
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
         "422":
-          description: validation_failed — malformed entries or paths
+          description: validation_failed — malformed entries or paths, or over 200 000 entries
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).

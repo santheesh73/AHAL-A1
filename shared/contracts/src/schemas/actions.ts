@@ -9,7 +9,7 @@ import {
   NonNegativeIntSchema,
 } from './common.js';
 
-/** Caps on one S05 upload (Contract.md §14). Bodies over the byte cap get 413 before parsing. */
+/** Caps on one S05 upload (Contract.md §14). Bodies over the byte cap get 400 before parsing. */
 export const COVERAGE_UPLOAD_LIMITS = {
   /** Decompressed request body. */
   maxBytes: 10 * 1024 * 1024,

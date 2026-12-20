@@ -97,7 +97,6 @@ All errors follow RFC 9457 (Problem Details).
 | 409 | `gate_not_met` | Enabling enforced test selection before the repo passes its gate |
 | 410 | `undo_window_expired` | Dismissal undo after 24 hours |
 | 412 | `precondition_failed` | `If-Match` ETag doesn't match the current settings |
-| 413 | `payload_too_large` | Request body over the endpoint's cap (S05 only) |
 | 422 | `validation_failed` | Body fails schema validation; `errors[]` lists each field |
 | 429 | `rate_limited` | Rate limit exceeded; see `Retry-After` |
 | 500 | `internal` | Unexpected server error |
@@ -983,12 +982,11 @@ Sent by the `coverage-recorder` Action (`actions/coverage-recorder`), normally n
 
 **Responses**
 - `202` `{ "uploadId": "cov_…", "entries": 1234 }` — stored
-- `400 bad_request` — not JSON, or not valid gzip
+- `400 bad_request` — not JSON, not valid gzip, or over 10 MB (raw or decompressed)
 - `401 unauthenticated` — missing, invalid or expired token, or wrong audience or issuer
 - `404 not_found` — the token's repository is not installed or not enabled
 - `409 conflict` — `sha` differs from the token, or the run is not a push, schedule or manual run on the default branch
-- `413 payload_too_large` — over a cap
-- `422 validation_failed` — malformed body or paths
+- `422 validation_failed` — malformed body or paths, or over 200 000 entries
 - `429 rate_limited` — more than 30 uploads per repository per hour; `Retry-After` gives the seconds to wait
 
 ### S06 · `GET /actions/selected-tests?pr=<n>&sha=<head sha>`
@@ -1087,4 +1085,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.4 | 2026-12-07 | E01–E16 live (local). Wording only, no schema change: E10's `ETag` covers the caller's dismissals (was "cache forever"); `GET`s send `Cache-Control: private, no-cache`; `401`/`403 csrf_failed` are checked before `422`; a revoked GitHub authorisation ends the session. Status table gains a *Live (local)* column |
 | 1.5 | 2026-12-09 | Wording only, no schema change: `tests.estMinutesSaved` (E10) and E07 `ciMinutesSaved` are now populated from ingested CI test durations (B8) and their null rules are documented |
 | 1.5.1 | 2026-12-19 | Documentation only, no schema or meaning change: E01–E16 and S01–S04 re-verified live (local) by the API-contract walkthrough (`docs/progress/API-CONTRACT.md`); local sign-in can also use `SEED_USER_GITHUB_LOGIN` (dev only, §15) |
-| 1.6.0 | 2026-12-19 | Additive: S05 `POST /actions/coverage` and S06 `GET /actions/selected-tests` for AHAL's GitHub Actions (B11), authenticated by GitHub Actions OIDC (§2); error code `413 payload_too_large`; ID prefix `cov_`. No change to E01–E16 or S01–S04 |
+| 1.6.0 | 2026-12-19 | Additive: S05 `POST /actions/coverage` and S06 `GET /actions/selected-tests` for AHAL's GitHub Actions (B11), authenticated by GitHub Actions OIDC (§2); ID prefix `cov_`. No new error code: over-cap bodies use `bad_request` and `validation_failed`, so the shared error `code` enum is unchanged. No change to E01–E16 or S01–S04 |
