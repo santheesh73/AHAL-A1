@@ -34,11 +34,11 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
     <div className="min-h-svh">
       <TopBarFrame>
         <Logo />
-        <nav aria-label="Workspace" className="flex min-w-0 items-center gap-2">
+        <nav aria-label="Workspace" className="flex min-w-0 shrink items-center gap-2">
           <InstallationSwitcher installations={me.installations} />
           <RepoSwitcher />
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <ThemeToggle />
           <UserMenu user={me.user} />
         </div>

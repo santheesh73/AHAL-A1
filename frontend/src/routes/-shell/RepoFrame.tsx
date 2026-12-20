@@ -96,7 +96,17 @@ function RepoHeader({ repo }: { repo: Repo }) {
         {repo.private ? <Lock aria-hidden="true" className="size-4" /> : <Globe aria-hidden="true" className="size-4" />}
         {repo.private ? 'Private' : 'Public'}
       </span>
-      {repo.backfill.status !== 'completed' && <BackfillProgress backfill={repo.backfill} />}
+      {repo.backfill.status !== 'completed' && (
+        <>
+          <BackfillProgress backfill={repo.backfill} />
+          {/* Polling moves the bar in place; say so for screen readers (spec §12). */}
+          <span className="sr-only" role="status">
+            {repo.backfill.status === 'failed'
+              ? 'History import failed'
+              : `Indexing history, ${Math.round((repo.backfill.progress ?? 0) * 100)}%`}
+          </span>
+        </>
+      )}
       <a
         href={`https://github.com/${repo.fullName}`}
         target="_blank"
