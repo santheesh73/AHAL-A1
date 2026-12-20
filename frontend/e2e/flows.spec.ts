@@ -94,3 +94,47 @@ test('a 401 from a page endpoint signs out once and stays on login (no redirect 
   await page.waitForTimeout(1500);
   await expect(page).toHaveURL(/\/login/);
 });
+
+test.describe('F1 · repo list and overview', () => {
+  test('search and installation filter survive a reload', async ({ page }) => {
+    await open(page, '/repos?installationId=inst_01JD8Y3A1B2C&q=store');
+    await page.reload();
+    await expect(page).toHaveURL(/installationId=inst_01JD8Y3A1B2C/);
+    await expect(page).toHaveURL(/q=store/);
+    await expect(page.getByRole('searchbox', { name: 'Search repositories' })).toHaveValue('store');
+  });
+
+  test('a click on empty space in a row opens the repo', async ({ page }) => {
+    await open(page, '/repos');
+    await page.locator('tbody tr').first().click({ position: { x: 4, y: 4 } });
+    await expect(page).toHaveURL(new RegExp(`/repos/${REPO}`));
+  });
+
+  test('E05 is requested again while a repo is backfilling (polling, no reload)', async ({ page }) => {
+    test.setTimeout(45_000);
+    const listRequests: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/v1/repos') listRequests.push(r.url());
+    });
+    await open(page, '/repos', 'E05:backfilling');
+    const first = listRequests.length;
+    expect(first).toBeGreaterThan(0);
+    await expect.poll(() => listRequests.length, { timeout: 20_000 }).toBeGreaterThan(first);
+  });
+
+  test('window selector writes ?window= and marks the choice', async ({ page }) => {
+    await open(page, `/repos/${REPO}`);
+    await page.getByRole('button', { name: '7d' }).click();
+    await expect(page).toHaveURL(/window=7d/);
+    await expect(page.getByRole('button', { name: '7d' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the risk trend toggles to a table by keyboard', async ({ page }) => {
+    await open(page, `/repos/${REPO}`);
+    const toggle = page.getByRole('button', { name: 'View as table' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('table', { name: 'Predictions per week by risk band' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View as chart' })).toBeFocused();
+  });
+});

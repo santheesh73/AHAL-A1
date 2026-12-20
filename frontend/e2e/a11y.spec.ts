@@ -9,6 +9,7 @@ for (const scheme of ['light', 'dark'] as const) {
     for (const route of ROUTES) {
       test(`${route.name} has no WCAG 2.1 AA violations`, async ({ page }) => {
         await open(page, route.path, route.mock);
+        await route.after?.(page);
         await expectNoAxeViolations(page);
       });
     }

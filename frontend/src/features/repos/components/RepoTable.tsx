@@ -31,9 +31,9 @@ export function RepoTable({ repos }: { repos: Repo[] }) {
         <TableHeader>
           <TableRow>
             <TableHead>Repository</TableHead>
-            <TableHead>History</TableHead>
+            <TableHead className="hidden sm:table-cell">History</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead>Last activity</TableHead>
+            <TableHead className="hidden sm:table-cell">Last activity</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -52,8 +52,15 @@ export function RepoTable({ repos }: { repos: Repo[] }) {
                   )}
                   {repo.fullName}
                 </Link>
+                {/* Below 640 px the History and Last activity columns fold into this cell. */}
+                <div className="relative z-10 mt-1 flex flex-wrap items-center gap-2 sm:hidden">
+                  <TierBadge tier={repo.tier} />
+                  <span className="text-muted-foreground text-xs">
+                    <RelativeTime iso={repo.lastActivityAt} />
+                  </span>
+                </div>
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden sm:table-cell">
                 <TierBadge tier={repo.tier} />
               </TableCell>
               <TableCell>
@@ -61,7 +68,7 @@ export function RepoTable({ repos }: { repos: Repo[] }) {
                   <BackfillProgress backfill={repo.backfill} />
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden sm:table-cell">
                 <RelativeTime iso={repo.lastActivityAt} />
               </TableCell>
             </TableRow>

@@ -35,7 +35,8 @@ export function RiskTrendChart({ rows, label }: { rows: TrendRow[]; label: strin
               fontSize: 12,
             }}
           />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
+          {/* itemSorter null keeps the series order (Low, Medium, High); the default sorts by name. */}
+          <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={null} />
           {BANDS.map((band) => (
             <Bar
               key={band}

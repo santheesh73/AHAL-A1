@@ -1,14 +1,40 @@
+import type { Page } from '@playwright/test';
+
 import { PRED, REPO } from './support';
 
 /** Every F0 route (spec §4), with the mock states that show its main variants. */
-export const ROUTES: { name: string; path: string; mock?: string }[] = [
+export interface RouteState {
+  name: string;
+  path: string;
+  mock?: string;
+  /** Milestone whose screens this state belongs to (screenshots go to e2e/screenshots/<milestone>/). */
+  milestone?: 'F1';
+  /** Extra steps after the page settles (for example opening a toggle). */
+  after?: (page: Page) => Promise<void>;
+}
+
+export const ROUTES: RouteState[] = [
   { name: 'login', path: '/login', mock: 'E04:error-401' },
   { name: 'login-error', path: '/login?error=access_denied', mock: 'E04:error-401' },
-  { name: 'repos', path: '/repos' },
-  { name: 'repos-backfilling', path: '/repos', mock: 'E05:backfilling' },
-  { name: 'repos-empty', path: '/repos', mock: 'E05:empty' },
-  { name: 'overview', path: `/repos/${REPO}` },
-  { name: 'overview-no-data', path: `/repos/${REPO}`, mock: 'E07:no-data' },
+  { name: 'repos', path: '/repos', milestone: 'F1' },
+  { name: 'repos-backfilling', path: '/repos', mock: 'E05:backfilling', milestone: 'F1' },
+  { name: 'repos-empty', path: '/repos', mock: 'E05:empty', milestone: 'F1' },
+  { name: 'repos-low-history', path: '/repos', mock: 'E05:low-history', milestone: 'F1' },
+  { name: 'repos-backfill-failed', path: '/repos', mock: 'E05:backfill-failed', milestone: 'F1' },
+  { name: 'repos-no-installations', path: '/repos', mock: 'E04:no-installations', milestone: 'F1' },
+  { name: 'repos-500', path: '/repos', mock: 'E05:error-500', milestone: 'F1' },
+  { name: 'overview', path: `/repos/${REPO}`, milestone: 'F1' },
+  {
+    name: 'overview-table',
+    path: `/repos/${REPO}`,
+    milestone: 'F1',
+    after: async (page) => {
+      await page.getByRole('button', { name: 'View as table' }).click();
+      await page.getByRole('table', { name: 'Predictions per week by risk band' }).waitFor();
+    },
+  },
+  { name: 'overview-backfilling', path: `/repos/${REPO}`, mock: 'E07:backfilling', milestone: 'F1' },
+  { name: 'overview-no-data', path: `/repos/${REPO}`, mock: 'E07:no-data', milestone: 'F1' },
   { name: 'prs', path: `/repos/${REPO}/prs`, mock: 'E08:mixed-status' },
   { name: 'prs-empty', path: `/repos/${REPO}/prs`, mock: 'E08:empty' },
   { name: 'pr', path: `/repos/${REPO}/prs/482` },

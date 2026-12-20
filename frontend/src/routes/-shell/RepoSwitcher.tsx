@@ -37,7 +37,7 @@ export function RepoSwitcher() {
           role="combobox"
           aria-expanded={open}
           aria-label={current ? `Repository: ${current.fullName}` : 'Choose a repository'}
-          className="min-w-0 max-w-56 shrink justify-between gap-2"
+          className="min-w-0 max-w-72 shrink justify-between gap-2"
         >
           <FolderGit2 aria-hidden="true" />
           <span className="truncate">{current?.fullName ?? 'Repositories'}</span>
