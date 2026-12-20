@@ -1,0 +1,438 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, useBlocker } from '@tanstack/react-router';
+import { Lock } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
+import { toast } from 'sonner';
+
+import {
+  RepoModeSchema,
+  RepoSettingsPatchSchema,
+  RepoSettingsSchema,
+  SETTINGS_LIMITS,
+  type RepoSettings,
+} from '@ahal/contracts';
+
+import { useSaveSettings } from '../hooks/useSaveSettings';
+import { diffPatch } from '../utils/diffPatch';
+import { UsageMeters } from './UsageMeters';
+
+import { RelativeTime } from '@/components/common/RelativeTime';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Switch } from '@/components/ui/switch';
+import { isApiError } from '@/lib/errors';
+import { formatCount } from '@/lib/format';
+import { REPO_MODE_LABEL } from '@/lib/labels';
+import type { RepoSettingsData } from '@/lib/types';
+import { notifyApiError } from '@/lib/useApiErrorHandler';
+
+export interface SettingsEntry {
+  data: RepoSettingsData;
+  etag: string | null;
+}
+
+/**
+ * The form is typed with the contract's Zod type: the generated OpenAPI types mark timestamps
+ * nullable although the schema never sends null (API request filed in F0).
+ */
+const asSettings = (d: RepoSettingsData) => d as RepoSettings;
+
+type Path = FieldPath<RepoSettings>;
+
+const MODE_HELP: Record<RepoSettings['mode'], string> = {
+  advisory: 'Never blocks merges',
+  required_high: "High-risk PRs need one reviewer to acknowledge AHAL's report",
+};
+
+const L = SETTINGS_LIMITS;
+const n = (v: number) => formatCount(v);
+/** Field copy for client-side rule failures (the rules themselves are the contract schema's). */
+const RANGE_MESSAGE: Partial<Record<Path, string>> = {
+  commentThreshold: `Enter a whole number from ${L.commentThreshold.min} to ${L.commentThreshold.max}.`,
+  'budget.computeMinutesPerMonth': `Enter a whole number from ${n(L.computeMinutesPerMonth.min)} to ${n(L.computeMinutesPerMonth.max)}.`,
+  'budget.llmTokensPerMonth': `Enter a whole number from ${n(L.llmTokensPerMonth.min)} to ${n(L.llmTokensPerMonth.max)}.`,
+};
+const LLM_NEEDS_TOKENS = 'LLM summary needs a token budget above 0.';
+const WRITABLE: readonly Path[] = [
+  'mode',
+  'commentThreshold',
+  'enforceTestSelection',
+  'llmSummary',
+  'budget.computeMinutesPerMonth',
+  'budget.llmTokensPerMonth',
+];
+
+/**
+ * S9 settings form. Values are the whole E15 body validated with the contract's `RepoSettingsSchema`
+ * (client rules = server rules); Save sends only the changed writable fields with `If-Match` set to
+ * the ETag the form was built from.
+ */
+export function SettingsForm({
+  repoId,
+  entry,
+  canAdmin,
+  gateReason,
+  onReload,
+}: {
+  repoId: string;
+  entry: SettingsEntry;
+  canAdmin: boolean;
+  /** E14 `gates.reason`, shown when enforced test selection is not available. */
+  gateReason: string | null | undefined;
+  onReload: () => Promise<SettingsEntry | undefined>;
+}) {
+  const id = useId();
+  const save = useSaveSettings(repoId);
+  const [base, setBase] = useState(entry);
+  const [forbidden, setForbidden] = useState(false);
+  const [staleDialog, setStaleDialog] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const readOnly = !canAdmin || forbidden;
+
+  const form = useForm<RepoSettings>({
+    resolver: zodResolver(RepoSettingsSchema),
+    defaultValues: asSettings(entry.data),
+    mode: 'onChange',
+  });
+  const {
+    control,
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isDirty, isSubmitting },
+  } = form;
+
+  // A background refetch moves the form only while it has no edits; otherwise the old base (and its
+  // ETag) stays, so a save over someone else's change gets the 412 that reports it.
+  const [seen, setSeen] = useState(entry);
+  if (entry !== seen) {
+    setSeen(entry);
+    if (!isDirty) setBase(entry);
+  }
+  useEffect(() => {
+    reset(asSettings(base.data));
+  }, [base, reset]);
+
+  const blocker = useBlocker({
+    shouldBlockFn: () => isDirty && !readOnly,
+    enableBeforeUnload: () => isDirty && !readOnly,
+    withResolver: true,
+  });
+
+  const threshold = useWatch({ control, name: 'commentThreshold' });
+  const llmSummary = useWatch({ control, name: 'llmSummary' });
+  const eligible = base.data.enforceTestSelectionEligible;
+
+  const message = (path: Path): string | undefined => {
+    const e = path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as
+      | { message?: string; type?: string }
+      | undefined;
+    if (!e) return undefined;
+    if (e.type === 'server') return e.message;
+    if (path === 'budget.llmTokensPerMonth' && llmSummary && e.message?.startsWith('llmSummary')) return LLM_NEEDS_TOKENS;
+    return RANGE_MESSAGE[path] ?? e.message;
+  };
+  const described = (path: Path, help?: string) =>
+    [help, message(path) ? `${id}-${path}-error` : undefined].filter(Boolean).join(' ') || undefined;
+  const errorText = (path: Path) => {
+    const m = message(path);
+    return m ? (
+      <p id={`${id}-${path}-error`} className="text-destructive text-sm">
+        {m}
+      </p>
+    ) : null;
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null);
+    const patch = diffPatch(base.data, values);
+    if (!patch) return;
+    const parsed = RepoSettingsPatchSchema.safeParse(patch);
+    if (!parsed.success) {
+      setFormError('These settings cannot be saved together. Check the fields above.');
+      return;
+    }
+    try {
+      const saved = await save.mutateAsync({ patch: parsed.data, etag: base.etag ?? '' });
+      setBase(saved); // the effect resets the form to it
+      toast.success('Settings saved');
+    } catch (error) {
+      if (!isApiError(error)) return notifyApiError(error);
+      switch (error.code) {
+        case 'gate_not_met':
+          setError('enforceTestSelection', { type: 'server', message: error.detail });
+          return;
+        case 'precondition_failed':
+          setStaleDialog(true);
+          return;
+        case 'validation_failed': {
+          const unmapped: string[] = [];
+          for (const fe of error.errors ?? []) {
+            if ((WRITABLE as readonly string[]).includes(fe.path)) {
+              setError(fe.path as Path, { type: 'server', message: fe.message });
+            } else unmapped.push(fe.message);
+          }
+          if (unmapped.length > 0 || !error.errors?.length) setFormError(unmapped.join(' ') || error.detail);
+          return;
+        }
+        case 'forbidden':
+          setForbidden(true);
+          return;
+        default:
+          notifyApiError(error);
+      }
+    }
+  });
+
+  const reload = async () => {
+    setStaleDialog(false);
+    const fresh = await onReload();
+    if (fresh) setBase(fresh);
+  };
+
+  return (
+    <div className="space-y-6">
+      {readOnly && (
+        <Alert>
+          <Lock aria-hidden="true" />
+          <AlertDescription>Only repo admins and maintainers can change settings.</AlertDescription>
+        </Alert>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <form noValidate onSubmit={(e) => void onSubmit(e)} aria-label="Repository settings">
+          <fieldset disabled={readOnly} className="space-y-6 rounded-lg border p-4">
+            <legend className="sr-only">Repository settings{readOnly ? ' (read-only)' : ''}</legend>
+
+            <fieldset className="space-y-2">
+              <legend className="font-medium">Mode</legend>
+              <Controller
+                control={control}
+                name="mode"
+                render={({ field }) => (
+                  <RadioGroup value={field.value} onValueChange={field.onChange} disabled={readOnly}>
+                    {RepoModeSchema.options.map((m) => (
+                      <div key={m} className="flex items-start gap-2">
+                        <RadioGroupItem
+                          value={m}
+                          id={`${id}-mode-${m}`}
+                          aria-describedby={`${id}-mode-${m}-help`}
+                          className="mt-0.5"
+                        />
+                        <div>
+                          <Label htmlFor={`${id}-mode-${m}`}>{REPO_MODE_LABEL[m]}</Label>
+                          <p id={`${id}-mode-${m}-help`} className="text-muted-foreground text-sm">
+                            {MODE_HELP[m]}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </RadioGroup>
+                )}
+              />
+            </fieldset>
+
+            <div className="space-y-2">
+              <Label htmlFor={`${id}-threshold`}>Comment threshold</Label>
+              <Controller
+                control={control}
+                name="commentThreshold"
+                render={({ field }) => (
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      aria-label="Comment threshold slider"
+                      min={L.commentThreshold.min}
+                      max={L.commentThreshold.max}
+                      step={1}
+                      value={Number.isFinite(field.value) ? field.value : 0}
+                      onChange={(e) => field.onChange(Number(e.target.value))}
+                      disabled={readOnly}
+                      className="accent-foreground w-48"
+                    />
+                    <Input
+                      id={`${id}-threshold`}
+                      type="number"
+                      inputMode="numeric"
+                      min={L.commentThreshold.min}
+                      max={L.commentThreshold.max}
+                      className="w-20"
+                      value={Number.isFinite(field.value) ? field.value : ''}
+                      onChange={(e) => field.onChange(e.target.value === '' ? Number.NaN : Number(e.target.value))}
+                      onBlur={field.onBlur}
+                      aria-invalid={message('commentThreshold') ? true : undefined}
+                      aria-describedby={described('commentThreshold', `${id}-threshold-help`)}
+                    />
+                  </div>
+                )}
+              />
+              <p id={`${id}-threshold-help`} className="text-muted-foreground text-sm">
+                {Number.isFinite(threshold)
+                  ? `PRs scoring below ${threshold} get a check but no comment.`
+                  : 'PRs scoring below the threshold get a check but no comment.'}
+              </p>
+              {errorText('commentThreshold')}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <Controller
+                  control={control}
+                  name="enforceTestSelection"
+                  render={({ field }) => (
+                    <Switch
+                      id={`${id}-enforce`}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={readOnly || (!eligible && !field.value)}
+                      aria-invalid={message('enforceTestSelection') ? true : undefined}
+                      aria-describedby={described('enforceTestSelection', `${id}-enforce-help`)}
+                    />
+                  )}
+                />
+                <Label htmlFor={`${id}-enforce`}>Enforce test selection</Label>
+              </div>
+              <p id={`${id}-enforce-help`} className="text-muted-foreground text-sm">
+                {eligible ? (
+                  'CI runs only the selected tests.'
+                ) : (
+                  <>
+                    Not available yet{gateReason ? `: ${gateReason}` : '.'}{' '}
+                    <Link to="/repos/$repoId/accuracy" params={{ repoId }} className="underline">
+                      See accuracy
+                    </Link>
+                  </>
+                )}
+              </p>
+              {errorText('enforceTestSelection')}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <Controller
+                  control={control}
+                  name="llmSummary"
+                  render={({ field }) => (
+                    <Switch
+                      id={`${id}-llm`}
+                      checked={field.value}
+                      onCheckedChange={(v) => {
+                        field.onChange(v);
+                        void form.trigger('budget.llmTokensPerMonth');
+                      }}
+                      disabled={readOnly}
+                      aria-describedby={`${id}-llm-help`}
+                    />
+                  )}
+                />
+                <Label htmlFor={`${id}-llm`}>LLM summary</Label>
+              </div>
+              <p id={`${id}-llm-help`} className="text-muted-foreground text-sm">
+                Sends computed facts (symbol names, file paths, scores) to the LLM provider. Never source code.
+                Needs an LLM token budget above 0.
+              </p>
+              {errorText('llmSummary')}
+            </div>
+
+            <fieldset className="grid gap-4 sm:grid-cols-2">
+              <legend className="mb-2 font-medium">Monthly budget</legend>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-compute`}>Compute minutes</Label>
+                <Input
+                  id={`${id}-compute`}
+                  type="number"
+                  inputMode="numeric"
+                  min={L.computeMinutesPerMonth.min}
+                  max={L.computeMinutesPerMonth.max}
+                  aria-invalid={message('budget.computeMinutesPerMonth') ? true : undefined}
+                  aria-describedby={described('budget.computeMinutesPerMonth')}
+                  {...register('budget.computeMinutesPerMonth', { valueAsNumber: true })}
+                />
+                {errorText('budget.computeMinutesPerMonth')}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-tokens`}>LLM tokens</Label>
+                <Input
+                  id={`${id}-tokens`}
+                  type="number"
+                  inputMode="numeric"
+                  min={L.llmTokensPerMonth.min}
+                  max={L.llmTokensPerMonth.max}
+                  aria-invalid={message('budget.llmTokensPerMonth') ? true : undefined}
+                  aria-describedby={described('budget.llmTokensPerMonth')}
+                  {...register('budget.llmTokensPerMonth', { valueAsNumber: true })}
+                />
+                {errorText('budget.llmTokensPerMonth')}
+              </div>
+            </fieldset>
+
+            {formError && (
+              <Alert variant="destructive">
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+              <p className="text-muted-foreground text-sm">
+                Last updated{base.data.updatedBy ? ` by ${base.data.updatedBy.login}` : ''}{' '}
+                <RelativeTime iso={base.data.updatedAt} />
+              </p>
+              {!readOnly && (
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" disabled={!isDirty || isSubmitting} onClick={() => reset(asSettings(base.data))}>
+                    Discard
+                  </Button>
+                  <Button type="submit" disabled={!isDirty || isSubmitting}>
+                    {isSubmitting ? 'Saving…' : 'Save changes'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </fieldset>
+        </form>
+        <UsageMeters settings={base.data} />
+      </div>
+
+      <AlertDialog open={staleDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Settings changed</AlertDialogTitle>
+            <AlertDialogDescription>
+              Someone else changed these settings. Reload to see their changes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => void reload()}>Reload</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={blocker.status === 'blocked'}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>Your changes to these settings have not been saved.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset?.()}>Stay</AlertDialogCancel>
+            <AlertDialogAction onClick={() => blocker.proceed?.()}>Discard changes</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
