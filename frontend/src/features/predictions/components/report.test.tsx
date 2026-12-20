@@ -70,17 +70,25 @@ describe('RiskPanel', () => {
 describe('WarningsBanner', () => {
   it('renders one line per warning', () => {
     wrap(<WarningsBanner report={asReport(partial.body)} />);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(
-      partial.body.warnings.map((w) => w.message),
-    );
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Partial analysis: some code could not be analysed.',
+      ...partial.body.warnings.map((w) => w.message),
+    ]);
   });
   it('renders nothing for a clean completed report', () => {
     const { container } = wrap(<WarningsBanner report={asReport(high.body)} />);
     expect(container).toBeEmptyDOMElement();
   });
-  it('states over-budget when there is a warning for it', () => {
+  it('states over-budget first, then its warning', () => {
     wrap(<WarningsBanner report={asReport(over.body)} />);
-    expect(screen.getByText(over.body.warnings[0]!.message)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Over budget: the score uses code structure only.',
+      over.body.warnings[0]!.message,
+    ]);
+  });
+  it('states a partial status even with no warnings', () => {
+    wrap(<WarningsBanner report={{ ...asReport(partial.body), warnings: [] }} />);
+    expect(screen.getByText('Partial analysis: some code could not be analysed.')).toBeInTheDocument();
   });
 });
 

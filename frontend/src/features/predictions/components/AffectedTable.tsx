@@ -21,7 +21,11 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const undo = useUndoDismissal(report.id ?? '');
   // The Actions column appears once something can be undone; Mark as wrong arrives with F4.
-  const anyDismissed = report.items.some((i) => i.dismissed);
+  // Latched: after an Undo the column (and the focused row's place) stays put.
+  const [hadDismissed, setHadDismissed] = useState(false);
+  const hasDismissed = report.items.some((i) => i.dismissed);
+  if (hasDismissed && !hadDismissed) setHadDismissed(true);
+  const anyDismissed = hasDismissed || hadDismissed;
   const toggle = (id: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -56,7 +60,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                       <button
                         type="button"
                         aria-expanded={expanded}
-                        aria-controls={panelId}
+                        aria-controls={expanded ? panelId : undefined}
                         aria-label={`${expanded ? 'Hide' : 'Show'} evidence for ${item.ref.symbol}`}
                         onClick={() => toggle(item.id)}
                         className="mt-0.5 shrink-0 rounded"

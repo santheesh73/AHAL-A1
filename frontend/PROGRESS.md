@@ -211,3 +211,49 @@ Gates: lint, typecheck clean; Vitest 147; Playwright 62; `pnpm depcruise` clean.
 
 ## Next
 MODE one-milestone · START F2 · GIT local-commits
+
+---
+
+# F2 · PR list + PR detail + report (S4, S5, S6 except Graph) — report
+
+Branch `claude/nifty-cray-86ht1u`. Commits: PR list, PR detail, report panels and tabs, F2 states/tests, review fixes.
+
+## Acceptance evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Matches PRD §6 / spec S6 item by item | header, warnings banner (status line + one line per warning), risk panel, summary (only when non-null), Affected / Tests / Test gaps / Unresolved tabs; `report.test.tsx`, `prediction.report.test.tsx`; screenshots `e2e/screenshots/F2/` (92, reviewed) |
+| All 7 terms in API order | `RiskPanel` test compares labels to `risk.terms` order; zero contribution shown muted |
+| Unresolved count in the tab label even at 0 | route test (`Unresolved (0)`), e2e flow |
+| "Uncalibrated" wherever a score shows when `calibrated` is false | `RiskBadge` in PR rows, latest-analysis card, risk panel; tests in `pr.detail.test.tsx`, `prediction.report.test.tsx`. Not possible in PR history: E09 entries carry no flag (API request from F0) |
+| Every E08/E09/E10 mock state renders | route smoke `STATE_TEXT` for E08 default/empty/mixed-status, E09 default, E10 all 8 states; axe 0 violations in light and dark for all F2 route states (incl. 404/500) |
+| Deep links and `?tab=` survive a reload | route test + e2e (`tab=tests` after reload); S4 filters survive reload and back/forward (e2e) |
+| S4 rows in queued/running update by polling | `prs.list.test.tsx` (queued → result, fake timers, `POLL.prs`); e2e re-request with `E08:mixed-status` |
+| S5 card switches to the result without reload | `pr.detail.test.tsx` (running → result) |
+| Copy copies the exact command and announces "Copied" | `report.test.tsx` (clipboard) + e2e with clipboard permissions |
+
+Gates: lint, typecheck clean; Vitest 191; Playwright 104; `pnpm depcruise` clean. Main `index` chunk 69.8 KB gzip (unchanged).
+
+## Independent review: fixed
+- Report re-mounted when the repo frame appeared (lost expanded rows / focus) → `RepoFrame` now takes an optional repo and keeps children in place (test fails on the old code).
+- Partial / over-budget status line was dropped when warnings existed → always shown first; warning keys no longer collide.
+- `calibrated ?? false` guessed "uncalibrated" for a null → passes the API value (the contract guarantees it whenever a score exists).
+- Search boxes (PR list and repo list) could overwrite keystrokes typed while the debounced URL write landed → sync only on external URL changes.
+- PR list announces when in-flight analyses finish; Undo keeps the Actions column so focus has a place; `aria-controls` only while expanded.
+- Tests tab uses hours for ≥ 120 min saved.
+- Tests added: Undo calls E13 and clears the marker, banner status line, no-remount.
+
+## Deviations (agreed / known)
+- **Mark as wrong + DismissDialog deferred to F4** (user decision). F2 shows "Marked wrong · reason" with a working **Undo**; the Actions column appears only when an item is dismissed.
+- Affected table shows the kind as a text label, not an icon.
+- "Time saved not estimated" is shown when `estMinutesSaved` is null (copy not in the spec).
+- The top-bar repo switcher reads "Repositories" on the report page (no `$repoId` in the URL); the repo frame and breadcrumbs name the repo.
+- PR list below 640 px folds Risk and counts under the title (the Risk cell is rendered twice, one copy `display:none`; unit tests use `getAll*`).
+- Optional per-push score line on S5 (P2) not built.
+
+## Known gaps
+- E09 has only `default`: S5 running/failed/null states are covered by test overrides (F0 API request).
+- Static mocks cannot tick in the Mock panel; polling is evidenced by Vitest and e2e re-requests.
+
+## Next
+MODE one-milestone · START F3 · GIT local-commits

@@ -68,13 +68,12 @@ function PredictionPage() {
   const body = (
     <QueryView query={prediction}>{(report) => <Report report={report} repoName={repo.data?.fullName} />}</QueryView>
   );
-  // The repo frame appears once the report says which repo it belongs to (spec §7).
-  return repo.data ? (
+  // The repo frame appears once the report says which repo it belongs to (spec §7); the report
+  // keeps its place in the tree, so expanded rows and focus survive.
+  return (
     <RepoFrame repo={repo.data} crumb={crumb}>
       {body}
     </RepoFrame>
-  ) : (
-    body
   );
 }
 

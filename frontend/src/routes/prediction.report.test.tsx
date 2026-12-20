@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import repoBody from '../../../shared/contracts/mocks/E06/default.json';
 import high from '../../../shared/contracts/mocks/E10/high.json';
 import over from '../../../shared/contracts/mocks/E10/over-budget.json';
 import zero from '../../../shared/contracts/mocks/E10/zero-unresolved.json';
@@ -70,5 +71,40 @@ describe('S6 report page', () => {
       'href',
       `/repos/${high.body.repoId}/prs/${high.body.prNumber}`,
     );
+  });
+
+  it('Undo calls E13, clears "Marked wrong" and keeps the focused column in place', async () => {
+    const items = high.body.items.map((it, i) =>
+      i === 0 ? { ...it, dismissed: { dismissalId: 'dis_01JDA1PB01', reason: 'test_only' } } : it,
+    );
+    serve({ ...high.body, items });
+    const deletes: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'DELETE') deletes.push(new URL(request.url).pathname);
+    });
+    renderAt(`/predictions/${ID}`);
+    await frameReady();
+    await userEvent.click(await screen.findByRole('button', { name: /^Undo/ }, { timeout: 3000 }));
+    await waitFor(() => expect(screen.queryByText(/Marked wrong/)).not.toBeInTheDocument());
+    expect(deletes.some((p) => p.endsWith('/dismissals/dis_01JDA1PB01'))).toBe(true);
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+  });
+
+  it('a row expanded before the repo frame appears stays expanded', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    server.use(
+      http.get(`${apiBaseUrl}/repos/${high.body.repoId}`, async () => {
+        await gate;
+        return HttpResponse.json(repoBody.body);
+      }),
+    );
+    renderAt(`/predictions/${ID}`);
+    const toggle = (await screen.findAllByRole('button', { name: /Show evidence for/ }, { timeout: 3000 }))[0]!;
+    await userEvent.click(toggle);
+    expect(screen.getByRole('list', { name: 'Evidence path' })).toBeInTheDocument();
+    release();
+    await frameReady();
+    expect(screen.getByRole('list', { name: 'Evidence path' })).toBeInTheDocument();
   });
 });

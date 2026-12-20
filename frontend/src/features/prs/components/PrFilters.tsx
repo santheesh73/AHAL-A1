@@ -63,14 +63,22 @@ export function PrFilters({
 function PrSearch({ q, onChange }: { q: string | undefined; onChange: (q: string | undefined) => void }) {
   const [value, setValue] = useState(q ?? '');
   const [syncedQ, setSyncedQ] = useState(q);
+  // What this box last wrote to the URL: when that lands, keep what was typed since.
+  const [emitted, setEmitted] = useState(q);
   if (q !== syncedQ) {
     setSyncedQ(q);
-    setValue(q ?? '');
+    if (q !== emitted) {
+      setEmitted(q);
+      setValue(q ?? '');
+    }
   }
   useEffect(() => {
     const next = value.trim() || undefined;
     if (next === q) return;
-    const t = window.setTimeout(() => onChange(next), 300);
+    const t = window.setTimeout(() => {
+      setEmitted(next);
+      onChange(next);
+    }, 300);
     return () => window.clearTimeout(t);
   }, [value, q, onChange]);
   return (

@@ -121,16 +121,25 @@ function RepoHeader({ repo }: { repo: Repo }) {
 
 /**
  * Repo header, sub-nav and breadcrumbs around a repo page (spec §7). Below 1024 px the sub-nav
- * becomes a tab bar under the header.
+ * becomes a tab bar under the header. `repo` may arrive after the page (the report learns its repo
+ * from E10): the chrome then appears around `children` without re-mounting them.
  */
-export function RepoFrame({ repo, crumb, children }: { repo: Repo; crumb?: string; children: ReactNode }) {
+export function RepoFrame({
+  repo,
+  crumb,
+  children,
+}: {
+  repo: Repo | undefined;
+  crumb?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="gap-8 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)]">
-      <SubNav repo={repo} orientation="vertical" />
+    <div className={cn(repo && 'gap-8 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)]')}>
+      {repo && <SubNav repo={repo} orientation="vertical" />}
       <div className="min-w-0">
-        <Breadcrumbs repo={repo} current={crumb} />
-        <RepoHeader repo={repo} />
-        <SubNav repo={repo} orientation="tabs" />
+        {repo && <Breadcrumbs repo={repo} current={crumb} />}
+        {repo && <RepoHeader repo={repo} />}
+        {repo && <SubNav repo={repo} orientation="tabs" />}
         {children}
       </div>
     </div>

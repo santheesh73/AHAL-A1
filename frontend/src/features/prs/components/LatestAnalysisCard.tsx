@@ -30,7 +30,7 @@ export function LatestAnalysisCard({ analysis: a }: { analysis: Analysis }) {
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <p className="sr-only" role="status">
-          {a ? `Analysis ${ANALYSIS_STATUS_LABEL[a.status]}` : 'Not analysed yet'}
+          {a ? `Latest analysis: ${ANALYSIS_STATUS_LABEL[a.status]}` : ''}
         </p>
         {!a ? (
           <p className="text-muted-foreground">Not analysed yet.</p>
@@ -43,7 +43,7 @@ export function LatestAnalysisCard({ analysis: a }: { analysis: Analysis }) {
           <>
             <div className="flex flex-wrap items-center gap-3">
               {a.status !== 'queued' && a.status !== 'running' && (
-                <RiskBadge size="lg" score={a.score} band={a.band} calibrated={a.calibrated ?? false} />
+                <RiskBadge size="lg" score={a.score} band={a.band} calibrated={a.calibrated ?? undefined} />
               )}
               <AnalysisStatusChip status={a.status} />
             </div>

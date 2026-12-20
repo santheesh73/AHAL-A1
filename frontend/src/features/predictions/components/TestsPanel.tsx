@@ -1,6 +1,6 @@
 import { CopyButton } from '@/components/common/CopyButton';
 import { Badge } from '@/components/ui/badge';
-import { formatCount } from '@/lib/format';
+import { formatCount, formatMinutes } from '@/lib/format';
 import { NARROWED_FROM_LABEL, TEST_VIA_LABEL } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 
@@ -20,7 +20,10 @@ export function TestsPanel({ tests }: { tests: PredictionReportData['tests'] }) 
           <span className="tabular-nums">{formatCount(tests.totalTestFiles)}</span> test files
         </span>
         {tests.estMinutesSaved !== null ? (
-          <span>~{oneDecimal.format(tests.estMinutesSaved)} min saved</span>
+          <span>
+            ~{tests.estMinutesSaved >= 120 ? formatMinutes(tests.estMinutesSaved) : `${oneDecimal.format(tests.estMinutesSaved)} min`}{' '}
+            saved
+          </span>
         ) : (
           <span className="text-muted-foreground">Time saved not estimated</span>
         )}

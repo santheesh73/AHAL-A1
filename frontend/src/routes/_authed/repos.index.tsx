@@ -81,17 +81,22 @@ function RepoSearch({ q }: { q: string | undefined }) {
   const [value, setValue] = useState(q ?? '');
   // Back/forward changes `q`: adopt it (derived state, set during render).
   const [syncedQ, setSyncedQ] = useState(q);
+  // What this box last wrote to the URL: when that lands, keep what was typed since.
+  const [emitted, setEmitted] = useState(q);
   if (q !== syncedQ) {
     setSyncedQ(q);
-    setValue(q ?? '');
+    if (q !== emitted) {
+      setEmitted(q);
+      setValue(q ?? '');
+    }
   }
   useEffect(() => {
     const next = value.trim() || undefined;
     if (next === q) return;
-    const t = window.setTimeout(
-      () => void navigate({ search: (prev) => ({ ...prev, q: next }), replace: true }),
-      300,
-    );
+    const t = window.setTimeout(() => {
+      setEmitted(next);
+      void navigate({ search: (prev) => ({ ...prev, q: next }), replace: true });
+    }, 300);
     return () => window.clearTimeout(t);
   }, [value, q, navigate]);
   return (

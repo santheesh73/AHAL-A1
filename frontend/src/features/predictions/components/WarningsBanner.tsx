@@ -8,11 +8,13 @@ const STATUS_LINE: Partial<Record<PredictionReportData['status'], string>> = {
   over_budget: 'Over budget: the score uses code structure only.',
 };
 
-/** One line per warning `message`; a partial or over-budget status is stated here too. */
+/** A partial or over-budget status line first, then one line per warning `message` (spec S6). */
 export function WarningsBanner({ report }: { report: PredictionReportData }) {
-  const lines: { key: string; text: string }[] = report.warnings.map((w) => ({ key: w.code, text: w.message }));
   const statusLine = STATUS_LINE[report.status];
-  if (statusLine && lines.length === 0) lines.push({ key: `status-${report.status}`, text: statusLine });
+  const lines: { key: string; text: string }[] = [
+    ...(statusLine ? [{ key: `status-${report.status}`, text: statusLine }] : []),
+    ...report.warnings.map((w, i) => ({ key: `${w.code}-${i}`, text: w.message })),
+  ];
   if (lines.length === 0) return null;
   return (
     <Alert className="border-status-warning/50 bg-status-warning-bg">

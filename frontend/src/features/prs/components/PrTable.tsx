@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 
 import { AnalysisStatusChip } from '@/components/common/AnalysisStatusChip';
 import { RelativeTime } from '@/components/common/RelativeTime';
@@ -18,10 +19,17 @@ type Pr = Schemas['PullRequestSummary'];
  */
 export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
   const inFlight = prs.filter(isAnalysisInFlight).length;
+  // Remember that something was in flight, so finishing is announced too (spec §12).
+  const [wasInFlight, setWasInFlight] = useState(false);
+  if (inFlight > 0 && !wasInFlight) setWasInFlight(true);
   return (
     <>
       <p className="sr-only" aria-live="polite" role="status">
-        {inFlight > 0 ? `Analysing ${formatCount(inFlight)} pull ${inFlight === 1 ? 'request' : 'requests'}` : ''}
+        {inFlight > 0
+          ? `Analysing ${formatCount(inFlight)} pull ${inFlight === 1 ? 'request' : 'requests'}`
+          : wasInFlight
+            ? 'All analyses finished'
+            : ''}
       </p>
       <Table>
         <TableHeader>

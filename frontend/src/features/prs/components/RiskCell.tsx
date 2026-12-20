@@ -20,7 +20,7 @@ export function RiskCell({ analysis }: { analysis: Analysis }) {
     return <span className="text-muted-foreground text-sm">—</span>;
   }
   const badge = (
-    <RiskBadge score={analysis.score} band={analysis.band} calibrated={analysis.calibrated ?? false} />
+    <RiskBadge score={analysis.score} band={analysis.band} calibrated={analysis.calibrated ?? undefined} />
   );
   if (analysis.status === 'partial') {
     return (
