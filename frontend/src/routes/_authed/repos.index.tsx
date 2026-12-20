@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Globe, Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
+import type { MeResponse } from '@ahal/contracts';
 
 import { reposSearch } from '../-search';
 
@@ -8,16 +9,16 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { GitHubMark } from '@/components/common/GitHubMark';
 import { PageSkeleton } from '@/components/common/PageSkeleton';
 import { QueryView } from '@/components/common/QueryView';
-import { RelativeTime } from '@/components/common/RelativeTime';
-import { TierBadge } from '@/components/common/TierBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMe } from '@/features/auth/hooks/useMe';
-import { BackfillProgress } from '@/features/repos/components/BackfillProgress';
+import { RepoTable } from '@/features/repos/components/RepoTable';
 import { reposQueryOptions, useRepos } from '@/features/repos/hooks/useRepos';
 import { env } from '@/lib/env';
 
+
+const ALL_INSTALLATIONS = 'all';
 
 export const Route = createFileRoute('/_authed/repos/')({
   validateSearch: reposSearch,
@@ -27,6 +28,40 @@ export const Route = createFileRoute('/_authed/repos/')({
   },
   component: ReposPage,
 });
+
+/** Installation filter (`?installationId=`), shown only with more than one installation. */
+function InstallationFilter({
+  installations,
+  installationId,
+}: {
+  installations: MeResponse['installations'];
+  installationId: string | undefined;
+}) {
+  const navigate = Route.useNavigate();
+  if (installations.length <= 1) return null;
+  return (
+    <Select
+      value={installationId ?? ALL_INSTALLATIONS}
+      onValueChange={(value) =>
+        void navigate({
+          search: (prev) => ({ ...prev, installationId: value === ALL_INSTALLATIONS ? undefined : value }),
+        })
+      }
+    >
+      <SelectTrigger aria-label="Filter by installation" className="w-48">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_INSTALLATIONS}>All installations</SelectItem>
+        {installations.map((inst) => (
+          <SelectItem key={inst.id} value={inst.id}>
+            {inst.accountLogin}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function InstallButton() {
   return (
@@ -71,7 +106,7 @@ function RepoSearch({ q }: { q: string | undefined }) {
   );
 }
 
-/** S2 · Repo list. F1 finishes the table and paging details. */
+/** S2 · Repo list. */
 function ReposPage() {
   const search = Route.useSearch();
   const me = useMe();
@@ -92,7 +127,15 @@ function ReposPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Repositories</h1>
-        <RepoSearch q={search.q} />
+        <div className="flex flex-wrap items-center gap-2">
+          {me.data && (
+            <InstallationFilter
+              installations={me.data.installations}
+              installationId={search.installationId}
+            />
+          )}
+          <RepoSearch q={search.q} />
+        </div>
       </div>
       <QueryView query={repos} skeleton={<PageSkeleton cards={0} />}>
         {(data) => {
@@ -123,46 +166,7 @@ function ReposPage() {
           }
           return (
             <>
-              {/* F1: full S2 table (sorting, row links, low-history warning styling). */}
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Repository</TableHead>
-                    <TableHead>History</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Last activity</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((repo) => (
-                    <TableRow key={repo.id}>
-                      <TableCell>
-                        <Link
-                          to="/repos/$repoId"
-                          params={{ repoId: repo.id }}
-                          className="inline-flex items-center gap-2 font-medium hover:underline"
-                        >
-                          {repo.private ? (
-                            <Lock aria-label="Private" className="size-4" />
-                          ) : (
-                            <Globe aria-label="Public" className="size-4" />
-                          )}
-                          {repo.fullName}
-                        </Link>
-                      </TableCell>
-                      <TableCell>
-                        <TierBadge tier={repo.tier} />
-                      </TableCell>
-                      <TableCell>
-                        <BackfillProgress backfill={repo.backfill} />
-                      </TableCell>
-                      <TableCell>
-                        <RelativeTime iso={repo.lastActivityAt} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <RepoTable repos={rows} />
               {repos.hasNextPage && (
                 <Button
                   type="button"
