@@ -44,6 +44,8 @@ const STATE_TEXT: Record<string, RegExp> = {
   'E05:low-history': /^Low history$/,
   'E06:error-404': /Page not found/,
   'E07:no-data': /No predictions yet/,
+  'E07:default': /of call edges could not be resolved/,
+  'E07:backfilling': /Not enough data/,
   'E08:empty': /No pull requests match these filters/,
   'E08:mixed-status': /^Queued$/,
   'E09:error-404': /Page not found/,

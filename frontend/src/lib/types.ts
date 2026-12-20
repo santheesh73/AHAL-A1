@@ -9,3 +9,4 @@ export type Schemas = components['schemas'];
 export type PredictionReportData = Schemas['PredictionReport'];
 export type AffectedItemData = PredictionReportData['items'][number];
 export type RepoSettingsData = Schemas['RepoSettings'];
+export type RepoOverviewData = Schemas['RepoOverview'];
