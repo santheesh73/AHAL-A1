@@ -1,6 +1,6 @@
 # AHAL AI — API Contract (v1)
 
-> **Status:** Draft v1.5.1 · 2026-12-19
+> **Status:** Draft v1.6.0 · 2026-12-19
 > **Location:** `shared/contracts/Contract.md`
 > **Owner:** Claude Code (`backend/`). **Consumer:** Antigravity (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.
@@ -36,7 +36,7 @@
 | Base URL | `https://api.ahal.dev/api/v1` (production) · `https://api.staging.ahal.dev/api/v1` · `http://localhost:4000/api/v1` |
 | Format | JSON (`application/json; charset=utf-8`) for requests and responses. Errors use `application/problem+json`. |
 | Field naming | `camelCase` in JSON. Enum values are `snake_case` strings, except `ImpactSource` values (`STATIC`, `HISTORY`, `BOTH`) and `Resolution` values, which are uppercase to match the PRD. |
-| IDs | Opaque strings with a type prefix + ULID, e.g. `repo_01JD8Y6Q3W...`. Clients must not parse them. Prefixes: `usr_`, `inst_`, `repo_`, `pr_`, `pred_`, `item_`, `dis_`, `bt_`. |
+| IDs | Opaque strings with a type prefix + ULID, e.g. `repo_01JD8Y6Q3W...`. Clients must not parse them. Prefixes: `usr_`, `inst_`, `repo_`, `pr_`, `pred_`, `item_`, `dis_`, `bt_`, `cov_`. |
 | Timestamps | ISO 8601 in UTC with `Z`, e.g. `2026-11-29T10:15:30Z`. Week buckets use `weekStart` as a date `YYYY-MM-DD` (Monday). |
 | Rates | Fractions from `0` to `1` (e.g. `0.18` = 18%). Scores are integers `0`–`100`. |
 | Nullability | A field that can be unknown is present and `null`; fields are never silently omitted unless marked optional (`?`). |
@@ -60,6 +60,7 @@
 | Authorisation | A user can see a repo only if the AHAL App is installed on it **and** the user has at least read access to it on GitHub. Permissions are cached for 5 minutes. |
 | Admin actions | `PATCH /repos/{repoId}/settings` requires GitHub `admin` or `maintain` permission on the repo. |
 | Unauthenticated | Every endpoint except `/auth/*` and the system endpoints returns `401 unauthenticated` without a valid session. A session also ends (→ `401`) when the user revokes the App's authorisation on GitHub or GitHub refuses to refresh the user's token. |
+| GitHub Actions | S05 and S06 take no session: `Authorization: Bearer <GitHub Actions OIDC token>` (RS256, issuer `https://token.actions.githubusercontent.com`, audience `ahal`). The token's `repository_id` names the repo, which must be installed and enabled; otherwise `404`. The workflow needs `permissions: id-token: write`. Tokens are never logged. |
 | Check order | Authentication (`401`) and CSRF (`403 csrf_failed`) are checked before request validation (`422`) and authorisation (`404` / `403 forbidden`). |
 
 ---
@@ -296,8 +297,10 @@ All paths are relative to `/api/v1`. **Auth:** `none`, `session`, `session+csrf`
 | S02 | GET | `/healthz` | none | Liveness | P0 |
 | S03 | GET | `/readyz` | none | Readiness | P0 |
 | S04 | GET | `/metrics` | internal | Prometheus metrics | P0 |
+| S05 | POST | `/actions/coverage` | oidc | Upload per-test line coverage (GitHub Action) | P1 |
+| S06 | GET | `/actions/selected-tests` | oidc | Tests to run for a PR head (GitHub Action) | P1 |
 
-System endpoints S01–S04 live at the API root (`/webhooks/github`, `/healthz`, …), **not** under `/api/v1`.
+System endpoints S01–S06 live at the API root (`/webhooks/github`, `/healthz`, `/actions/…`), **not** under `/api/v1`.
 
 ---
 
@@ -911,7 +914,7 @@ Every successful change is written to the audit log.
 
 ## 14. System endpoints (backend only)
 
-Not used by the web app. Documented so both agents share one picture.
+Not used by the web app. Documented so both agents share one picture. S05 and S06 are called by AHAL's GitHub Actions (`actions/`).
 
 ### S01 · `POST /webhooks/github`
 
@@ -956,6 +959,57 @@ The handler must respond within 2 seconds; all work happens in the worker.
 ### S04 · `GET /metrics`
 
 Prometheus text format. Private network only; `404` from the public internet. Includes per-stage analysis timings, queue depth, UNRESOLVED rate, check latency p50/p95, error rates.
+
+### S05 · `POST /actions/coverage`
+
+Sent by the `coverage-recorder` Action (`actions/coverage-recorder`), normally nightly on the default branch. It runs each test file alone with coverage and uploads which source lines each test file executed. **Paths and line numbers only, never source.**
+
+| Header | Required | Notes |
+| --- | --- | --- |
+| `Authorization` | yes | `Bearer <OIDC token>`; audience `ahal` |
+| `Content-Encoding` | no | `gzip` allowed |
+
+```json
+{ "v": 1, "sha": "<40-hex commit the tests ran on>", "runner": "vitest",
+  "entries": [ { "testFile": "src/billing/__tests__/invoice.test.ts", "file": "src/billing/invoice.ts", "ranges": [[1, 12], [20, 31]] } ] }
+```
+
+- Paths are repo-relative POSIX paths without `.` or `..` segments; `ranges` are 1-based inclusive line ranges (at most 2 147 483 647), sorted and non-overlapping. `entries` has at least one entry: a run that recorded nothing is not uploaded.
+- Caps: 10 MB decompressed, 200 000 entries, 10 000 ranges per entry.
+- `sha` must equal the token's `sha` claim; the token's `ref` must be the repo's default branch and its `event_name` `push`, `schedule` or `workflow_dispatch` (never a PR event such as `pull_request_target`).
+- The token is checked before the body is read.
+- Coverage is kept 12 months. A prediction uses the upload of the commit nearest its base among the base and its ancestors (`git rev-list` order, up to 2 000 commits back; never a commit after the base; the latest upload when one commit has several). If that commit is more than 14 days older than the base, the report carries the `coverage_stale` warning.
+
+**Responses**
+- `202` `{ "uploadId": "cov_…", "entries": 1234 }` — stored
+- `400 bad_request` — not JSON, not valid gzip, or over 10 MB (raw or decompressed)
+- `401 unauthenticated` — missing, invalid or expired token, or wrong audience or issuer
+- `404 not_found` — the token's repository is not installed or not enabled
+- `409 conflict` — `sha` differs from the token, or the run is not a push, schedule or manual run on the default branch
+- `422 validation_failed` — malformed body or paths, or over 200 000 entries
+- `429 rate_limited` — more than 30 uploads per repository per hour; `Retry-After` gives the seconds to wait
+
+### S06 · `GET /actions/selected-tests?pr=<n>&sha=<head sha>`
+
+Called by the `select-tests` Action on `pull_request`. The token must come from the same repository and the same PR (`ref` is `refs/pull/<pr>/merge`); otherwise `404`.
+
+```json
+{ "mode": "selected", "reason": "enforced: 4 of 120 test files", "runner": "vitest",
+  "command": "pnpm vitest run src/billing/__tests__/invoice.test.ts …",
+  "files": ["src/billing/__tests__/invoice.test.ts"] }
+```
+
+| `mode` | When | `files` / `command` |
+| --- | --- | --- |
+| `selected` | `enforceTestSelection` is on, the gate still holds (`enforceTestSelectionEligible`, §13), the PR has a completed, non-partial prediction for exactly `sha`, and its runner is `jest` or `vitest` | the prediction's `tests.selected` files and `tests.command` |
+| `pending` | the prediction for `sha` is queued or running, or not created yet | empty / `null` |
+| `all` | anything else; `reason` says why (e.g. `gate not met: recall 0.91 < 0.95`, `enforcement off`, `prediction partial`) | empty / `null` |
+
+The Action treats `all`, a timeout and every error as "run everything": it never fails the customer's build.
+
+**Responses:** `200` as above · `401 unauthenticated` · `404 not_found` · `422 validation_failed` · `429 rate_limited` (600 per repository per hour, with `Retry-After`)
+
+A repository that is not set up answers `404` and is remembered for 2 minutes, so a repository installed or re-enabled just now may answer `404` briefly. The `sha` query is not tied to the token (a `pull_request` token's `sha` is the merge commit), so a run can read the selection of any head of its own PR, never of another PR.
 
 ---
 
@@ -1008,6 +1062,7 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | E14 | ☑ | ☑ | ☐ | B7 (needs B5 data) |
 | E15–E16 | ☑ | ☑ | ☐ | B7 |
 | S01–S04 | n/a | ☑ (S01 B6; S02–S04 checked in the API-contract walkthrough) | ☐ | B6 / B9 |
+| S05–S06 | n/a | ☑ (`backend/apps/api/test/actions.int.test.ts`; both Actions end to end in `backend/apps/worker/test/actions.e2e.int.test.ts`; real GitHub run: owner, `docs/actions.md`) | ☐ | B11 |
 
 ---
 
@@ -1030,3 +1085,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.4 | 2026-12-07 | E01–E16 live (local). Wording only, no schema change: E10's `ETag` covers the caller's dismissals (was "cache forever"); `GET`s send `Cache-Control: private, no-cache`; `401`/`403 csrf_failed` are checked before `422`; a revoked GitHub authorisation ends the session. Status table gains a *Live (local)* column |
 | 1.5 | 2026-12-09 | Wording only, no schema change: `tests.estMinutesSaved` (E10) and E07 `ciMinutesSaved` are now populated from ingested CI test durations (B8) and their null rules are documented |
 | 1.5.1 | 2026-12-19 | Documentation only, no schema or meaning change: E01–E16 and S01–S04 re-verified live (local) by the API-contract walkthrough (`docs/progress/API-CONTRACT.md`); local sign-in can also use `SEED_USER_GITHUB_LOGIN` (dev only, §15) |
+| 1.6.0 | 2026-12-19 | Additive: S05 `POST /actions/coverage` and S06 `GET /actions/selected-tests` for AHAL's GitHub Actions (B11), authenticated by GitHub Actions OIDC (§2); ID prefix `cov_`. No new error code: over-cap bodies use `bad_request` and `validation_failed`, so the shared error `code` enum is unchanged. No change to E01–E16 or S01–S04 |

@@ -68,6 +68,7 @@ import {
 
 import { cachedWeightsResolver, type WeightsResolver } from '../calibration/weights.js';
 import type { Mirrors } from '../github/mirror.js';
+import { coverageAtBase } from './coverage.js';
 import { stubProcessor } from './stub.js';
 
 /** Used while the GitHub App pipeline is not configured (no database or App credentials). */
@@ -467,6 +468,14 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
             withTenant(db, tenant, (tx) =>
               testFileDurations(tx, repoId, new Date(baseTime * 1000)),
             ),
+          // B11, hard rule 5: the coverage upload nearest the base among the base and its ancestors.
+          coverage: ({ baseSha, files }) =>
+            coverageAtBase(db, tenant, repoId, {
+              files,
+              ancestors: (limit) => deps.mirrors.ancestors(path, baseSha, limit),
+              commitTime: (sha) => deps.mirrors.commitTime(path, sha),
+              baseTime,
+            }),
           meta: {
             id: PENDING_ID,
             repoId,

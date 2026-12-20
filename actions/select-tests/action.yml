@@ -1,0 +1,37 @@
+name: AHAL select tests
+description: >-
+  Asks AHAL which test files this pull request needs. Outputs mode=selected with the files only when the repository
+  enforces test selection and passes its recall gate; otherwise mode=all. It never fails the build.
+author: AHAL
+inputs:
+  api-url:
+    description: AHAL API base URL (https).
+    required: true
+  wait-seconds:
+    description: How long to wait for AHAL's analysis of this head before falling back to mode=all.
+    default: '300'
+  poll-seconds:
+    description: Seconds between checks while the analysis is pending.
+    default: '10'
+  audience:
+    description: OIDC audience AHAL expects.
+    default: ahal
+outputs:
+  mode:
+    description: selected (run only `files`) or all (run the full suite).
+  files:
+    description: Space-separated repo-relative test files when mode is selected.
+  files-json:
+    description: The same files as a JSON array.
+  command:
+    description: AHAL's command for the selected files (empty when mode is all).
+  runner:
+    description: vitest or jest when mode is selected.
+  reason:
+    description: Why this mode.
+runs:
+  using: node24
+  main: index.js
+branding:
+  icon: filter
+  color: blue

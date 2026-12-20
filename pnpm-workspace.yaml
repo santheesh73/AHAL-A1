@@ -7,6 +7,7 @@ packages:
   - shared/*
   - evaluation
   - tooling/*
+  - actions
   - '!backend/core/fixtures'
 
 # Dependency build scripts (pnpm ≥10 blocks them by default). None is needed: esbuild ships its

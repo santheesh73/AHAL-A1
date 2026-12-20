@@ -87,7 +87,7 @@ export const sessions = pgTable(
 export const objectIndex = pgTable(
   'object_index',
   {
-    /** pred_… or dis_… */
+    /** pred_… or dis_…, or repo_… (B11: the tenant of a repository named by a GitHub Actions OIDC token) */
     id: text('id').primaryKey(),
     installationId: text('installation_id')
       .notNull()

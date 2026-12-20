@@ -48,6 +48,7 @@
     "@testcontainers/postgresql": "12.2.2",
     "@testcontainers/redis": "12.2.2",
     "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
     "pino": "10.4.0",
     "pino-pretty": "13.2.0",

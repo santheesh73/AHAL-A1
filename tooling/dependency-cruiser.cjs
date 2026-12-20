@@ -105,6 +105,29 @@ module.exports = {
       to: { path: '^(backend|evaluation)/' },
     },
     {
+      name: 'actions-no-backend',
+      comment: 'actions/ (the customer-facing GitHub Actions, B11) never imports backend code.',
+      severity: 'error',
+      from: { path: '^actions/' },
+      to: { path: ['^backend/', BACKEND_PACKAGES] },
+    },
+    {
+      name: 'actions-contracts-types-only',
+      comment:
+        'actions/src may import only *types* from @ahal/contracts (its dist/ runs without node_modules).',
+      severity: 'error',
+      from: { path: '^actions/src/' },
+      to: { path: '^shared/contracts/', dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'actions-node-builtins-only',
+      comment:
+        'actions/src runs on the GitHub runner with no install step: Node built-ins and its own files only.',
+      severity: 'error',
+      from: { path: '^actions/src/' },
+      to: { dependencyTypesNot: ['core', 'local', 'type-only'], pathNot: '^actions/src/' },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

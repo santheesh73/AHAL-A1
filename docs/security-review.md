@@ -42,6 +42,7 @@ Each item: **pass** (evidence), **fixed** (finding), or **accepted** (reason).
 | --- | --- | --- |
 | public | S02 `/healthz`, S03 `/readyz`, E01 login, E02 callback | `test/system.test.ts`, `test/auth.int.test.ts` |
 | webhook HMAC | S01 `/webhooks/github` | `test/webhooks.test.ts`: missing/wrong signature → 401, constant-time compare, raw-body verification |
+| Actions OIDC (B11) | S05 `POST /actions/coverage`, S06 `GET /actions/selected-tests` | `test/oidc.test.ts`, `test/actions.int.test.ts`, worker `actions.e2e.int.test.ts`: bad signature, `alg`, `iss`, `aud`, expiry → 401; unknown, disabled or suspended repository → 404; S05 from a non-default branch or a `sha` other than the token's → 409; S06 for another PR → 404 |
 | metrics | S04 `/metrics` | `METRICS_TOKEN` bearer or private network; XFF spoof test in `test/system.test.ts` |
 | session | E03–E16 reads | `test/contract.live.int.test.ts`: 401 without session, 404 (not 403) for repos the user cannot see, so existence does not leak |
 | session + CSRF | E04 logout, E12–E16 writes | `X-CSRF-Token` constant-time compare → 403 `csrf_failed`; tests in `test/contract.live.int.test.ts` |
@@ -150,3 +151,26 @@ The 5 fixable OS findings are expected to clear with `apt-get upgrade`; the CI j
   is in `SECRET_VARS`, and never appears in errors (they name the HTTP status only) or logs (auth headers redacted).
 - **Owner checks before enabling:** Groq's data-retention terms for API inputs, and the chosen `GROQ_MODEL`. Real
   Groq calls were not made from the build environment (host not reachable); a staging check is pending.
+
+### GitHub Actions endpoints and OIDC (B11) — pass
+
+S05 and S06 are reached from customers' CI jobs. They are authenticated with the job's GitHub Actions OIDC token
+([ADR 0021](./adr/0021-github-actions-oidc.md)).
+
+| Threat | Mitigation | Evidence |
+| --- | --- | --- |
+| Forged token | RS256 only (`alg` checked before verifying), keys from the configured issuer's JWKS (https, http only for localhost), `iss` exact match, 16 KB cap | `test/oidc.test.ts` |
+| Token meant for another service replayed to AHAL | `aud` must be `ACTIONS_OIDC_AUDIENCE` (default `ahal`; GitHub's default audience is refused) | `test/oidc.test.ts`, e2e wrong-audience case |
+| Replay of a captured AHAL token within its lifetime (minutes) | It allows only what its run could do: an upload for that commit on the default branch, or a read of that PR's selection. Tokens are never logged (route logs carry the repository, run ID and counts) | `routes/actions.ts`; redaction test |
+| Another repository, or a renamed one | Tenant found by the signed `repository_id`, never by name; only served installations (not deleted or suspended) and enabled repositories | `test/actions.int.test.ts` (suspended, disabled, moved installation) |
+| PR or fork poisoning coverage | S05 only from `push`/`schedule`/`workflow_dispatch` runs on `refs/heads/<default>` (not `pull_request_target`), with the body's `sha` equal to the token's; fork PRs get no OIDC token at all | `test/actions.int.test.ts`, e2e 409 case |
+| Poisoned coverage hiding tests | Coverage only adds tests to the static selection (core union), and only uploads for the base or its ancestors are used (hard rule 5) | e2e "after the base" case; `core/risk` tests |
+| Reading another PR's selection | S06 requires the token's `ref` to be that PR's `refs/pull/<n>/…` and a `pull_request*` event. The `sha` query is not tied to the token (its `sha` is the merge commit), so a run can read any head of its own PR only | `test/actions.int.test.ts`, e2e |
+| Oversized or hostile body | 10 MB raw and decompressed (gzip `maxOutputLength`: no bomb), 200k entries, 10k ranges, path rules (no absolute paths, `..` or NUL) → 400/422 | `test/actions.int.test.ts` (gzip bomb) |
+| Abuse | 30 uploads and 600 selection reads per repository per hour, keyed by the token's `repository_id` before any database work, `Retry-After` on 429 (in memory per instance; ADR 0021 §6) | `test/actions.int.test.ts` |
+| Tenant-scan amplification: a valid token from any repository not set up with AHAL | Misses cached 2 minutes; at most 60 tenant scans per instance per minute; S05 authenticates before reading the body | `test/actions.int.test.ts` (anonymous 11 MB body → 401; cached 404) |
+| Issuer outage amplification | JWKS fetched at most once a minute, failures included; malformed keys skipped | `test/oidc.test.ts` |
+| Test code minting AHAL tokens during coverage runs | The recorder removes `ACTIONS_ID_TOKEN_REQUEST_URL`/`_TOKEN` from the test processes' environment | `actions/src/coverage-recorder/main.ts` |
+| Shell injection through selected file names | Docs pass `files-json` through `env:` to an argv call, never spliced into `run:` | `docs/actions.md` |
+| Source exposure | Uploads hold paths and line ranges only; the Action never sends file contents | `actions/test/istanbul.test.ts`; schema is strict |
+| Breaking the customer's build | `select-tests` maps every failure to `mode=all`; `coverage-recorder` only warns | `actions/test/*.test.ts` |

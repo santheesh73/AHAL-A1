@@ -13,6 +13,7 @@ export const ID_PREFIXES = {
   item: 'item_',
   dismissal: 'dis_',
   backtest: 'bt_',
+  coverageUpload: 'cov_',
 } as const;
 
 const prefixedId = (prefix: string, name: string) =>
@@ -32,6 +33,7 @@ export const PredictionIdSchema = prefixedId(ID_PREFIXES.prediction, 'Prediction
 export const ItemIdSchema = prefixedId(ID_PREFIXES.item, 'ItemId');
 export const DismissalIdSchema = prefixedId(ID_PREFIXES.dismissal, 'DismissalId');
 export const BacktestRunIdSchema = prefixedId(ID_PREFIXES.backtest, 'BacktestRunId');
+export const CoverageUploadIdSchema = prefixedId(ID_PREFIXES.coverageUpload, 'CoverageUploadId');
 
 /** ISO 8601 UTC timestamp with `Z`, e.g. `2026-11-29T10:15:30Z`. */
 export const TimestampSchema = z.iso

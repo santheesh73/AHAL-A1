@@ -13,3 +13,4 @@ export * from './accuracy.js';
 export * from './settings.js';
 export * from './system.js';
 export * from './requests.js';
+export * from './actions.js';

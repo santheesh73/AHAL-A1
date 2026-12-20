@@ -11,6 +11,7 @@ import { createAuth } from './auth/session.js';
 import { loadServedMocks } from './mocks.js';
 import { registerErrorHandling } from './plugins/errors.js';
 import { registerSecurity } from './plugins/security.js';
+import { registerActionsRoutes, type ActionsDeps } from './routes/actions.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerDocsRoutes } from './routes/docs.js';
 import { registerSystemRoutes, type ReadinessCheck } from './routes/system.js';
@@ -34,6 +35,8 @@ export interface BuildAppOptions {
   webhooks?: WebhookDeps;
   /** B7: the live dashboard API. Without it, /api/v1 serves mocks (API_SERVE_MOCKS) or 501. */
   dashboard?: DashboardDeps;
+  /** B11: S05/S06 for AHAL's GitHub Actions. Without it they answer 401 (no token can be verified). */
+  actions?: ActionsDeps;
 }
 
 export async function buildApp({
@@ -43,6 +46,7 @@ export async function buildApp({
   metrics = createMetrics('api'),
   webhooks,
   dashboard,
+  actions,
 }: BuildAppOptions): Promise<FastifyInstance> {
   if (config.API_SERVE_MOCKS && config.NODE_ENV === 'production')
     throw new Error('API_SERVE_MOCKS is refused in production');
@@ -93,6 +97,7 @@ export async function buildApp({
 
   registerSystemRoutes(app, { config, metrics, checks });
   await registerWebhookRoutes(app, config, webhooks);
+  await registerActionsRoutes(app, actions);
   if (config.NODE_ENV !== 'production') await registerDocsRoutes(app);
   const auth = dashboard ? createAuth(dashboard) : null;
   registerDashboardRoutes(
@@ -117,7 +122,7 @@ declare module 'fastify' {
 
 /**
  * Every route is a contract endpoint, which carries its auth class (none, webhook HMAC, metrics token, session,
- * session + CSRF, admin), the CORS preflight, or one of the non-production docs routes. Throws otherwise.
+ * session + CSRF, admin, Actions OIDC), the CORS preflight, or one of the non-production docs routes. Throws otherwise.
  */
 export function assertRouteClassified(route: {
   method: string | string[];

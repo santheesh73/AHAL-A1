@@ -27,6 +27,7 @@ import {
   registerInstallation,
   requestDeletion,
   saveCiRun,
+  saveCoverageUpload,
   savePrediction,
   saveSnapshot,
   scheduleDeletion,
@@ -302,8 +303,28 @@ describe('data lifecycle against Postgres 16', () => {
       }
     });
 
+    await withTenant(client, inst.id, async (tx) => {
+      for (const [id, days] of [
+        ['cov_0000000001', d12 + 1],
+        ['cov_0000000002', d12 - 1],
+      ] as const)
+        await saveCoverageUpload(
+          tx,
+          {
+            id,
+            repoId: REPO.id,
+            commitSha: 'e'.repeat(40),
+            runner: 'vitest',
+            runId: 1,
+            entries: [{ testFile: 'a.test.ts', file: 'a.ts', ranges: [[1, 2]] }],
+          },
+          ago(days),
+        );
+    });
+
     const counts = await applyRetention(client, inst.id, NOW);
     expect(counts).toEqual({
+      coverage_uploads: 1,
       'public.object_index': 2, // pred_…Q2 and dis_…Q2
       dismissals: 1,
       outcome_windows: 1,
@@ -333,6 +354,9 @@ describe('data lifecycle against Postgres 16', () => {
       tests: Number(
         (await tx.query<{ n: string }>('SELECT count(*) AS n FROM ci_tests')).rows[0]!.n,
       ),
+      coverage: (
+        await tx.query<{ upload_id: string }>('SELECT upload_id FROM coverage_entries')
+      ).rows.map((r) => r.upload_id),
     }));
     expect(left).toEqual({
       predictions: ['pred_01JDA1P9Q1', 'pred_01JDA1P9Q3', 'pred_01JDA1P9Q4'],
@@ -340,6 +364,7 @@ describe('data lifecycle against Postgres 16', () => {
       snapshots: ['1', '2', '4'],
       runs: [702],
       tests: 1,
+      coverage: ['cov_0000000002'],
     });
     // Idempotent.
     expect(await applyRetention(client, inst.id, NOW)).toEqual({});

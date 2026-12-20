@@ -66,6 +66,20 @@ describe('loadApiConfig', () => {
     );
   });
 
+  it('defaults the Actions OIDC issuer and audience; http only for a local fake issuer', () => {
+    const c = loadApiConfig(valid);
+    expect([c.ACTIONS_OIDC_ISSUER, c.ACTIONS_OIDC_AUDIENCE]).toEqual([
+      'https://token.actions.githubusercontent.com',
+      'ahal',
+    ]);
+    expect(
+      loadApiConfig({ ...valid, ACTIONS_OIDC_ISSUER: 'http://127.0.0.1:4011' }).ACTIONS_OIDC_ISSUER,
+    ).toBe('http://127.0.0.1:4011');
+    expect(() =>
+      loadApiConfig({ ...valid, ACTIONS_OIDC_ISSUER: 'http://oidc.example.com' }),
+    ).toThrow(/ACTIONS_OIDC_ISSUER/);
+  });
+
   it('needs the OAuth client ID and secret together, and https GitHub URLs', () => {
     const c = loadApiConfig(valid);
     expect([c.GITHUB_OAUTH_URL, c.GITHUB_API_URL]).toEqual([

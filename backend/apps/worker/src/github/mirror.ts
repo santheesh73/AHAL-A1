@@ -40,6 +40,8 @@ export interface Mirrors {
   mergeBase(path: string, a: string, b: string): Promise<string>;
   /** Committer time (epoch seconds) of a commit. */
   commitTime(path: string, sha: string): Promise<number>;
+  /** `sha` and its ancestors, nearest first (`git rev-list` order), at most `limit`; [] when `sha` is unknown. */
+  ancestors(path: string, sha: string, limit: number): Promise<string[]>;
   /** First-parent commits on the default branch. */
   commitCount(path: string): Promise<number>;
   /** Deletes a repository's mirror (repository removed from the App, or the App uninstalled). */
@@ -160,6 +162,14 @@ export function createMirrors(options: MirrorOptions): Mirrors {
       return Number(
         (await git(path, ['show', '-s', '--format=%ct', '--end-of-options', sha])).trim(),
       );
+    },
+    async ancestors(path, sha, limit) {
+      try {
+        const out = await git(path, ['rev-list', `--max-count=${limit}`, '--end-of-options', sha]);
+        return out.split('\n').filter((l) => /^[0-9a-f]{40}$/.test(l));
+      } catch {
+        return []; // an unknown commit
+      }
     },
     async commitCount(path) {
       return Number((await git(path, ['rev-list', '--first-parent', '--count', 'HEAD'])).trim());

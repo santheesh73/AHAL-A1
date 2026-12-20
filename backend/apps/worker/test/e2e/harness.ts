@@ -13,7 +13,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { pino, type Logger } from 'pino';
 
-import { buildApp, createRedisWebhookSink } from '@ahal/api';
+import { buildApp, createOidcVerifier, createRedisWebhookSink } from '@ahal/api';
 import { loadApiConfig } from '@ahal/config';
 import { installationIdOf, repoIdOf } from '@ahal/contracts';
 import { createDb, migrate, withTenant, type DbClient } from '@ahal/db';
@@ -69,6 +69,8 @@ export async function startHarness(options: {
   baseCacheSize?: number;
   /** The outcome tracker's clock (B8: tests move it past a window's 14 days). */
   outcomesNow?: () => number;
+  /** B11: serve S05/S06, trusting Actions OIDC tokens from this issuer (a local fake). */
+  actionsOidcIssuer?: string;
 }): Promise<Harness> {
   const { repo } = options;
   const { privateKey } = generateKeyPairSync('rsa', {
@@ -131,6 +133,14 @@ export async function startHarness(options: {
       logger,
       checks: { postgres: () => db.ping(), redis: async () => void (await apiRedis.ping()) },
       webhooks: { sink },
+      ...(options.actionsOidcIssuer
+        ? {
+            actions: {
+              db,
+              verifier: createOidcVerifier({ issuer: options.actionsOidcIssuer, audience: 'ahal' }),
+            },
+          }
+        : {}),
     });
     api.addHook('onClose', () => sink.close());
     const apiUrl = await api.listen({ port: 0, host: '127.0.0.1' });

@@ -10,6 +10,7 @@ backend/apps/          api (Fastify), worker (BullMQ), cli
 backend/core/          pure engine: parser, graph, impact, risk (+ fixtures/: golden cases; `pnpm fixtures:update` renders expected.json and expected-report.json)
 backend/adapters/      db, github, history, indexer, outcomes, llm — the only I/O code
 backend/lib/           config, errors, observability, queues (shared server utilities)
+actions/               GitHub Actions (coverage-recorder, select-tests): Node built-ins only, committed dist/
 backend/calibration/   Python (uv, numpy) weight fitting: pooled + per-repo shrinkage, reliability/ECE (B10)
 shared/contracts/      Zod schemas, openapi.yaml, generated types, mocks, Contract.md
 evaluation/            backtests, baselines, mutation, reports
@@ -53,6 +54,9 @@ node backend/apps/cli/dist/bin.js reprocess --installation … --repo owner/name
 pnpm alerts:check   (B9: promtool check + unit tests of infra/alerts in Docker) | pnpm security:audit   (pnpm audit --prod, high+)
 pnpm --filter @ahal/worker load [--phase 5m] [--no-scip]   (B9 webhook load: k6 in Docker against real API + workers, fake GitHub) | pnpm --filter @ahal/api load:dashboard   (B9 dashboard load, 50 VUs)
 Worker env (B9): WORKER_METRICS_PORT (9465; /metrics + /healthz), ANALYSIS_DEADLINE_MS, ANALYSIS_MAX_SOURCE_BYTES, METRICS_TOKEN. Runbooks: docs/runbooks/. Security: docs/security-review.md
+pnpm actions:check   (B11: rebuilds actions/dist and fails if it changed; commit dist/ after editing actions/src) | pnpm --filter @ahal/actions test
+API Actions env (B11, docs/actions.md): ACTIONS_OIDC_ISSUER (default GitHub's; http only for localhost), ACTIONS_OIDC_AUDIENCE (ahal); S05/S06 need no other secret
+pnpm --filter @ahal/worker exec vitest run --config vitest.int.config.ts test/actions.e2e.int.test.ts   (B11 local E2E: both Actions' real entry points, fake GitHub + fake OIDC)
 
 ## Definition of done
 Tests added; golden fixtures (backend/core/fixtures) updated only with a reason in the PR/commit message; CI green; ADR written for any architecture change.

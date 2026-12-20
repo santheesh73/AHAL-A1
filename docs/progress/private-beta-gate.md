@@ -35,7 +35,7 @@ human SZZ audit, and decisions on two research gates (B1, B5) that were already 
 | FR-16 | Runner detection and command (Jest / Vitest) (plan B4) | — | `core/risk` tests | ✅ |
 | FR-17 | Nx / Turborepo narrowing (plan B4) | — | `core/risk` tests | ✅ |
 | FR-18 | Test gaps (plan B4) | — | `core/risk` tests | ✅ |
-| FR-19 | Coverage recording Action (plan "after B10", kickoff B11 P1) | — | — | ⬜ P1 |
+| FR-19 | Coverage recording Action (plan "after B10", kickoff B11 P1) | a test reached only at runtime is selected via coverage | B11 local e2e (`actions.e2e.int.test.ts`): not selected without coverage, `via: coverage` after the real recorder's upload; real GitHub run pending (owner, `docs/actions.md`) | ✅ local · ⚠️ real GitHub pending |
 | FR-20 | Not referenced in the plan or kickoff | — | — | ⬜ unknown — confirm against PRD |
 | FR-21 | LLM summary verified against the graph (plan B10) | verifier drops 100 % of fakes | LLM gate in place (budget, breaker, timeout; `summary: null` today) | ⬜ B10 |
 | FR-22 | Outcome tracking: CI results, next commits (plan B8) | 100 % of predictions linked | `docs/progress/B8.md`: 1 of 1 due prediction linked locally; `OutcomeWindowsOverdue` alert | ⚠️ staging pending |
@@ -64,6 +64,10 @@ not an FR row but it is a beta-relevant fact: **prediction quality is unproven**
 
 **US-12** (kickoff B9) — *inferred: an installation's data is deleted on request or after uninstall*: `ahal data
 delete` (operator CLI) and the daily sweep; runbook `docs/runbooks/data-deletion.md`. ✅ (inferred meaning).
+
+**US-09** (kickoff B11, P1) — *CI runs only the selected tests once trusted*: `actions/select-tests` gives
+`mode=selected` only with enforcement on and the recall gate met (≥ 0.95), else `mode=all`; never fails the build.
+Local e2e ✅; real GitHub run pending (owner, `docs/actions.md`).
 
 ## Security
 

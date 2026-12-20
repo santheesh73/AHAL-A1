@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: AHAL API
-  version: 1.5.1
+  version: 1.6.0
   description: AHAL dashboard API (v1) and system endpoints. Generated from the Zod schemas in shared/contracts; see Contract.md.
 servers:
   - url: http://localhost:4000/api/v1
@@ -51,6 +51,11 @@ components:
       type: http
       scheme: bearer
       description: METRICS_TOKEN; not needed from private networks.
+    actionsOidc:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "GitHub Actions OIDC ID token (RS256, issuer token.actions.githubusercontent.com, audience `ahal`). The workflow needs `permissions: id-token: write`."
   schemas:
     ProblemDetails:
       type: object
@@ -1636,6 +1641,120 @@ components:
     PrometheusText:
       type: string
       description: Prometheus text exposition format.
+    CoverageUploadAccepted:
+      type: object
+      properties:
+        uploadId:
+          $ref: "#/components/schemas/CoverageUploadId"
+        entries:
+          type: integer
+          minimum: 0
+      required:
+        - uploadId
+        - entries
+      additionalProperties: false
+    CoverageUploadId:
+      type: string
+      pattern: ^cov_[0-9A-HJKMNP-TV-Z]{10,26}$
+      description: Opaque ID with prefix `cov_`. Clients must not parse it.
+    CoverageUploadRequest:
+      type: object
+      properties:
+        v:
+          type: number
+          enum:
+            - 1
+        sha:
+          $ref: "#/components/schemas/GitSha"
+        runner:
+          $ref: "#/components/schemas/CoverageRunner"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoverageEntry"
+          minItems: 1
+          maxItems: 200000
+      required:
+        - v
+        - sha
+        - runner
+        - entries
+      additionalProperties: false
+      description: "Per-test line coverage: paths and line numbers only, never source. May be sent gzip-compressed (Content-Encoding: gzip)."
+    CoverageRunner:
+      type: string
+      enum:
+        - vitest
+        - jest
+    CoverageEntry:
+      type: object
+      properties:
+        testFile:
+          $ref: "#/components/schemas/RepoRelativePath"
+        file:
+          $ref: "#/components/schemas/RepoRelativePath"
+        ranges:
+          type: array
+          items:
+            type: array
+            prefixItems:
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+              - type: integer
+                minimum: 1
+                maximum: 2147483647
+          minItems: 1
+          maxItems: 10000
+      required:
+        - testFile
+        - file
+        - ranges
+      additionalProperties: false
+    RepoRelativePath:
+      type: string
+      minLength: 1
+      maxLength: 1024
+    SelectedTestsResponse:
+      type: object
+      properties:
+        mode:
+          $ref: "#/components/schemas/SelectedTestsMode"
+        reason:
+          type: string
+          minLength: 1
+        runner:
+          type:
+            - string
+            - "null"
+          enum:
+            - jest
+            - vitest
+            - unknown
+            - null
+        command:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        files:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+        - mode
+        - reason
+        - runner
+        - command
+        - files
+      additionalProperties: false
+    SelectedTestsMode:
+      type: string
+      enum:
+        - selected
+        - all
+        - pending
   parameters: {}
 paths:
   /auth/github/login:
@@ -3666,4 +3785,233 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+  /actions/coverage:
+    post:
+      operationId: uploadCoverage
+      summary: S05 · Upload per-test line coverage (GitHub Action)
+      description: "Sent by the AHAL coverage-recorder Action on the default branch. Authorization: Bearer <GitHub Actions OIDC token> with audience `ahal`; the token names the repository. Paths and line numbers only, never source. Body may be gzip-compressed; 10 MB decompressed and 200 000 entries at most."
+      tags:
+        - actions
+      security:
+        - actionsOidc: []
+      servers:
+        - url: http://localhost:4000
+          description: Local
+        - url: https://api.staging.ahal.dev
+          description: Staging
+        - url: https://api.ahal.dev
+          description: Production
+      x-ahal-endpoint-id: S05
+      x-ahal-auth: oidc
+      x-ahal-milestone: B11
+      x-ahal-priority: P1
+      x-ahal-mock-states: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^Bearer \S+$
+          required: true
+          name: authorization
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoverageUploadRequest"
+      responses:
+        "202":
+          description: Stored; used by the next analysis whose base descends from `sha`.
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverageUploadAccepted"
+        "400":
+          description: bad_request — not JSON, not valid gzip, or over 10 MB (raw or decompressed)
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: unauthenticated — missing, invalid or expired OIDC token, or wrong audience
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: not_found — the token’s repository is not installed or not enabled
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: conflict — `sha` differs from the token’s `sha`, or the run is not on the default branch
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: validation_failed — malformed entries or paths, or over 200 000 entries
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "429":
+          description: rate_limited — see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "500":
+          description: internal — unexpected server error
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /actions/selected-tests:
+    get:
+      operationId: selectedTests
+      summary: S06 · Tests to run for a PR head (GitHub Action)
+      description: Called by the AHAL select-tests Action on `pull_request`. The OIDC token must be from that repository and that PR (`ref` refs/pull/<pr>/merge). `selected` only when the repo enforces test selection, its gate holds and a complete prediction exists for `sha`; otherwise `all` with a reason, or `pending` while the analysis runs.
+      tags:
+        - actions
+      security:
+        - actionsOidc: []
+      servers:
+        - url: http://localhost:4000
+          description: Local
+        - url: https://api.staging.ahal.dev
+          description: Staging
+        - url: https://api.ahal.dev
+          description: Production
+      x-ahal-endpoint-id: S06
+      x-ahal-auth: oidc
+      x-ahal-milestone: B11
+      x-ahal-priority: P1
+      x-ahal-mock-states: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+          required: true
+          name: pr
+          in: query
+        - schema:
+            $ref: "#/components/schemas/GitSha"
+          required: true
+          name: sha
+          in: query
+        - schema:
+            type: string
+            pattern: ^Bearer \S+$
+          required: true
+          name: authorization
+          in: header
+      responses:
+        "200":
+          description: What to run.
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectedTestsResponse"
+        "401":
+          description: unauthenticated — missing, invalid or expired OIDC token, or wrong audience
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: not_found — repository not installed or enabled, or the token is not from this PR
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: validation_failed — bad `pr` or `sha`
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "429":
+          description: rate_limited — see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "500":
+          description: internal — unexpected server error
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 webhooks: {}

@@ -7,6 +7,7 @@ import { createRedisConnection } from '@ahal/queues';
 
 import { buildApp } from './app.js';
 import { createTokenCipher } from './auth/crypto.js';
+import { createOidcVerifier } from './auth/oidc.js';
 import { redisPermissionCache } from './auth/visibility.js';
 import { createRedisWebhookSink } from './webhooks/sink.js';
 
@@ -96,6 +97,13 @@ const app = await buildApp({
     },
   },
   webhooks: { sink: webhookSink },
+  actions: {
+    db,
+    verifier: createOidcVerifier({
+      issuer: config.ACTIONS_OIDC_ISSUER,
+      audience: config.ACTIONS_OIDC_AUDIENCE,
+    }),
+  },
   ...(dashboard ? { dashboard } : {}),
 });
 

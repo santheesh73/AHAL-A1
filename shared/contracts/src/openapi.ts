@@ -4,7 +4,7 @@ import type { z } from 'zod';
 
 import { endpoints, API_PREFIX, type AuthMode, type EndpointDef } from './endpoints.js';
 
-export const CONTRACT_VERSION = '1.5.1';
+export const CONTRACT_VERSION = '1.6.0';
 
 const API_SERVERS = [
   { url: `http://localhost:4000${API_PREFIX}`, description: 'Local' },
@@ -20,6 +20,7 @@ const SECURITY: Record<AuthMode, Record<string, string[]>[]> = {
   admin: [{ sessionCookie: [], csrfToken: [] }],
   signature: [{ webhookSignature: [] }],
   internal: [{}, { metricsToken: [] }],
+  oidc: [{ actionsOidc: [] }],
 };
 
 type AnyObject = z.ZodObject;
@@ -106,6 +107,13 @@ export function buildOpenApiDocument(): OpenApiDocument {
     type: 'http',
     scheme: 'bearer',
     description: 'METRICS_TOKEN; not needed from private networks.',
+  });
+  registry.registerComponent('securitySchemes', 'actionsOidc', {
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'JWT',
+    description:
+      'GitHub Actions OIDC ID token (RS256, issuer token.actions.githubusercontent.com, audience `ahal`). The workflow needs `permissions: id-token: write`.',
   });
   for (const e of endpoints) registerEndpoint(registry, e);
 

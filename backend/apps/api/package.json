@@ -9,6 +9,11 @@
       "@ahal/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@ahal/source": "./src/testing/fake-oidc.ts",
+      "types": "./dist/testing/fake-oidc.d.ts",
+      "default": "./dist/testing/fake-oidc.js"
     }
   },
   "files": [
