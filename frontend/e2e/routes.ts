@@ -8,7 +8,7 @@ export interface RouteState {
   path: string;
   mock?: string;
   /** Milestone whose screens this state belongs to (screenshots go to e2e/screenshots/<milestone>/). */
-  milestone?: 'F1' | 'F2';
+  milestone?: 'F1' | 'F2' | 'F3';
   /** Extra steps after the page settles (for example opening a toggle). */
   after?: (page: Page) => Promise<void>;
 }
@@ -77,7 +77,33 @@ export const ROUTES: RouteState[] = [
   },
   { name: 'prediction-404', path: `/predictions/${PRED}`, mock: 'E10:error-404', milestone: 'F2' },
   { name: 'prediction-500', path: `/predictions/${PRED}`, mock: 'E10:error-500', milestone: 'F2' },
-  { name: 'prediction-graph', path: `/predictions/${PRED}?tab=graph` },
+  { name: 'prediction-graph', path: `/predictions/${PRED}?tab=graph`, mock: 'E10:high', milestone: 'F3' },
+  {
+    name: 'graph-large',
+    path: `/predictions/${PRED}?tab=graph`,
+    mock: 'E10:high,E11:large',
+    milestone: 'F3',
+  },
+  {
+    name: 'graph-truncated',
+    path: `/predictions/${PRED}?tab=graph`,
+    mock: 'E10:high,E11:truncated',
+    milestone: 'F3',
+  },
+  { name: 'graph-list', path: `/predictions/${PRED}?tab=graph&view=list`, mock: 'E10:high', milestone: 'F3' },
+  {
+    name: 'graph-details',
+    path: `/predictions/${PRED}?tab=graph&node=item_01JDA1PA01`,
+    mock: 'E10:high',
+    milestone: 'F3',
+  },
+  {
+    name: 'graph-search',
+    path: `/predictions/${PRED}?tab=graph&q=checkout`,
+    mock: 'E10:high',
+    milestone: 'F3',
+  },
+  { name: 'graph-500', path: `/predictions/${PRED}?tab=graph`, mock: 'E10:high,E11:error-500', milestone: 'F3' },
   { name: 'accuracy', path: `/repos/${REPO}/accuracy` },
   { name: 'accuracy-no-backtest', path: `/repos/${REPO}/accuracy`, mock: 'E14:no-backtest' },
   { name: 'settings', path: `/repos/${REPO}/settings` },

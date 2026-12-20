@@ -114,12 +114,31 @@ export function GraphListView({
                 <FileLink target={n.ref} />
               </TableCell>
               <TableCell className="text-muted-foreground max-w-64 text-xs whitespace-normal">
-                {(parents.get(n.id) ?? []).join(', ') || '—'}
+                <Parents labels={parents.get(n.id) ?? []} />
               </TableCell>
             </TableRow>
           );
         })}
       </TableBody>
     </Table>
+  );
+}
+
+const PARENTS_SHOWN = 3;
+
+/** The first few parents, then a count, so a hub node does not make its row very tall. */
+function Parents({ labels }: { labels: string[] }) {
+  if (labels.length === 0) return <>—</>;
+  const rest = labels.length - PARENTS_SHOWN;
+  return (
+    <>
+      {labels.slice(0, PARENTS_SHOWN).join(', ')}
+      {rest > 0 && (
+        <details className="mt-0.5">
+          <summary className="cursor-pointer underline-offset-2 hover:underline">+{rest} more</summary>
+          {labels.slice(PARENTS_SHOWN).join(', ')}
+        </details>
+      )}
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { open, PRED, REPO } from './support';
 
@@ -203,3 +203,95 @@ test.describe('F2 · PR list, PR detail and report', () => {
     await expect(page.getByRole('tab', { name: 'Unresolved (0)' })).toBeVisible();
   });
 });
+
+test.describe('F3 · blast-radius graph', () => {
+  const graphReady = (page: Page, n: number) =>
+    page.waitForFunction((count) => window.__ahalCy?.nodes().length === count, n, { timeout: 10_000 });
+
+  test('E11 large (500 nodes) is interactive within 3 s of opening the tab', async ({ page }) => {
+    await open(page, `/predictions/${PRED}`, 'E10:high,E11:large');
+    const start = Date.now();
+    await page.getByRole('tab', { name: 'Graph' }).click();
+    await graphReady(page, 500);
+    // Interactive: a tap on a node selects it and opens its details.
+    const id = await page.evaluate(() => {
+      const cy = window.__ahalCy!;
+      const node = cy.nodes()[10]!;
+      node.emit('tap');
+      return node.id();
+    });
+    await expect(page).toHaveURL(new RegExp(`node=${id}`));
+    const ms = Date.now() - start;
+    test.info().annotations.push({ type: 'interactive-ms', description: String(ms) });
+    expect(ms).toBeLessThanOrEqual(3000);
+  });
+
+  test('a click on a node in the canvas opens its details', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
+    await graphReady(page, 43);
+    const pos = await page.evaluate(() => {
+      const n = window.__ahalCy!.getElementById('item_01JDA1PA01');
+      const p = n.renderedPosition();
+      return { x: p.x, y: p.y };
+    });
+    const box = (await page.getByRole('img', { name: /Blast-radius graph/ }).boundingBox())!;
+    await page.mouse.click(box.x + pos.x, box.y + pos.y);
+    await expect(page).toHaveURL(/node=item_01JDA1PA01/);
+    await expect(page.getByRole('region', { name: 'POST /checkout' })).toBeVisible();
+  });
+
+  test('zoom and fit change the viewport', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
+    await graphReady(page, 43);
+    await page.waitForTimeout(400); // layout animation
+    const zoom = () => page.evaluate(() => window.__ahalCy!.zoom());
+    const before = await zoom();
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    expect(await zoom()).toBeGreaterThan(before);
+    await page.getByRole('button', { name: 'Fit graph' }).click();
+    expect(await zoom()).toBeCloseTo(before, 2);
+  });
+
+  test('edges differ by line style, not colour alone', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
+    await graphReady(page, 43);
+    const styles = await page.evaluate(() =>
+      [...new Set(window.__ahalCy!.edges().map((e) => `${e.classes().join(' ')}:${e.style('line-style')}`))].sort(),
+    );
+    expect(styles).toEqual(expect.arrayContaining(['history:dashed', 'static:solid']));
+    for (const s of styles) {
+      const [cls, line] = s.split(':');
+      expect({ static: 'solid', history: 'dashed', unresolved: 'dotted' }[cls as 'static']).toBe(line);
+    }
+  });
+
+  test('filters refetch, keep the selection and survive a reload', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph&node=item_01JDA1PA01`, 'E10:high');
+    await expect(page.getByRole('region', { name: 'POST /checkout' })).toBeVisible();
+    const requests: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/graph')) requests.push(r.url());
+    });
+    await page.getByRole('checkbox', { name: 'HISTORY' }).click();
+    await expect(page).toHaveURL(/source=STATIC%2CBOTH|source=STATIC,BOTH/);
+    await expect.poll(() => requests.some((u) => /source=STATIC(%2C|,)BOTH/.test(u))).toBe(true);
+    await expect(page).toHaveURL(/node=item_01JDA1PA01/);
+    await page.reload();
+    await expect(page.getByRole('checkbox', { name: 'HISTORY' })).not.toBeChecked();
+    await expect(page.getByRole('region', { name: 'POST /checkout' })).toBeVisible();
+  });
+
+  test('List view works by keyboard only', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
+    await page.getByRole('button', { name: 'List view' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/view=list/);
+    const table = page.getByRole('table', { name: 'Graph nodes' });
+    await expect(table.getByRole('row')).toHaveCount(44);
+    await table.getByRole('button', { name: /POST \/checkout/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/node=item_01JDA1PA01/);
+    await expect(page.getByRole('heading', { name: 'POST /checkout' })).toBeFocused();
+  });
+});
+
