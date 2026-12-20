@@ -224,6 +224,15 @@ describe('filters', () => {
     expect(mixed.countedFiles).toEqual(['b.ts']);
   });
 
+  it('treats a commit with a parent and no listed files as whitespace-only (git >= 2.5x drops them under -w)', () => {
+    expect(filterCommit(raw({ files: [], parents: [sha(0)] }), filters).excludedReason).toBe(
+      'whitespace_only',
+    );
+    expect(filterCommit(raw({ files: [], parents: [] }), filters).excludedReason).toBe(
+      'no_counted_files',
+    );
+  });
+
   it('marks commits with more than 50 counted files as mass commits; excluded paths do not count', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => file(`src/f${i}.ts`));
     expect(filterCommit(raw({ files: many(50) }), filters).excludedReason).toBeNull();

@@ -96,6 +96,10 @@ export function filterCommit(commit: RawCommit, filters: CompiledFilters): Filte
   else if (isMass) excludedReason = 'mass';
   else if (nonExcluded.length > 0 && nonExcluded.every((f) => f.whitespaceOnly))
     excludedReason = 'whitespace_only';
+  // Newer git (2.5x) omits a whitespace-only file from `--raw` as well under `-w`, so such a commit lists no files at
+  // all; older git kept the raw entry (handled above). A commit with a parent and no files changed nothing but
+  // whitespace as far as `-w` can tell (an empty commit is indistinguishable and equally uncounted).
+  else if (files.length === 0 && commit.parents.length > 0) excludedReason = 'whitespace_only';
   else if (countedFiles.length === 0) excludedReason = 'no_counted_files';
   return { isBot, isMass, excludedReason, files, countedFiles };
 }
