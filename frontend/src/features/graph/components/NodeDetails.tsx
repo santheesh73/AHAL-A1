@@ -6,16 +6,16 @@ import { FileLink } from '@/components/common/FileLink';
 import { SourceTag } from '@/components/common/SourceTag';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useUndoDismissal } from '@/features/predictions/hooks/useUndoDismissal';
-import { DISMISSAL_REASON_LABEL, ITEM_KIND_LABEL } from '@/lib/labels';
+import { ItemDismissal } from '@/features/predictions/components/ItemDismissal';
+import { ITEM_KIND_LABEL } from '@/lib/labels';
 import type { PredictionReportData, Schemas } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type Node = Schemas['GraphResponse']['nodes'][number];
 
 /**
- * S7 node details. Item nodes (`item_…`) also show their evidence from the report and the dismissed
- * state with Undo; the Mark as wrong action arrives with F4.
+ * S7 node details. Item nodes (`item_…`) also show their evidence from the report and Mark as wrong
+ * / Undo (ItemDismissal).
  */
 export function NodeDetails({
   node,
@@ -32,7 +32,6 @@ export function NodeDetails({
   className?: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const undo = useUndoDismissal(report.id ?? '');
   const isItem = node.id.startsWith('item_');
   const item = isItem ? report.items.find((i) => i.id === node.id) : undefined;
 
@@ -75,20 +74,7 @@ export function NodeDetails({
         <div className="space-y-2">
           <h4 className="text-muted-foreground text-xs font-medium">Evidence</h4>
           <EvidencePath evidence={item.evidence} />
-          {item.dismissed && (
-            <p className="flex flex-wrap items-center gap-2 text-xs">
-              Marked wrong · {DISMISSAL_REASON_LABEL[item.dismissed.reason]}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={undo.isPending}
-                onClick={() => undo.mutate({ dismissalId: item.dismissed!.dismissalId, itemId: item.id })}
-              >
-                Undo
-              </Button>
-            </p>
-          )}
+          <ItemDismissal predictionId={report.id ?? ''} item={item} />
         </div>
       )}
       {isItem && !item && (

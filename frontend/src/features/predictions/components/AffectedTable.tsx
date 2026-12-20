@@ -6,26 +6,18 @@ import { EvidencePath } from '@/components/common/EvidencePath';
 import { FileLink } from '@/components/common/FileLink';
 import { SourceTag } from '@/components/common/SourceTag';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useUndoDismissal } from '@/features/predictions/hooks/useUndoDismissal';
-import { DISMISSAL_REASON_LABEL, ITEM_KIND_LABEL } from '@/lib/labels';
+import { ItemDismissal } from '@/features/predictions/components/ItemDismissal';
+import { ITEM_KIND_LABEL } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /**
  * S6 Affected tab: items in rank order; each row expands to its evidence path. A dismissed item
- * shows "Marked wrong · reason" with Undo (E13). The Mark as wrong action arrives with F4.
+ * Actions: Mark as wrong (DismissDialog → E12) or "Marked wrong · reason" with Undo (E13).
  */
 export function AffectedTable({ report }: { report: PredictionReportData }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const undo = useUndoDismissal(report.id ?? '');
-  // The Actions column appears once something can be undone; Mark as wrong arrives with F4.
-  // Latched: after an Undo the column (and the focused row's place) stays put.
-  const [hadDismissed, setHadDismissed] = useState(false);
-  const hasDismissed = report.items.some((i) => i.dismissed);
-  if (hasDismissed && !hadDismissed) setHadDismissed(true);
-  const anyDismissed = hasDismissed || hadDismissed;
   const toggle = (id: string) =>
     setOpen((prev) => {
       const next = new Set(prev);
@@ -44,7 +36,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
             <TableHead className="text-right">Depth</TableHead>
             <TableHead>Source</TableHead>
             <TableHead>Flags</TableHead>
-            {anyDismissed && <TableHead className="w-48">Actions</TableHead>}
+            <TableHead className="w-48">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -89,32 +81,14 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                       {item.isChanged && <Badge variant="outline">Changed</Badge>}
                     </span>
                   </TableCell>
-                  {anyDismissed && (
                   <TableCell>
-                    {item.dismissed ? (
-                      <span className="flex flex-wrap items-center gap-2 text-xs">
-                        Marked wrong · {DISMISSAL_REASON_LABEL[item.dismissed.reason]}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={undo.isPending}
-                          onClick={() =>
-                            undo.mutate({ dismissalId: item.dismissed!.dismissalId, itemId: item.id })
-                          }
-                        >
-                          Undo
-                          <span className="sr-only"> marking {item.ref.symbol} as wrong</span>
-                        </Button>
-                      </span>
-                    ) : null}
+                    <ItemDismissal predictionId={report.id ?? ''} item={item} />
                   </TableCell>
-                  )}
                 </TableRow>
                 {expanded && (
                   <TableRow id={panelId}>
                     <TableCell />
-                    <TableCell colSpan={anyDismissed ? 5 : 4} className="whitespace-normal">
+                    <TableCell colSpan={5} className="whitespace-normal">
                       <EvidencePath evidence={item.evidence} />
                     </TableCell>
                   </TableRow>

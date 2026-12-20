@@ -103,6 +103,7 @@ describe('S7 graph tab', () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ node: node.id }));
     const details = await screen.findByRole('region', { name: node.label });
     expect(within(details).getByRole('list', { name: 'Evidence path' })).toBeInTheDocument();
+    expect(within(details).getByRole('button', { name: /^Mark as wrong: / })).toBeInTheDocument();
     expect(within(details).getByRole('heading', { name: node.label })).toHaveFocus();
     await userEvent.click(within(details).getByRole('button', { name: 'Close node details' }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('node'));
