@@ -11,6 +11,8 @@ export interface RouteState {
   milestone?: 'F1' | 'F2' | 'F3' | 'F4' | 'F5';
   /** Extra steps after the page settles (for example opening a toggle). */
   after?: (page: Page) => Promise<void>;
+  /** `after` stores data (a real dismissal on the live API): the state is checked on mocks only. */
+  writes?: boolean;
 }
 
 export const ROUTES: RouteState[] = [
@@ -33,10 +35,20 @@ export const ROUTES: RouteState[] = [
       await page.getByRole('table', { name: 'Predictions per week by risk band' }).waitFor();
     },
   },
-  { name: 'overview-backfilling', path: `/repos/${REPO}`, mock: 'E07:backfilling', milestone: 'F1' },
+  {
+    name: 'overview-backfilling',
+    path: `/repos/${REPO}`,
+    mock: 'E07:backfilling',
+    milestone: 'F1',
+  },
   { name: 'overview-no-data', path: `/repos/${REPO}`, mock: 'E07:no-data', milestone: 'F1' },
   { name: 'prs', path: `/repos/${REPO}/prs`, milestone: 'F2' },
-  { name: 'prs-mixed-status', path: `/repos/${REPO}/prs?state=all`, mock: 'E08:mixed-status', milestone: 'F2' },
+  {
+    name: 'prs-mixed-status',
+    path: `/repos/${REPO}/prs?state=all`,
+    mock: 'E08:mixed-status',
+    milestone: 'F2',
+  },
   { name: 'prs-empty', path: `/repos/${REPO}/prs`, mock: 'E08:empty', milestone: 'F2' },
   {
     name: 'prs-filtered',
@@ -48,27 +60,53 @@ export const ROUTES: RouteState[] = [
   { name: 'pr-404', path: `/repos/${REPO}/prs/482`, mock: 'E09:error-404', milestone: 'F2' },
   { name: 'pr-500', path: `/repos/${REPO}/prs/482`, mock: 'E09:error-500', milestone: 'F2' },
   { name: 'prediction', path: `/predictions/${PRED}`, mock: 'E10:high', milestone: 'F2' },
-  ...(['medium', 'low', 'partial', 'over-budget', 'low-history', 'with-summary', 'zero-unresolved'] as const).map(
-    (state): RouteState => ({
-      name: `prediction-${state}`,
-      path: `/predictions/${PRED}`,
-      mock: `E10:${state}`,
-      milestone: 'F2',
-    }),
-  ),
+  ...(
+    [
+      'medium',
+      'low',
+      'partial',
+      'over-budget',
+      'low-history',
+      'with-summary',
+      'zero-unresolved',
+    ] as const
+  ).map((state): RouteState => ({
+    name: `prediction-${state}`,
+    path: `/predictions/${PRED}`,
+    mock: `E10:${state}`,
+    milestone: 'F2',
+  })),
   {
     name: 'prediction-evidence',
     path: `/predictions/${PRED}`,
     mock: 'E10:high',
     milestone: 'F2',
     after: async (page) => {
-      await page.getByRole('button', { name: /Show evidence for/ }).first().click();
+      await page
+        .getByRole('button', { name: /Show evidence for/ })
+        .first()
+        .click();
       await page.getByRole('list', { name: 'Evidence path' }).waitFor();
     },
   },
-  { name: 'prediction-tests', path: `/predictions/${PRED}?tab=tests`, mock: 'E10:high', milestone: 'F2' },
-  { name: 'prediction-gaps', path: `/predictions/${PRED}?tab=gaps`, mock: 'E10:high', milestone: 'F2' },
-  { name: 'prediction-unresolved', path: `/predictions/${PRED}?tab=unresolved`, mock: 'E10:partial', milestone: 'F2' },
+  {
+    name: 'prediction-tests',
+    path: `/predictions/${PRED}?tab=tests`,
+    mock: 'E10:high',
+    milestone: 'F2',
+  },
+  {
+    name: 'prediction-gaps',
+    path: `/predictions/${PRED}?tab=gaps`,
+    mock: 'E10:high',
+    milestone: 'F2',
+  },
+  {
+    name: 'prediction-unresolved',
+    path: `/predictions/${PRED}?tab=unresolved`,
+    mock: 'E10:partial',
+    milestone: 'F2',
+  },
   {
     name: 'prediction-unresolved-zero',
     path: `/predictions/${PRED}?tab=unresolved`,
@@ -77,7 +115,12 @@ export const ROUTES: RouteState[] = [
   },
   { name: 'prediction-404', path: `/predictions/${PRED}`, mock: 'E10:error-404', milestone: 'F2' },
   { name: 'prediction-500', path: `/predictions/${PRED}`, mock: 'E10:error-500', milestone: 'F2' },
-  { name: 'prediction-graph', path: `/predictions/${PRED}?tab=graph`, mock: 'E10:high', milestone: 'F3' },
+  {
+    name: 'prediction-graph',
+    path: `/predictions/${PRED}?tab=graph`,
+    mock: 'E10:high',
+    milestone: 'F3',
+  },
   {
     name: 'graph-large',
     path: `/predictions/${PRED}?tab=graph`,
@@ -90,7 +133,12 @@ export const ROUTES: RouteState[] = [
     mock: 'E10:high,E11:truncated',
     milestone: 'F3',
   },
-  { name: 'graph-list', path: `/predictions/${PRED}?tab=graph&view=list`, mock: 'E10:high', milestone: 'F3' },
+  {
+    name: 'graph-list',
+    path: `/predictions/${PRED}?tab=graph&view=list`,
+    mock: 'E10:high',
+    milestone: 'F3',
+  },
   {
     name: 'graph-details',
     path: `/predictions/${PRED}?tab=graph&node=item_01JDA1PA01`,
@@ -103,7 +151,12 @@ export const ROUTES: RouteState[] = [
     mock: 'E10:high',
     milestone: 'F3',
   },
-  { name: 'graph-500', path: `/predictions/${PRED}?tab=graph`, mock: 'E10:high,E11:error-500', milestone: 'F3' },
+  {
+    name: 'graph-500',
+    path: `/predictions/${PRED}?tab=graph`,
+    mock: 'E10:high,E11:error-500',
+    milestone: 'F3',
+  },
   { name: 'accuracy', path: `/repos/${REPO}/accuracy`, milestone: 'F5' },
   {
     name: 'accuracy-tables',
@@ -116,8 +169,18 @@ export const ROUTES: RouteState[] = [
       while ((await toggles.count()) > 0) await toggles.first().click();
     },
   },
-  { name: 'accuracy-no-backtest', path: `/repos/${REPO}/accuracy`, mock: 'E14:no-backtest', milestone: 'F5' },
-  { name: 'accuracy-not-eligible', path: `/repos/${REPO}/accuracy`, mock: 'E14:not-eligible', milestone: 'F5' },
+  {
+    name: 'accuracy-no-backtest',
+    path: `/repos/${REPO}/accuracy`,
+    mock: 'E14:no-backtest',
+    milestone: 'F5',
+  },
+  {
+    name: 'accuracy-not-eligible',
+    path: `/repos/${REPO}/accuracy`,
+    mock: 'E14:not-eligible',
+    milestone: 'F5',
+  },
   { name: 'accuracy-500', path: `/repos/${REPO}/accuracy`, mock: 'E14:error-500', milestone: 'F5' },
   { name: 'settings', path: `/repos/${REPO}/settings`, milestone: 'F4' },
   {
@@ -185,6 +248,7 @@ export const ROUTES: RouteState[] = [
     path: `/predictions/${PRED}`,
     mock: 'E10:high',
     milestone: 'F4',
+    writes: true,
     after: async (page) => {
       await page.getByRole('button', { name: 'Mark as wrong: POST /checkout' }).click();
       const dialog = page.getByRole('dialog', { name: 'Mark as wrong' });

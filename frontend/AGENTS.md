@@ -27,6 +27,7 @@ Develop against MSW mocks from shared/contracts/mocks (VITE_API_MODE=mock) until
 ## Commands
 pnpm fe:dev
 pnpm --filter @ahal/web test | e2e | gen:api | lint | typecheck
+frontend/scripts/live-stack.sh, then pnpm --filter @ahal/web e2e:live   (F5: real API on the seeded mock world)
 
 ## Done when
 Screen matches docs/frontend-spec.md, all mock states render, tests pass, axe reports no violations.

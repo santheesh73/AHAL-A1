@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { open, PRED, REPO } from './support';
+import { MOCK_ONLY, open, PRED, REPO } from './support';
 
-test('signed out → login → sign in returns to the page asked for', async ({ page }) => {
+test('signed out → login → sign in returns to the page asked for', MOCK_ONLY, async ({ page }) => {
   await open(page, `/repos/${REPO}/prs`, 'E04:error-401');
   await expect(page).toHaveURL(/\/login\?returnTo=/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -16,7 +16,10 @@ test('click-through: repos → overview → PRs → PR → prediction → tabs �
 }) => {
   await open(page, '/');
   await expect(page).toHaveURL(/\/repos$/);
-  await page.getByRole('link', { name: /storefront/ }).first().click();
+  await page
+    .getByRole('link', { name: /storefront/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(new RegExp(`/repos/${REPO}(\\?|$)`));
 
   const nav = page.getByRole('navigation', { name: /repository/i }).first();
@@ -43,17 +46,21 @@ test('click-through: repos → overview → PRs → PR → prediction → tabs �
   await expect(page).toHaveURL(new RegExp(`/repos/${REPO}/settings`));
 });
 
-test('Mock panel: switching E05 to empty shows the empty repo list', async ({ page }) => {
-  await open(page, '/repos');
-  await expect(page.getByRole('link', { name: /storefront/ }).first()).toBeVisible();
-  await page.keyboard.press('Control+Shift+M');
-  const panel = page.getByRole('region', { name: 'Mock states' });
-  await expect(panel).toBeVisible();
-  await panel.getByLabel(/^E05 /).selectOption('empty');
-  await expect(page.getByRole('heading', { name: /no repositories/i })).toBeVisible();
-  await panel.getByRole('button', { name: 'Reset all' }).click();
-  await expect(page.getByRole('link', { name: /storefront/ }).first()).toBeVisible();
-});
+test(
+  'Mock panel: switching E05 to empty shows the empty repo list',
+  MOCK_ONLY,
+  async ({ page }) => {
+    await open(page, '/repos');
+    await expect(page.getByRole('link', { name: /storefront/ }).first()).toBeVisible();
+    await page.keyboard.press('Control+Shift+M');
+    const panel = page.getByRole('region', { name: 'Mock states' });
+    await expect(panel).toBeVisible();
+    await panel.getByLabel(/^E05 /).selectOption('empty');
+    await expect(page.getByRole('heading', { name: /no repositories/i })).toBeVisible();
+    await panel.getByRole('button', { name: 'Reset all' }).click();
+    await expect(page.getByRole('link', { name: /storefront/ }).first()).toBeVisible();
+  },
+);
 
 test('keyboard: skip link first, then the shell in reading order', async ({ page }) => {
   await open(page, `/repos/${REPO}`);
@@ -85,15 +92,22 @@ test('keyboard: skip link first, then the shell in reading order', async ({ page
   expect(stops.some((s) => /Pull requests/.test(s))).toBe(true);
 });
 
-test('a 401 from a page endpoint signs out once and stays on login (no redirect loop)', async ({ page }) => {
-  await open(page, '/repos');
-  await page.keyboard.press('Control+Shift+M');
-  await page.getByRole('region', { name: 'Mock states' }).getByLabel(/^E05 /).selectOption('error-401');
-  await expect(page).toHaveURL(/\/login\?returnTo=%2Frepos/);
-  await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(page).toHaveURL(/\/login/);
-});
+test(
+  'a 401 from a page endpoint signs out once and stays on login (no redirect loop)',
+  MOCK_ONLY,
+  async ({ page }) => {
+    await open(page, '/repos');
+    await page.keyboard.press('Control+Shift+M');
+    await page
+      .getByRole('region', { name: 'Mock states' })
+      .getByLabel(/^E05 /)
+      .selectOption('error-401');
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Frepos/);
+    await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page).toHaveURL(/\/login/);
+  },
+);
 
 test.describe('F1 · repo list and overview', () => {
   test('search and installation filter survive a reload', async ({ page }) => {
@@ -106,21 +120,28 @@ test.describe('F1 · repo list and overview', () => {
 
   test('a click on empty space in a row opens the repo', async ({ page }) => {
     await open(page, '/repos');
-    await page.locator('tbody tr').first().click({ position: { x: 4, y: 4 } });
+    await page
+      .locator('tbody tr')
+      .first()
+      .click({ position: { x: 4, y: 4 } });
     await expect(page).toHaveURL(new RegExp(`/repos/${REPO}`));
   });
 
-  test('E05 is requested again while a repo is backfilling (polling, no reload)', async ({ page }) => {
-    test.setTimeout(45_000);
-    const listRequests: string[] = [];
-    page.on('request', (r) => {
-      if (new URL(r.url()).pathname === '/api/v1/repos') listRequests.push(r.url());
-    });
-    await open(page, '/repos', 'E05:backfilling');
-    const first = listRequests.length;
-    expect(first).toBeGreaterThan(0);
-    await expect.poll(() => listRequests.length, { timeout: 20_000 }).toBeGreaterThan(first);
-  });
+  test(
+    'E05 is requested again while a repo is backfilling (polling, no reload)',
+    MOCK_ONLY,
+    async ({ page }) => {
+      test.setTimeout(45_000);
+      const listRequests: string[] = [];
+      page.on('request', (r) => {
+        if (new URL(r.url()).pathname === '/api/v1/repos') listRequests.push(r.url());
+      });
+      await open(page, '/repos', 'E05:backfilling');
+      const first = listRequests.length;
+      expect(first).toBeGreaterThan(0);
+      await expect.poll(() => listRequests.length, { timeout: 20_000 }).toBeGreaterThan(first);
+    },
+  );
 
   test('window selector writes ?window= and marks the choice', async ({ page }) => {
     await open(page, `/repos/${REPO}`);
@@ -134,7 +155,9 @@ test.describe('F1 · repo list and overview', () => {
     const toggle = page.getByRole('button', { name: 'View as table' });
     await toggle.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('table', { name: 'Predictions per week by risk band' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Predictions per week by risk band' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'View as chart' })).toBeFocused();
   });
 });
@@ -145,12 +168,18 @@ test.describe('F2 · PR list, PR detail and report', () => {
     const risk = page.getByRole('group', { name: 'Risk' });
     await risk.getByRole('button', { name: 'High' }).click();
     await expect(page).toHaveURL(/band=high/);
-    await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'Highest risk' }).click();
+    await page
+      .getByRole('group', { name: 'Sort by' })
+      .getByRole('button', { name: 'Highest risk' })
+      .click();
     await expect(page).toHaveURL(/sort=risk/);
     await page.reload();
     await expect(page).toHaveURL(/band=high/);
     await expect(page).toHaveURL(/sort=risk/);
-    await expect(risk.getByRole('button', { name: 'High' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(risk.getByRole('button', { name: 'High' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await page.goBack();
     await expect(page).not.toHaveURL(/sort=risk/);
     await expect(page).toHaveURL(/band=high/);
@@ -162,20 +191,27 @@ test.describe('F2 · PR list, PR detail and report', () => {
     await open(page, '/repos/' + REPO + '/prs');
     const first = page.locator('tbody tr').first().getByRole('link').first();
     await expect(first).toHaveAttribute('href', new RegExp(`/repos/${REPO}/prs/\\d+`));
-    await page.locator('tbody tr').first().click({ position: { x: 4, y: 4 } });
+    await page
+      .locator('tbody tr')
+      .first()
+      .click({ position: { x: 4, y: 4 } });
     await expect(page).toHaveURL(new RegExp(`/repos/${REPO}/prs/\\d+$`));
   });
 
-  test('the PR list is requested again while a row is queued or running', async ({ page }) => {
-    const calls: string[] = [];
-    page.on('request', (r) => {
-      if (new URL(r.url()).pathname.endsWith(`/repos/${REPO}/prs`)) calls.push(r.url());
-    });
-    await open(page, '/repos/' + REPO + '/prs?state=all', 'E08:mixed-status');
-    const before = calls.length;
-    expect(before).toBeGreaterThan(0);
-    await expect.poll(() => calls.length, { timeout: 25_000 }).toBeGreaterThan(before);
-  });
+  test(
+    'the PR list is requested again while a row is queued or running',
+    MOCK_ONLY,
+    async ({ page }) => {
+      const calls: string[] = [];
+      page.on('request', (r) => {
+        if (new URL(r.url()).pathname.endsWith(`/repos/${REPO}/prs`)) calls.push(r.url());
+      });
+      await open(page, '/repos/' + REPO + '/prs?state=all', 'E08:mixed-status');
+      const before = calls.length;
+      expect(before).toBeGreaterThan(0);
+      await expect.poll(() => calls.length, { timeout: 25_000 }).toBeGreaterThan(before);
+    },
+  );
 
   test('evidence expands by keyboard and the tab survives a reload', async ({ page }) => {
     await open(page, `/predictions/${PRED}`, 'E10:high');
@@ -186,7 +222,10 @@ test.describe('F2 · PR list, PR detail and report', () => {
     await page.getByRole('tab', { name: /^Tests/ }).click();
     await expect(page).toHaveURL(/tab=tests/);
     await page.reload();
-    await expect(page.getByRole('tab', { name: /^Tests/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /^Tests/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   test('copy button copies the exact command and announces it', async ({ page, context }) => {
@@ -198,7 +237,7 @@ test.describe('F2 · PR list, PR detail and report', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
   });
 
-  test('Unresolved shows its count in the tab label even at 0', async ({ page }) => {
+  test('Unresolved shows its count in the tab label even at 0', MOCK_ONLY, async ({ page }) => {
     await open(page, `/predictions/${PRED}`, 'E10:zero-unresolved');
     await expect(page.getByRole('tab', { name: 'Unresolved (0)' })).toBeVisible();
   });
@@ -206,25 +245,31 @@ test.describe('F2 · PR list, PR detail and report', () => {
 
 test.describe('F3 · blast-radius graph', () => {
   const graphReady = (page: Page, n: number) =>
-    page.waitForFunction((count) => window.__ahalCy?.nodes().length === count, n, { timeout: 10_000 });
-
-  test('E11 large (500 nodes) is interactive within 3 s of opening the tab', async ({ page }) => {
-    await open(page, `/predictions/${PRED}`, 'E10:high,E11:large');
-    const start = Date.now();
-    await page.getByRole('tab', { name: 'Graph' }).click();
-    await graphReady(page, 500);
-    // Interactive: a tap on a node selects it and opens its details.
-    const id = await page.evaluate(() => {
-      const cy = window.__ahalCy!;
-      const node = cy.nodes()[10]!;
-      node.emit('tap');
-      return node.id();
+    page.waitForFunction((count) => window.__ahalCy?.nodes().length === count, n, {
+      timeout: 10_000,
     });
-    await expect(page).toHaveURL(new RegExp(`node=${id}`));
-    const ms = Date.now() - start;
-    test.info().annotations.push({ type: 'interactive-ms', description: String(ms) });
-    expect(ms).toBeLessThanOrEqual(3000);
-  });
+
+  test(
+    'E11 large (500 nodes) is interactive within 3 s of opening the tab',
+    MOCK_ONLY,
+    async ({ page }) => {
+      await open(page, `/predictions/${PRED}`, 'E10:high,E11:large');
+      const start = Date.now();
+      await page.getByRole('tab', { name: 'Graph' }).click();
+      await graphReady(page, 500);
+      // Interactive: a tap on a node selects it and opens its details.
+      const id = await page.evaluate(() => {
+        const cy = window.__ahalCy!;
+        const node = cy.nodes()[10]!;
+        node.emit('tap');
+        return node.id();
+      });
+      await expect(page).toHaveURL(new RegExp(`node=${id}`));
+      const ms = Date.now() - start;
+      test.info().annotations.push({ type: 'interactive-ms', description: String(ms) });
+      expect(ms).toBeLessThanOrEqual(3000);
+    },
+  );
 
   test('a click on a node in the canvas opens its details', async ({ page }) => {
     await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
@@ -252,14 +297,24 @@ test.describe('F3 · blast-radius graph', () => {
     expect(await zoom()).toBeCloseTo(before, 2);
   });
 
-  test('edges differ by line style, not colour alone (UNRESOLVED dotted)', async ({ page }) => {
-    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high,E11:large');
-    await graphReady(page, 500);
-    const styles = await page.evaluate(() =>
-      [...new Set(window.__ahalCy!.edges().map((e) => `${e.classes().join(' ')}:${e.style('line-style')}`))].sort(),
-    );
-    expect(styles).toEqual(['history:dashed', 'static:solid', 'unresolved:dotted']);
-  });
+  test(
+    'edges differ by line style, not colour alone (UNRESOLVED dotted)',
+    MOCK_ONLY,
+    async ({ page }) => {
+      await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high,E11:large');
+      await graphReady(page, 500);
+      const styles = await page.evaluate(() =>
+        [
+          ...new Set(
+            window
+              .__ahalCy!.edges()
+              .map((e) => `${e.classes().join(' ')}:${e.style('line-style')}`),
+          ),
+        ].sort(),
+      );
+      expect(styles).toEqual(['history:dashed', 'static:solid', 'unresolved:dotted']);
+    },
+  );
 
   test('switching the theme restyles the open canvas', async ({ page }) => {
     await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
@@ -267,7 +322,9 @@ test.describe('F3 · blast-radius graph', () => {
     const labelColour = () =>
       page.evaluate(() => String(window.__ahalCy!.nodes()[0]!.style('color')));
     const before = await labelColour();
-    const toDark = (await page.evaluate(() => document.documentElement.classList.contains('dark'))) ? 'Light' : 'Dark';
+    const toDark = (await page.evaluate(() => document.documentElement.classList.contains('dark')))
+      ? 'Light'
+      : 'Dark';
     await page.getByRole('button', { name: 'Theme' }).click();
     await page.getByRole('menuitemradio', { name: toDark }).click();
     await expect.poll(labelColour).not.toBe(before);
@@ -337,10 +394,17 @@ test.describe('F4 · feedback and settings', () => {
   });
 
   test('settings save sends only the changed fields with If-Match', async ({ page }) => {
+    // The ETag the form was built from (mock fixture or the live row's version).
+    const loaded = page.waitForResponse(
+      (r) => r.request().method() === 'GET' && /\/api\/v1\/repos\/[^/]+\/settings$/.test(r.url()),
+    );
     await open(page, `/repos/${REPO}/settings`);
+    const etag = (await loaded).headers()['etag'];
+    expect(etag).toBeTruthy();
     const patches: { body: unknown; ifMatch: string | undefined }[] = [];
     page.on('request', (r) => {
-      if (r.method() === 'PATCH') patches.push({ body: r.postDataJSON(), ifMatch: r.headers()['if-match'] });
+      if (r.method() === 'PATCH')
+        patches.push({ body: r.postDataJSON(), ifMatch: r.headers()['if-match'] });
     });
     const save = page.getByRole('button', { name: 'Save changes' });
     await expect(save).toBeDisabled();
@@ -348,16 +412,23 @@ test.describe('F4 · feedback and settings', () => {
     await expect(page.getByText('PRs scoring below 45 get a check but no comment.')).toBeVisible();
     await save.click();
     await expect(page.getByText('Settings saved')).toBeVisible();
-    expect(patches).toEqual([{ body: { commentThreshold: 45 }, ifMatch: '"settings-repo_01JD8Y6Q3W-v3"' }]);
+    expect(patches).toEqual([{ body: { commentThreshold: 45 }, ifMatch: etag }]);
     await expect(save).toBeDisabled();
+    // Put the seeded value back (live runs share one database).
+    await page.getByRole('spinbutton', { name: 'Comment threshold' }).fill('30');
+    await save.click();
+    await expect(save).toBeDisabled();
+    expect(patches[1]?.body).toEqual({ commentThreshold: 30 });
   });
 
-  test('gate_not_met shows the reason on the switch', async ({ page }) => {
+  test('gate_not_met shows the reason on the switch', MOCK_ONLY, async ({ page }) => {
     await open(page, `/repos/${REPO}/settings`, 'E16:gate-not-met');
     const enforce = page.getByRole('switch', { name: 'Enforce test selection' });
     await enforce.click();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText(/Enforced test selection needs a completed backtest/)).toBeVisible();
+    await expect(
+      page.getByText(/Enforced test selection needs a completed backtest/),
+    ).toBeVisible();
     await expect(enforce).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -374,14 +445,16 @@ test.describe('F4 · feedback and settings', () => {
   });
 });
 
-
 test.describe('F5 · accuracy', () => {
-  test('charts render as labelled images; each has a table reached by keyboard', async ({ page }) => {
+  test('charts render as labelled images; each has a table reached by keyboard', async ({
+    page,
+  }) => {
     await open(page, `/repos/${REPO}/accuracy`);
     const images = page.getByRole('img', { name: /Use View as table for the values/ });
     await expect(images).toHaveCount(4);
     // Recharts drew something inside each image.
-    for (const img of await images.all()) await expect(img.locator('svg.recharts-surface').first()).toBeVisible();
+    for (const img of await images.all())
+      await expect(img.locator('svg.recharts-surface').first()).toBeVisible();
 
     const baselines = page.getByRole('region', { name: 'Recall vs baselines' });
     const toggle = baselines.getByRole('button', { name: 'View as table' });

@@ -8,6 +8,8 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
+  // `@live-only` tests need the real API (playwright.live.config.ts).
+  grepInvert: /@live-only/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

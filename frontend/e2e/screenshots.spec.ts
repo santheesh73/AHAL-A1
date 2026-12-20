@@ -5,10 +5,11 @@
 import { test } from '@playwright/test';
 
 import { ROUTES } from './routes';
-import { hideDevOverlays, open } from './support';
+import { hideDevOverlays, MOCK_ONLY, open } from './support';
 
-const MILESTONE =
-  ['F1', 'F2', 'F3', 'F4', 'F5'].includes(process.env.SCREENSHOTS ?? '') ? process.env.SCREENSHOTS! : 'F0';
+const MILESTONE = ['F1', 'F2', 'F3', 'F4', 'F5'].includes(process.env.SCREENSHOTS ?? '')
+  ? process.env.SCREENSHOTS!
+  : 'F0';
 const DIR = `e2e/screenshots/${MILESTONE}`;
 const STATES = MILESTONE === 'F0' ? ROUTES : ROUTES.filter((r) => r.milestone === MILESTONE);
 
@@ -19,13 +20,17 @@ for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${scheme} ${width}`, () => {
       test.use({ colorScheme: scheme, viewport: { width, height: width === 375 ? 812 : 900 } });
       for (const route of STATES) {
-        test(route.name, async ({ page }) => {
+        // Review screenshots show the mock world's states; never taken live.
+        test(route.name, MOCK_ONLY, async ({ page }) => {
           await open(page, route.path, route.mock);
           await route.after?.(page);
           await hideDevOverlays(page);
           // Focus moved on open can scroll the page; full-page shots then paint the sticky bar mid-page.
           await page.evaluate(() => window.scrollTo(0, 0));
-          await page.screenshot({ path: `${DIR}/${route.name}-${scheme}-${width}.png`, fullPage: true });
+          await page.screenshot({
+            path: `${DIR}/${route.name}-${scheme}-${width}.png`,
+            fullPage: true,
+          });
         });
       }
     });

@@ -14,7 +14,8 @@ const endpointIdList = z
 
 export const EnvSchema = z.object({
   VITE_API_BASE_URL: z.url().default('http://localhost:4000'),
-  VITE_API_MODE: z.enum(['mock', 'live']).default('mock'),
+  /** Builds talk to the real API; the dev server, Vitest and the mock e2e pin `mock` (vite.config.ts). */
+  VITE_API_MODE: z.enum(['mock', 'live']).default('live'),
   VITE_LIVE_ENDPOINTS: endpointIdList,
   VITE_GITHUB_APP_INSTALL_URL: z.url().default('https://github.com/apps/ahal-ai/installations/new'),
   VITE_SENTRY_DSN: z
