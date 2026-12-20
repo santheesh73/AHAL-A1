@@ -10,19 +10,28 @@ export interface ChartWithTableProps {
   /** The same data as a table. */
   table: ReactNode;
   defaultView?: 'chart' | 'table';
+  /** Heading level of the title (default 3; 4 when nested under a section heading). */
+  headingLevel?: 3 | 4;
 }
 
 /** A chart with a "View as table" toggle that renders the same data (spec §9, §12). */
-export function ChartWithTable({ title, chart, table, defaultView = 'chart' }: ChartWithTableProps) {
+export function ChartWithTable({
+  title,
+  chart,
+  table,
+  defaultView = 'chart',
+  headingLevel = 3,
+}: ChartWithTableProps) {
+  const Heading = headingLevel === 4 ? 'h4' : 'h3';
   const [view, setView] = useState(defaultView);
   const headingId = useId();
   const showTable = view === 'table';
   return (
     <section aria-labelledby={headingId} className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={headingId} className="text-sm font-semibold">
+        <Heading id={headingId} className="text-sm font-semibold">
           {title}
-        </h3>
+        </Heading>
         <Button
           type="button"
           variant="ghost"

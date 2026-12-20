@@ -61,7 +61,7 @@ export function BacktestCard({ backtest }: { backtest: BacktestData }) {
         <Alert variant="destructive" className="mb-3">
           <CircleAlert aria-hidden="true" />
           <AlertTitle>Backtest failed</AlertTitle>
-          <AlertDescription>The results below are from the run as far as it got.</AlertDescription>
+          <AlertDescription>The figures below may be incomplete.</AlertDescription>
         </Alert>
       )}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
@@ -294,7 +294,7 @@ function Trend({
   if (rows.length === 0) {
     return (
       <section aria-label={title} className="space-y-1">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h4 className="text-sm font-semibold">{title}</h4>
         <p className="text-muted-foreground text-sm">No weeks of data yet.</p>
       </section>
     );
@@ -306,6 +306,7 @@ function Trend({
   return (
     <ChartWithTable
       title={title}
+      headingLevel={4}
       chart={
         <Suspense fallback={chartFallback('h-48')}>
           <WeeklyRateChart rows={rows} label={label} name={name} />

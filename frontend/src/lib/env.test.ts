@@ -13,6 +13,11 @@ describe('parseEnv', () => {
     expect(result.env.VITE_SENTRY_DSN).toBeUndefined();
   });
 
+  it('treats an empty VITE_API_MODE as unset', () => {
+    const result = parseEnv({ VITE_API_MODE: '' });
+    expect(result.ok && result.env.VITE_API_MODE).toBe('live');
+  });
+
   it('reports every invalid variable', () => {
     const result = parseEnv({
       VITE_API_MODE: 'staging',

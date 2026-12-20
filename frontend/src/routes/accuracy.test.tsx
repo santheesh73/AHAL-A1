@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import accuracy from '../../../shared/contracts/mocks/E14/default.json';
+import noBacktest from '../../../shared/contracts/mocks/E14/no-backtest.json';
 import notEligible from '../../../shared/contracts/mocks/E14/not-eligible.json';
 
 import { accuracyQueryOptions } from '@/features/accuracy/hooks/useAccuracy';
@@ -125,6 +126,15 @@ describe('S8 accuracy', () => {
     renderAccuracy();
     expect(await screen.findByText('Backtest failed', {}, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Backtest failed'));
+  });
+
+  it('no backtest: empty state, but the gate and live trends (UNRESOLVED rate) stay', async () => {
+    server.use(http.get(url, () => HttpResponse.json(noBacktest.body)));
+    renderAccuracy();
+    expect(await screen.findByText('No backtest yet', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText('Enforced test selection: Not yet eligible')).toBeInTheDocument();
+    expect(await section('UNRESOLVED rate')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Recall vs baselines' })).not.toBeInTheDocument();
   });
 
   it('empty trends say so', async () => {

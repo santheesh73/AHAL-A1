@@ -104,10 +104,11 @@ export function BaselinesChart({
             {data.map((m) => (
               <Cell key={m.method} fill={m.method === 'ahal' ? AHAL : BASELINE} />
             ))}
+            {/* The metric is named on each bar: the two series differ by more than lightness. */}
             <LabelList
               dataKey={key}
               position="right"
-              formatter={percent}
+              formatter={(v: unknown) => `${key === 'recallAt10' ? '@10' : '@25'} ${percent(v)}`}
               fontSize={11}
               fill="var(--foreground)"
             />

@@ -33,12 +33,17 @@ function AccuracyPage() {
         {(data) => {
           const { backtest, gates, live } = data;
           if (!backtest) {
+            // Live trends (UNRESOLVED rate) and the gate do not need a backtest: never hide them.
             return (
-              <EmptyState
-                icon={FlaskConical}
-                title="No backtest yet"
-                description="AHAL runs a backtest after it finishes indexing history."
-              />
+              <div className="space-y-4">
+                <EmptyState
+                  icon={FlaskConical}
+                  title="No backtest yet"
+                  description="AHAL runs a backtest after it finishes indexing history."
+                />
+                <GateCard gates={gates} />
+                <LiveTrends live={live} />
+              </div>
             );
           }
           return (

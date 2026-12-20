@@ -15,4 +15,4 @@ frontend/scripts/live-stack.sh
 
 Then `VITE_API_MODE=live pnpm --filter @ahal/web dev` and sign in, or `pnpm --filter @ahal/web e2e:live`.
 Live e2e skips `@mock-only` tests (MSW states, Mock panel, screenshots) and adds the `@live-only` spec
-(`e2e/live.spec.ts`: OAuth, CSRF, a real 412). Restart the stack to reseed.
+(`e2e/live.spec.ts`: OAuth, CSRF, a real 412). Each live run reseeds the mock world first.

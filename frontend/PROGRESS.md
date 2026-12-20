@@ -347,3 +347,75 @@ Gates: lint, typecheck clean; Vitest 233 (38 files); Playwright 142 + 1 (the F3 
 
 ## Next
 MODE one-milestone · START F5 · GIT local-commits
+
+---
+
+# F5 · Accuracy + go live (S8, Contract §15) — report
+
+Branch `claude/nifty-cray-86ht1u`. Commits: S8 accuracy page; go live (live default, local stack, live e2e); review fixes + this report.
+
+## Acceptance evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| S8 layout items 1–6 | Backtest card (status, PRs, label tiers, completed, report link, preregistration fingerprint with tooltip + Copy), Recall vs baselines (grouped bars R@10/R@25, AHAL primary, baselines muted), Recall vs budget (one line per method from `recallCurve`), test-selection tiles, live trends (dismissal rate with gaps for null weeks, UNRESOLVED rate), gate card. `accuracy.test.tsx` (9) |
+| Every chart has a table alternative | `ChartWithTable` on all four charts; baselines table shows all four metrics (R@10, R@25, P@10, P@25); null weeks read "—". Vitest reads each table; e2e toggles one by keyboard and checks focus |
+| Baseline labels match the PRD | `BASELINE_METHOD_LABEL` (AHAL, Co-change only, Static only, Directory proximity, Changed files only), asserted in API order in the table test |
+| States | `E14/default`, `no-backtest` (empty state **plus** gate and live trends: the UNRESOLVED rate is never hidden), `not-eligible`, running (status line, 30 s polling), failed (alert), empty trends, 500. Axe 0 violations light and dark for 5 accuracy states; screenshots `e2e/screenshots/F5/` (20, reviewed) |
+| All screens work against the local API with real sign-in, CSRF and If-Match | `scripts/live-stack.sh` (Postgres 16 + Redis, `pnpm db:seed:mock-world`, fake GitHub, real API). `e2e/live.spec.ts` (`@live-only`): OAuth redirect → session cookie (`HttpOnly`, `SameSite=Lax`) → back to `returnTo`, log out ends it; E12 POST 201 and E13 DELETE 204 carry the `X-CSRF-Token` from `/me`, the dismissal survives a reload; two tabs → the second save gets the **real 412** and Reload shows the other change. Walk-through of every screen in live mode: no app errors |
+| Playwright passes on mocks and against the seeded API | Mocks: **151 passed** (`pnpm e2e`, 3 workers; 244 skipped = screenshots opt-in + `@live-only`). Live: **67 passed** (`pnpm e2e:live`, 1 worker), twice in a row (each run reseeds first) |
+| Differences between live and mock | Listed below |
+
+Gates: lint, typecheck clean; Vitest 243 (39 files); `pnpm depcruise` clean. Initial JS 205.6 KB gzip (budget 250, unchanged); accuracy route chunk 3.2 KB gzip; the S8 Recharts code adds 7.1 KB gzip on top of the shared Recharts chunk (lazy).
+
+## Go live
+- **Mode default:** builds use `VITE_API_MODE=live` (env.ts default). The dev server, Vitest and `pnpm e2e` stay on mocks unless the mode is set (vite.config.ts pins `mock` for `serve` only). An empty `VITE_API_MODE=` counts as unset.
+- **Endpoints:** every endpoint (E01–E16) is Live (local) in Contract §15 and was exercised live through the screens and the live suite. The per-endpoint `VITE_LIVE_ENDPOINTS` passthrough still works for partial setups, but I validated all at once in full live mode rather than one endpoint at a time.
+- **Live e2e tagging:** tests that need a non-seeded MSW state, the Mock panel, review screenshots or that store data in an axe state are `@mock-only` (9 flow tests, the non-default-state axe checks, all screenshots). Tests opened with `E10:high` / `E11:small` run live unchanged because the seed serves those for `pred_01JDA1P9Q8`. Tests that change data restore it, and global setup reseeds the mock world first.
+
+## Live vs mock differences
+1. **ETag:** live is opaque (`"BAGd5…"`), mock is readable (`"settings-repo_01JD8Y6Q3W-v3"`). The app treats it as opaque; the e2e now reads it from the response.
+2. **412 / 410 / 409:** live returns them for real (412 shown in `live.spec.ts`). On mocks they need test overrides (no fixtures; requested in F0).
+3. **Latency:** the live API answers in a few ms, while mocks add 300–800 ms. This exposed an axe timing issue (a toast measured mid-fade failed contrast). Axe now waits for finite animations.
+4. **Sign-in:** live goes through OAuth redirects (fake GitHub here) and a cookie; mock sign-in flips E04 locally.
+5. **Persistence:** live dismissals and settings persist across reloads and tests; mock state resets per load.
+6. **Avatars:** `avatars.githubusercontent.com` is blocked in this container, so avatar images fall back. Nothing to fix in the app.
+7. **Signed-out first load:** both modes request `/me` and the page's first endpoint before redirecting to login (one extra 401). Unchanged.
+8. **API start-up:** the API listens on `::` only and cannot start without IPv6. `live-stack.sh` preloads a dev-only shim (`scripts/ipv4-listen.mjs`); an `API_HOST` setting is requested in docs/agents/api-requests.md.
+
+## Independent review: fixed
+- `VITE_API_MODE=` (copied `.env.example`) failed env validation in builds → empty means unset; `.env.example` comments the line out; test added.
+- No backtest hid the gate and the UNRESOLVED trend → both stay under the empty state.
+- R@10 vs R@25 differed only in lightness (legend swatches identical) → each bar label names its metric (`@10 49%`).
+- Live tests restored data only on success → global setup reseeds before every run (reads the DATABASE_URL `live-stack.sh` writes to `e2e/live/.stack.env`).
+- `live-stack.sh`:
+  - children are started in their own process groups and stopped as groups (checked: nothing left after Ctrl-C);
+  - busy ports are refused;
+  - "ready" only once the API process is alive and healthy;
+  - `docker compose up --wait`;
+  - safe empty-array expansion;
+  - the Postgres stop command is an array;
+  - its own temp folder is removed on exit.
+- The mock e2e no longer reuses a running dev server (it may be live).
+- Live trends sub-charts are `h4` under the section's `h3` (`ChartWithTable` `headingLevel`).
+- The failed-backtest note no longer claims more than the contract says.
+- The router plugin ignores `*.test.tsx` in `src/routes` (11 build warnings gone).
+
+## Deviations (agreed / known)
+- Live e2e skips `@mock-only` tests (user decision); the mock run keeps every test.
+- The baselines chart uses horizontal bars (method names did not fit under vertical bars at 375 px).
+- Recall vs budget uses an evenly spaced, categorical k axis (5, 10, 25, 50, 100) to match the table.
+- Not changed: the preregistration tooltip shows on hover or focus only, and `ChartWithTable` has both `aria-pressed` and a changing label (F1 component; both work).
+- The "running" Vitest checks the polling interval option, not a second request.
+
+## Known gaps
+- No staging deploy (Contract §15): staging columns are unchecked, so the live run is local only.
+- The F3 500-node timing test is CPU-sensitive. It passed in the 3-worker run; with 4 workers it failed once (F4 and here) and passed alone.
+- `live-stack.sh` needs Linux for the no-Docker path (`runuser`, `getent`, Postgres 16 binaries).
+
+## Infra requests
+- CI job for `pnpm --filter @ahal/web e2e:live` with Postgres + Redis + the seeded world (added to docs/agents/api-requests.md).
+- API `API_HOST` setting (IPv6-less containers), requested in docs/agents/api-requests.md.
+
+## Next
+MODE one-milestone · START F6 · GIT local-commits
