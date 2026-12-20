@@ -131,6 +131,17 @@ export const BASELINE_METHOD_LABEL: Record<BaselineMethod, string> = {
   static: 'Static only',
 };
 
+export const TEST_VIA_LABEL: Record<'static' | 'coverage' | 'both', string> = {
+  static: 'static',
+  coverage: 'coverage',
+  both: 'both',
+};
+
+export const NARROWED_FROM_LABEL: Record<'nx' | 'turborepo', string> = {
+  nx: 'Nx',
+  turborepo: 'Turborepo',
+};
+
 /** Standard copy (spec §11). */
 export const COPY = {
   uncalibratedTooltip:
