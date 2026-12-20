@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { FileLink } from '@/components/common/FileLink';
 import { SourceTag } from '@/components/common/SourceTag';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ITEM_KIND_LABEL } from '@/lib/labels';
+import { EDGE_KIND_LABEL, ITEM_KIND_LABEL } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -36,19 +36,22 @@ export function GraphListView({
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
-  // Parents: nodes that depend on this one (edges run dependent → dependency).
+  // Parents: nodes that depend on this one (edges run dependent → dependency), with the edge kind
+  // and, as text, whether it is unresolved — the canvas shows that as a dotted line.
   const parents = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const e of graph.edges) {
       const p = byId.get(e.source);
       if (!p || !byId.has(e.target)) continue;
-      m.set(e.target, [...(m.get(e.target) ?? []), p.label]);
+      const how = [EDGE_KIND_LABEL[e.edgeKind], e.resolution === 'UNRESOLVED' && 'UNRESOLVED'].filter(Boolean);
+      m.set(e.target, [...(m.get(e.target) ?? []), `${p.label} (${how.join(', ')})`]);
     }
     return m;
   }, [graph, byId]);
 
   const rows = useMemo(() => {
-    const list = matches ? graph.nodes.filter((n) => matches.has(n.id)) : graph.nodes;
+    // Every node stays listed, as on the canvas; search marks matches instead of filtering.
+    const list = graph.nodes;
     if (!sort) return list;
     const value = (n: Node) => (sort.key === 'kind' ? ITEM_KIND_LABEL[n.kind] : n[sort.key]);
     return [...list].sort((a, b) => {
@@ -57,7 +60,7 @@ export function GraphListView({
       const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb));
       return sort.dir === 'asc' ? c : -c;
     });
-  }, [graph, matches, sort]);
+  }, [graph, sort]);
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
@@ -92,8 +95,16 @@ export function GraphListView({
       <TableBody>
         {rows.map((n) => {
           const isSelected = n.id === selected;
+          const isMatch = matches?.has(n.id) ?? false;
+          const flags = [n.isChanged && 'changed', n.isPublicSurface && 'public', n.hasTestGap && 'test gap'].filter(
+            Boolean,
+          );
           return (
-            <TableRow key={n.id} data-state={isSelected ? 'selected' : undefined}>
+            <TableRow
+              key={n.id}
+              data-state={isSelected ? 'selected' : undefined}
+              className={cn(isMatch && 'bg-primary/5')}
+            >
               <TableCell>
                 <button
                   type="button"
@@ -102,8 +113,13 @@ export function GraphListView({
                   className={cn('text-left font-medium hover:underline', n.isChanged && 'text-changed')}
                 >
                   {n.label}
-                  {n.isChanged && <span className="text-muted-foreground ml-1 text-xs font-normal">(changed)</span>}
+                  {flags.length > 0 && (
+                    <span className="text-muted-foreground ml-1 text-xs font-normal">({flags.join(', ')})</span>
+                  )}
                 </button>
+                {isMatch && (
+                  <span className="border-primary text-primary ml-2 rounded border px-1 text-xs">Match</span>
+                )}
               </TableCell>
               <TableCell>{ITEM_KIND_LABEL[n.kind]}</TableCell>
               <TableCell className="tabular-nums">{n.depth}</TableCell>

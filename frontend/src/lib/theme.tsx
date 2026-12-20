@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -58,7 +59,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolved: ResolvedTheme =
     preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 
-  useEffect(() => {
+  // Layout effect: set the class before children's passive effects read computed styles
+  // (the graph canvas restyles from CSS variables on a theme change).
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', resolved === 'dark');
   }, [resolved]);
 

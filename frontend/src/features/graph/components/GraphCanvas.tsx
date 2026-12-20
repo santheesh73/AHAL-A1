@@ -1,6 +1,6 @@
-import cytoscape, { type Core, type EventObject, type NodeSingular } from 'cytoscape';
+import cytoscape, { type Core, type EventObject, type Layouts, type NodeSingular } from 'cytoscape';
 import dagre from 'cytoscape-dagre';
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 
 import { graphStylesheet, layoutOptions, readGraphColors, toElements } from '../utils/graphStyle';
 
@@ -39,6 +39,10 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
 ) {
   const container = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
+  const layoutRef = useRef<Layouts | null>(null);
+  const elements = useMemo(() => toElements(graph), [graph]);
+  // Edges whose ends are both in the response; the label counts what is drawn.
+  const edgeCount = elements.filter((e) => e.group === 'edges').length;
   const onSelectRef = useRef(onSelect);
   const { resolved } = useTheme();
 
@@ -72,6 +76,8 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
     });
     if (import.meta.env.DEV) window.__ahalCy = cy;
     return () => {
+      layoutRef.current?.stop();
+      layoutRef.current = null;
       if (window.__ahalCy === cy) delete window.__ahalCy;
       cy.destroy();
       cyRef.current = null;
@@ -89,10 +95,12 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
     if (!cy) return;
     cy.batch(() => {
       cy.elements().remove();
-      cy.add(toElements(graph));
+      cy.add(elements);
     });
-    cy.layout(layoutOptions(graph.nodes.length)).run();
-  }, [graph]);
+    layoutRef.current?.stop();
+    layoutRef.current = cy.layout(layoutOptions(graph.nodes.length));
+    layoutRef.current.run();
+  }, [graph, elements]);
 
   // Selection and search highlight follow the URL.
   useEffect(() => {
@@ -124,7 +132,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
     <div
       ref={container}
       role="img"
-      aria-label={`Blast-radius graph of ${graph.nodes.length} nodes and ${graph.edges.length} edges. Use List view for a keyboard-accessible version.`}
+      aria-label={`Blast-radius graph of ${graph.nodes.length} nodes and ${edgeCount} edges. Use List view for a keyboard-accessible version.`}
       className="bg-muted/30 h-[min(70vh,720px)] min-h-[560px] w-full rounded-lg border"
     />
   );

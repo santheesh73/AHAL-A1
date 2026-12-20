@@ -1,5 +1,5 @@
 import { List, Maximize, Network, ZoomIn, ZoomOut } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { ImpactSourceSchema } from '@ahal/contracts';
 
@@ -35,8 +35,9 @@ export function GraphControls({
   const selected = new Set(filters.source ? filters.source.split(',') : SOURCES);
   const toggleSource = (s: string, on: boolean) => {
     const next = SOURCES.filter((x) => (x === s ? on : selected.has(x)));
-    // All (or none) checked means no filter.
-    onChange({ source: next.length === 0 || next.length === SOURCES.length ? undefined : next.join(',') });
+    if (next.length === 0) return; // the last checked box is disabled; keep at least one source
+    // All checked means no filter.
+    onChange({ source: next.length === SOURCES.length ? undefined : next.join(',') });
   };
   const list = filters.view === 'list';
 
@@ -46,19 +47,7 @@ export function GraphControls({
         <label htmlFor={depthId} className="text-sm font-medium">
           Depth
         </label>
-        <input
-          id={depthId}
-          type="range"
-          min={1}
-          max={6}
-          step={1}
-          value={filters.depth}
-          onChange={(e) => onChange({ depth: Number(e.target.value) })}
-          className="accent-foreground w-28"
-        />
-        <span className="w-4 text-sm tabular-nums" aria-hidden="true">
-          {filters.depth}
-        </span>
+        <DepthSlider id={depthId} depth={filters.depth} onChange={(depth) => onChange({ depth })} />
       </div>
 
       <fieldset className="flex items-center gap-3">
@@ -70,7 +59,12 @@ export function GraphControls({
           const id = `${depthId}-${s}`;
           return (
             <span key={s} className="inline-flex items-center gap-1.5">
-              <Checkbox id={id} checked={selected.has(s)} onCheckedChange={(v) => toggleSource(s, v === true)} />
+              <Checkbox
+                id={id}
+                checked={selected.has(s)}
+                disabled={selected.size === 1 && selected.has(s)}
+                onCheckedChange={(v) => toggleSource(s, v === true)}
+              />
               <label htmlFor={id} className="font-mono text-xs">
                 {SOURCE_LABEL[s]}
               </label>
@@ -109,6 +103,42 @@ export function GraphControls({
   );
 }
 
+/** Moves at once on screen; writes the URL (and refetches E11) 200 ms after the last step. */
+function DepthSlider({ id, depth, onChange }: { id: string; depth: number; onChange: (depth: number) => void }) {
+  const [value, setValue] = useState(depth);
+  const [synced, setSynced] = useState(depth);
+  if (depth !== synced) {
+    setSynced(depth);
+    setValue(depth);
+  }
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  useEffect(() => {
+    if (value === depth) return;
+    const t = window.setTimeout(() => onChangeRef.current(value), 200);
+    return () => window.clearTimeout(t);
+  }, [value, depth]);
+  return (
+    <>
+      <input
+        id={id}
+        type="range"
+        min={1}
+        max={6}
+        step={1}
+        value={value}
+        onChange={(e) => setValue(Number(e.target.value))}
+        className="accent-foreground w-28"
+      />
+      <span className="w-4 text-sm tabular-nums" aria-hidden="true">
+        {value}
+      </span>
+    </>
+  );
+}
+
 /** Debounced 300 ms into `?q=`; keeps keystrokes typed while the URL write lands (as on S2/S4). */
 function GraphSearch({
   q,
@@ -122,6 +152,11 @@ function GraphSearch({
   const [value, setValue] = useState(q ?? '');
   const [syncedQ, setSyncedQ] = useState(q);
   const [emitted, setEmitted] = useState(q);
+  // A ref, so a parent re-render (e.g. a refetch) does not restart the debounce.
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
   if (q !== syncedQ) {
     setSyncedQ(q);
     if (q !== emitted) {
@@ -134,10 +169,10 @@ function GraphSearch({
     if (next === q) return;
     const t = window.setTimeout(() => {
       setEmitted(next);
-      onChange(next);
+      onChangeRef.current(next);
     }, 300);
     return () => window.clearTimeout(t);
-  }, [value, q, onChange]);
+  }, [value, q]);
   return (
     <div className="flex items-center gap-2">
       <Input

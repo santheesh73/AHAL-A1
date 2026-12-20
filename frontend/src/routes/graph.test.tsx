@@ -12,6 +12,8 @@ import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
 
+const firstItem = small.body.nodes.find((n) => n.id.startsWith('item_'))!;
+
 // Cytoscape needs a real canvas (covered in e2e). The stand-in exposes the props it receives.
 vi.mock('@/features/graph/components/GraphCanvas', async () => {
   const { forwardRef } = await import('react');
@@ -134,7 +136,7 @@ describe('S7 graph tab', () => {
     const table = await screen.findByRole('table', { name: 'Graph nodes' }, { timeout: 3000 });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(small.body.nodes.length);
-    expect(rows.map((r) => within(r).getAllByRole('button')[0]!.textContent.replace('(changed)', ''))).toEqual(
+    expect(rows.map((r) => within(r).getAllByRole('button')[0]!.textContent.replace(/\([^)]*\)$/, ''))).toEqual(
       small.body.nodes.map((n) => n.label),
     );
     const user = userEvent.setup();
@@ -149,9 +151,22 @@ describe('S7 graph tab', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(router.state.location.search).toHaveProperty('node'));
     expect(firstButton).toHaveAttribute('aria-pressed', 'true');
+    // The user picked it: focus moves to the details heading; closing returns focus to the row.
+    const close = await screen.findByRole('button', { name: 'Close node details' });
+    const details = close.closest('section')!;
+    await waitFor(() => expect(within(details).getByRole('heading', { level: 3 })).toHaveFocus());
+    await user.click(close);
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('node'));
+    await waitFor(() => expect(firstButton).toHaveFocus());
   });
 
-  it('search narrows the list and announces the match count', async () => {
+  it('a ?node= deep link opens details without moving focus', async () => {
+    renderAt(`&view=list&node=${firstItem.id}`);
+    const details = await screen.findByRole('region', { name: firstItem.label }, { timeout: 3000 });
+    expect(within(details).getByRole('heading', { level: 3 })).not.toHaveFocus();
+  });
+
+  it('search marks matches in the list, keeps every node and announces the count', async () => {
     const router = renderAt('&view=list');
     await screen.findByRole('table', { name: 'Graph nodes' }, { timeout: 3000 });
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search nodes' }), 'checkout');
@@ -160,6 +175,27 @@ describe('S7 graph tab', () => {
       (n) => n.label.toLowerCase().includes('checkout') || n.ref.symbol.toLowerCase().includes('checkout'),
     ).length;
     expect(screen.getByText(`${expected} ${expected === 1 ? 'match' : 'matches'}`)).toBeInTheDocument();
-    expect(within(screen.getByRole('table', { name: 'Graph nodes' })).getAllByRole('row')).toHaveLength(expected + 1);
+    const table = screen.getByRole('table', { name: 'Graph nodes' });
+    expect(within(table).getAllByRole('row')).toHaveLength(small.body.nodes.length + 1);
+    expect(within(table).getAllByText('Match')).toHaveLength(expected);
+  });
+
+  it('List view names UNRESOLVED dependencies in text', async () => {
+    const [edge] = small.body.edges;
+    const unresolved = { ...edge!, resolution: 'UNRESOLVED' as const, impactSource: 'STATIC' as const };
+    server.use(
+      http.get(graphUrl, () => HttpResponse.json({ ...small.body, edges: [unresolved, ...small.body.edges.slice(1)] })),
+    );
+    renderAt('&view=list');
+    const table = await screen.findByRole('table', { name: 'Graph nodes' }, { timeout: 3000 });
+    const source = small.body.nodes.find((n) => n.id === unresolved.source)!;
+    expect(within(table).getAllByText(new RegExp(`${source.label.replace(/[/()]/g, '.')} \\(.*UNRESOLVED\\)`)).length).toBe(1);
+  });
+
+  it('keeps at least one source: the last checked box is disabled', async () => {
+    const router = renderAt('&source=STATIC');
+    expect(await screen.findByRole('checkbox', { name: 'STATIC' }, { timeout: 3000 })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'HISTORY' })).toBeEnabled();
+    expect(router.state.location.search).toMatchObject({ source: 'STATIC' });
   });
 });

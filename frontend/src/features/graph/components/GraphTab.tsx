@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGraph } from '../hooks/useGraph';
 import type { GraphCanvasHandle } from './GraphCanvas';
@@ -12,7 +12,6 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PredictionReportData } from '@/lib/types';
-import { cn } from '@/lib/utils';
 
 const GraphCanvas = lazy(() => import('./GraphCanvas').then((m) => ({ default: m.GraphCanvas })));
 
@@ -50,7 +49,44 @@ export function GraphTab({
     );
   }, [data, params.q]);
 
-  const select = (id: string | undefined) => onChange({ node: id });
+  // Focus: the panel takes focus only when the user picks a node; closing it returns focus to the
+  // control that opened it (a List view row), else to the graph area.
+  const [focusOnOpen, setFocusOnOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
+  const select = (id: string | undefined) => {
+    if (id) {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !active.closest('[data-node-details]')) opener.current = active;
+      setFocusOnOpen(true);
+    }
+    onChange({ node: id });
+  };
+  const close = () => {
+    restoreFocus.current = true;
+    onChange({ node: undefined });
+  };
+  useEffect(() => {
+    if (selectedNode || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const target = opener.current?.isConnected && opener.current !== document.body ? opener.current : area.current;
+    target?.focus();
+  }, [selectedNode]);
+
+  const details = selectedNode && (
+    <NodeDetails
+      node={selectedNode}
+      report={report}
+      focusOnOpen={focusOnOpen}
+      onClose={close}
+      className={
+        params.view === 'list'
+          ? undefined
+          : 'md:absolute md:top-3 md:right-3 md:max-h-[calc(100%-1.5rem)] md:w-80 md:overflow-y-auto md:shadow-lg'
+      }
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -70,25 +106,30 @@ export function GraphTab({
       ) : (
         <>
           {data.truncated && (
-            <Alert className="border-status-warning/50 bg-status-warning-bg">
+            <Alert role="status" className="border-status-warning/50 bg-status-warning-bg">
               <TriangleAlert aria-hidden="true" className="text-status-warning" />
               <AlertDescription>
                 Showing {data.nodes.length} of {data.totalNodes} nodes. Lower the depth or filter sources to focus.
               </AlertDescription>
             </Alert>
           )}
-          <div className={cn('grid gap-4', selectedNode && '2xl:grid-cols-[minmax(0,1fr)_20rem]')}>
-            <div className="min-w-0" aria-busy={graph.isFetching}>
-              {params.view === 'list' ? (
+          {params.view === 'list' ? (
+            // List view: details above the table, so they open next to the controls.
+            <div className="space-y-4">
+              {details && <div data-node-details>{details}</div>}
+              <div ref={area} tabIndex={-1} className="min-w-0 outline-none" aria-busy={graph.isFetching}>
                 <GraphListView graph={data} selected={params.node} matches={matches} onSelect={select} />
-              ) : (
-                <Suspense fallback={<Skeleton className="h-[560px] w-full" />}>
-                  <GraphCanvas ref={canvas} graph={data} selected={params.node} matches={matches} onSelect={select} />
-                </Suspense>
-              )}
+              </div>
             </div>
-            {selectedNode && <NodeDetails node={selectedNode} report={report} onClose={() => select(undefined)} />}
-          </div>
+          ) : (
+            // Canvas: details overlay the right of the canvas (320 px) from md up, stacked below on phones.
+            <div ref={area} tabIndex={-1} className="relative min-w-0 space-y-4 outline-none" aria-busy={graph.isFetching}>
+              <Suspense fallback={<Skeleton className="h-[560px] w-full" />}>
+                <GraphCanvas ref={canvas} graph={data} selected={params.node} matches={matches} onSelect={select} />
+              </Suspense>
+              {details && <div data-node-details>{details}</div>}
+            </div>
+          )}
         </>
       )}
     </div>

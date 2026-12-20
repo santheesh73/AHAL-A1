@@ -257,3 +257,48 @@ Gates: lint, typecheck clean; Vitest 191; Playwright 104; `pnpm depcruise` clean
 
 ## Next
 MODE one-milestone · START F3 · GIT local-commits
+
+---
+
+# F3 · Blast-radius graph (S7, NFR-03) — report
+
+Branch `claude/nifty-cray-86ht1u`. Commits: graph canvas, URL controls, list view and node details; F3 states/e2e/perf/screenshots; review fixes.
+
+## Acceptance evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| E11 `large` (500 nodes) interactive within 3 s | e2e `E11 large … interactive within 3 s`: from the Graph tab click to a node tap selecting it (URL `node=`). Measured **1.8–2.0 s** (1826, 1808, 1833, 2004 ms; single worker, this container). Dagre, no animation above 200 nodes, `textureOnViewport`, `hideEdgesOnViewport` |
+| Filters refetch E11 and keep the selection while the node exists | `graph.test.tsx`: depth + sources write the URL and refetch with `depth=4&source=STATIC,BOTH`; the selection survives a refetch and clears when the node is gone (override, since the mocks ignore depth/source). e2e: refetch with the new `source`, selection kept, all params survive a reload |
+| List view shows the same nodes as the canvas and works by keyboard | `graph.test.tsx`: rows equal `graph.nodes` in API order; search marks matches (all rows kept, as the canvas only dims); sort and select by keyboard; focus to the details heading and back to the row on close. e2e keyboard-only flow |
+| Edge styles differ by line style, not colour alone | `graphStyle.test.ts`; e2e on `E11:large` reads Cytoscape styles: static solid, history dashed, UNRESOLVED dotted. List view names UNRESOLVED dependencies in text |
+| Spec S7 node encoding | shape by kind, 24–56 px by `riskContribution`, changed filled and bold label, public thick outline, test gap dashed warning outline; labels from zoom 0.6 or hover/selected (`graphStyle.test.ts`) |
+| Truncation banner | "Showing {n} of {total} nodes. Lower the depth or filter sources to focus." (`role="status"`), test for `E11:truncated` |
+| States | smoke `STATE_TEXT` for E11 small/large/truncated/error-500; skeleton, error with retry, empty depth/source message; axe 0 violations, light and dark, for 7 graph states |
+
+Gates: lint, typecheck clean; Vitest 207; Playwright 123; `pnpm depcruise` clean. Initial JS 205 KB gzip (budget 250). Cytoscape + dagre stay in the lazy `GraphCanvas` chunk: 156 KB gzip. Screenshots `e2e/screenshots/F3/` (28, reviewed).
+
+## Independent review: fixed
+- Theme switch left the canvas in the old colours (the `dark` class was set in a passive effect after the canvas read the CSS variables) → ThemeProvider sets the class in a layout effect; e2e toggles the theme with the graph open.
+- Node details sat below the canvas below 1536 px → they overlay the right 320 px of the canvas from `md` up (List view: above the table); e2e checks the position at 1280 px.
+- List view filtered rows on search while the canvas only dims → every row stays, matches get a "Match" tag.
+- Closing details dropped focus → focus returns to the opener (List view row) or the graph area; a `?node=` deep link no longer steals focus.
+- List view did not show UNRESOLVED edges → each parent lists its edge kind and "UNRESOLVED" in text; also public/test-gap flags next to the name. The canvas label counts the edges actually drawn.
+- An earlier layout kept animating under a new one → previous layout is stopped (also on unmount).
+- Depth slider refetched at every step → commits 200 ms after the last step; the search debounce no longer restarts on parent re-renders.
+- Unchecking the last source re-checked all → the last checked box is disabled.
+- Label zoom threshold now 0.6 exactly; item nodes outside the report's top 50 items say so instead of showing nothing.
+
+## Deviations (agreed / known)
+- **Mark as wrong + DismissDialog deferred to F4** (user decision in F2). Node details show "Marked wrong · reason" with a working **Undo**.
+- At 1280 px the details overlay covers part of the canvas (the canvas column is ~660 px next to the risk panel); close it or pan to see behind.
+- `E11:large` fits into a tall, narrow column: dagre puts ~100 nodes in each of 6 depth ranks. Zoom, search or lower the depth to focus.
+- Parents beyond three fold into "+N more" (`<details>`, keyboard reachable).
+- `window.__ahalCy` is exposed in dev/mock builds only (for e2e), never in production.
+
+## Known gaps
+- E11 mocks ignore `depth` and `source`, so shrinking results are covered by test overrides only. No mock has dangling edges or `isPlaceholderData` timing; both are handled in code.
+- Canvas keyboard navigation is not offered; the List view is the keyboard and screen-reader path (spec S7).
+
+## Next
+MODE one-milestone · START F4 · GIT local-commits

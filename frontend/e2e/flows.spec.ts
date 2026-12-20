@@ -252,22 +252,36 @@ test.describe('F3 · blast-radius graph', () => {
     expect(await zoom()).toBeCloseTo(before, 2);
   });
 
-  test('edges differ by line style, not colour alone', async ({ page }) => {
-    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
-    await graphReady(page, 43);
+  test('edges differ by line style, not colour alone (UNRESOLVED dotted)', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high,E11:large');
+    await graphReady(page, 500);
     const styles = await page.evaluate(() =>
       [...new Set(window.__ahalCy!.edges().map((e) => `${e.classes().join(' ')}:${e.style('line-style')}`))].sort(),
     );
-    expect(styles).toEqual(expect.arrayContaining(['history:dashed', 'static:solid']));
-    for (const s of styles) {
-      const [cls, line] = s.split(':');
-      expect({ static: 'solid', history: 'dashed', unresolved: 'dotted' }[cls as 'static']).toBe(line);
-    }
+    expect(styles).toEqual(['history:dashed', 'static:solid', 'unresolved:dotted']);
+  });
+
+  test('switching the theme restyles the open canvas', async ({ page }) => {
+    await open(page, `/predictions/${PRED}?tab=graph`, 'E10:high');
+    await graphReady(page, 43);
+    const labelColour = () =>
+      page.evaluate(() => String(window.__ahalCy!.nodes()[0]!.style('color')));
+    const before = await labelColour();
+    const toDark = (await page.evaluate(() => document.documentElement.classList.contains('dark'))) ? 'Light' : 'Dark';
+    await page.getByRole('button', { name: 'Theme' }).click();
+    await page.getByRole('menuitemradio', { name: toDark }).click();
+    await expect.poll(labelColour).not.toBe(before);
   });
 
   test('filters refetch, keep the selection and survive a reload', async ({ page }) => {
     await open(page, `/predictions/${PRED}?tab=graph&node=item_01JDA1PA01`, 'E10:high');
     await expect(page.getByRole('region', { name: 'POST /checkout' })).toBeVisible();
+    // Details sit on the right of the canvas at 1280 px, not below it.
+    const canvasBox = (await page.getByRole('img', { name: /Blast-radius graph/ }).boundingBox())!;
+    const panelBox = (await page.getByRole('region', { name: 'POST /checkout' }).boundingBox())!;
+    expect(panelBox.y).toBeLessThan(canvasBox.y + canvasBox.height);
+    expect(canvasBox.x + canvasBox.width - (panelBox.x + panelBox.width)).toBeLessThan(24);
+    expect(panelBox.width).toBeCloseTo(320, -1);
     const requests: string[] = [];
     page.on('request', (r) => {
       if (r.url().includes('/graph')) requests.push(r.url());

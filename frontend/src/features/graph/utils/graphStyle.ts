@@ -126,7 +126,7 @@ export function graphStylesheet(c: GraphColors): StylesheetJson {
         label: 'data(label)',
         color: c.foreground,
         'font-size': 12,
-        'min-zoomed-font-size': 7,
+        'min-zoomed-font-size': 7.2, // 12 px labels show from zoom 0.6
         'text-valign': 'bottom',
         'text-margin-y': 4,
       },
