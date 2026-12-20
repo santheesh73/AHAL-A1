@@ -36,7 +36,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
             <TableHead className="text-right">Depth</TableHead>
             <TableHead>Source</TableHead>
             <TableHead>Flags</TableHead>
-            <TableHead className="w-48">Actions</TableHead>
+            <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -47,7 +47,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
               <Fragment key={item.id}>
                 <TableRow className={cn(item.dismissed && 'text-muted-foreground')}>
                   <TableCell className="text-right tabular-nums">{item.rank}</TableCell>
-                  <TableCell className="max-w-md">
+                  <TableCell className="min-w-48 whitespace-normal">
                     <div className="flex min-w-0 items-start gap-1">
                       <button
                         type="button"
@@ -67,7 +67,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                           <span className="text-muted-foreground">{ITEM_KIND_LABEL[item.kind]} · </span>
                           <span className="font-medium break-all">{item.ref.symbol.split('#').pop()}</span>
                         </p>
-                        <FileLink target={item.ref} />
+                        <FileLink target={item.ref} className="break-all" />
                       </div>
                     </div>
                   </TableCell>
@@ -81,7 +81,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                       {item.isChanged && <Badge variant="outline">Changed</Badge>}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="min-w-36 whitespace-normal">
                     <ItemDismissal predictionId={report.id ?? ''} item={item} />
                   </TableCell>
                 </TableRow>

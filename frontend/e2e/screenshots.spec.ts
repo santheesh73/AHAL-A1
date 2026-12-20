@@ -1,6 +1,6 @@
 // Review screenshots (kickoff §6): light and dark, 1280 and 375 px wide.
 // Opt-in so the regular e2e run stays fast: SCREENSHOTS=1 pnpm e2e screenshots
-// SCREENSHOTS=F1|F2|F3 renders only the states that milestone touched into e2e/screenshots/<F1|F2|F3>/; SCREENSHOTS=1 renders
+// SCREENSHOTS=F1|F2|F3|F4 renders only the states that milestone touched into e2e/screenshots/<F1|F2|F3|F4>/; SCREENSHOTS=1 renders
 // every state into e2e/screenshots/F0/ (the F0 set).
 import { test } from '@playwright/test';
 
@@ -8,7 +8,7 @@ import { ROUTES } from './routes';
 import { hideDevOverlays, open } from './support';
 
 const MILESTONE =
-  ['F1', 'F2', 'F3'].includes(process.env.SCREENSHOTS ?? '') ? process.env.SCREENSHOTS! : 'F0';
+  ['F1', 'F2', 'F3', 'F4'].includes(process.env.SCREENSHOTS ?? '') ? process.env.SCREENSHOTS! : 'F0';
 const DIR = `e2e/screenshots/${MILESTONE}`;
 const STATES = MILESTONE === 'F0' ? ROUTES : ROUTES.filter((r) => r.milestone === MILESTONE);
 

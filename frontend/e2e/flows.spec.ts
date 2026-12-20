@@ -309,3 +309,68 @@ test.describe('F3 · blast-radius graph', () => {
   });
 });
 
+test.describe('F4 · feedback and settings', () => {
+  test('Mark as wrong and Undo, keyboard only', async ({ page }) => {
+    await open(page, `/predictions/${PRED}`, 'E10:high');
+    const posts: unknown[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().includes('/dismissals')) posts.push(r.postDataJSON());
+    });
+    await page.getByRole('button', { name: 'Mark as wrong: POST /checkout' }).focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Mark as wrong' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('radio', { name: 'Test-only change' }).focus();
+    await page.keyboard.press('Space');
+    await expect(dialog.getByRole('radio', { name: 'Test-only change' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Mark as wrong' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    const undo = page.getByRole('button', { name: 'Undo marking POST /checkout as wrong' });
+    await expect(undo).toBeFocused();
+    await expect(page.getByText('Marked wrong · Test-only change')).toBeVisible();
+    expect(posts).toEqual([{ reason: 'test_only' }]);
+    await expect(undo).not.toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Enter');
+    const mark = page.getByRole('button', { name: 'Mark as wrong: POST /checkout' });
+    await expect(mark).toBeFocused();
+  });
+
+  test('settings save sends only the changed fields with If-Match', async ({ page }) => {
+    await open(page, `/repos/${REPO}/settings`);
+    const patches: { body: unknown; ifMatch: string | undefined }[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH') patches.push({ body: r.postDataJSON(), ifMatch: r.headers()['if-match'] });
+    });
+    const save = page.getByRole('button', { name: 'Save changes' });
+    await expect(save).toBeDisabled();
+    await page.getByRole('spinbutton', { name: 'Comment threshold' }).fill('45');
+    await expect(page.getByText('PRs scoring below 45 get a check but no comment.')).toBeVisible();
+    await save.click();
+    await expect(page.getByText('Settings saved')).toBeVisible();
+    expect(patches).toEqual([{ body: { commentThreshold: 45 }, ifMatch: '"settings-repo_01JD8Y6Q3W-v3"' }]);
+    await expect(save).toBeDisabled();
+  });
+
+  test('gate_not_met shows the reason on the switch', async ({ page }) => {
+    await open(page, `/repos/${REPO}/settings`, 'E16:gate-not-met');
+    const enforce = page.getByRole('switch', { name: 'Enforce test selection' });
+    await enforce.click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText(/Enforced test selection needs a completed backtest/)).toBeVisible();
+    await expect(enforce).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('leaving with unsaved changes asks first', async ({ page }) => {
+    await open(page, `/repos/${REPO}/settings`);
+    await page.getByRole('spinbutton', { name: 'Comment threshold' }).fill('45');
+    await page.getByRole('link', { name: 'Pull requests' }).first().click();
+    const dialog = page.getByRole('alertdialog', { name: 'Discard unsaved changes?' });
+    await dialog.getByRole('button', { name: 'Stay' }).click();
+    await expect(page).toHaveURL(new RegExp(`/repos/${REPO}/settings`));
+    await page.getByRole('link', { name: 'Pull requests' }).first().click();
+    await dialog.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(page).toHaveURL(new RegExp(`/repos/${REPO}/prs`));
+  });
+});
+

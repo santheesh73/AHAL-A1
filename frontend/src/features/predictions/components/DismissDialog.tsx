@@ -86,7 +86,7 @@ export function DismissDialog({
         >
           <DialogHeader>
             <DialogTitle>Mark as wrong</DialogTitle>
-            <DialogDescription className="break-all">
+            <DialogDescription className="[overflow-wrap:anywhere]">
               Tell AHAL why {itemLabel} should not be in this prediction. This feeds its calibration.
             </DialogDescription>
           </DialogHeader>

@@ -8,7 +8,7 @@ export interface RouteState {
   path: string;
   mock?: string;
   /** Milestone whose screens this state belongs to (screenshots go to e2e/screenshots/<milestone>/). */
-  milestone?: 'F1' | 'F2' | 'F3';
+  milestone?: 'F1' | 'F2' | 'F3' | 'F4';
   /** Extra steps after the page settles (for example opening a toggle). */
   after?: (page: Page) => Promise<void>;
 }
@@ -106,7 +106,80 @@ export const ROUTES: RouteState[] = [
   { name: 'graph-500', path: `/predictions/${PRED}?tab=graph`, mock: 'E10:high,E11:error-500', milestone: 'F3' },
   { name: 'accuracy', path: `/repos/${REPO}/accuracy` },
   { name: 'accuracy-no-backtest', path: `/repos/${REPO}/accuracy`, mock: 'E14:no-backtest' },
-  { name: 'settings', path: `/repos/${REPO}/settings` },
+  { name: 'settings', path: `/repos/${REPO}/settings`, milestone: 'F4' },
+  {
+    name: 'settings-not-eligible',
+    path: `/repos/${REPO}/settings`,
+    mock: 'E15:non-admin,E14:not-eligible',
+    milestone: 'F4',
+  },
+  {
+    name: 'settings-dirty',
+    path: `/repos/${REPO}/settings`,
+    milestone: 'F4',
+    after: async (page) => {
+      await page.getByRole('radio', { name: 'Required for High' }).click();
+      await page.getByRole('spinbutton', { name: 'Comment threshold' }).fill('45');
+    },
+  },
+  {
+    name: 'settings-invalid',
+    path: `/repos/${REPO}/settings`,
+    milestone: 'F4',
+    after: async (page) => {
+      await page.getByRole('spinbutton', { name: 'Comment threshold' }).fill('101');
+      await page.getByRole('switch', { name: 'LLM summary' }).click();
+      await page.getByText('LLM summary needs a token budget above 0.').waitFor();
+    },
+  },
+  {
+    name: 'settings-gate-not-met',
+    path: `/repos/${REPO}/settings`,
+    mock: 'E16:gate-not-met',
+    milestone: 'F4',
+    after: async (page) => {
+      await page.getByRole('switch', { name: 'Enforce test selection' }).click();
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await page.getByText(/Enforced test selection needs a completed backtest/).waitFor();
+    },
+  },
+  {
+    name: 'settings-unsaved-dialog',
+    path: `/repos/${REPO}/settings`,
+    milestone: 'F4',
+    after: async (page) => {
+      await page.getByRole('spinbutton', { name: 'Comment threshold' }).fill('45');
+      await page.getByRole('link', { name: 'Pull requests' }).first().click();
+      await page.getByRole('alertdialog', { name: 'Discard unsaved changes?' }).waitFor();
+    },
+  },
+  { name: 'settings-500', path: `/repos/${REPO}/settings`, mock: 'E15:error-500', milestone: 'F4' },
+  {
+    name: 'dismiss-dialog',
+    path: `/predictions/${PRED}`,
+    mock: 'E10:high',
+    milestone: 'F4',
+    after: async (page) => {
+      await page.getByRole('button', { name: 'Mark as wrong: POST /checkout' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Mark as wrong' });
+      await dialog.getByRole('radio', { name: 'Other' }).click();
+      await dialog.getByRole('button', { name: 'Mark as wrong' }).click();
+      await dialog.getByText('Add a note to explain "Other".').waitFor();
+    },
+  },
+  {
+    name: 'prediction-dismissed',
+    path: `/predictions/${PRED}`,
+    mock: 'E10:high',
+    milestone: 'F4',
+    after: async (page) => {
+      await page.getByRole('button', { name: 'Mark as wrong: POST /checkout' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Mark as wrong' });
+      await dialog.getByRole('radio', { name: 'Dynamic dispatch' }).click();
+      await dialog.getByRole('button', { name: 'Mark as wrong' }).click();
+      await page.getByText('Marked as wrong', { exact: true }).waitFor();
+    },
+  },
   { name: 'not-found', path: '/definitely/not/here' },
   { name: 'repo-404', path: `/repos/${REPO}`, mock: 'E06:error-404' },
   { name: 'repo-403', path: `/repos/${REPO}`, mock: 'E06:error-403' },

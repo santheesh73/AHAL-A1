@@ -48,6 +48,7 @@ export function ItemDismissal({ predictionId, item }: { predictionId: string; it
             size="sm"
             // aria-disabled, not disabled: focus can land here while E12 is still in flight.
             aria-disabled={busy}
+            aria-label={`Undo marking ${label} as wrong`}
             className="aria-disabled:opacity-50"
             onClick={() => {
               if (busy) return;
@@ -55,14 +56,19 @@ export function ItemDismissal({ predictionId, item }: { predictionId: string; it
               undo.mutate({ dismissalId: dismissed.dismissalId, itemId: item.id });
             }}
           >
-            Undo{' '}
-            <span className="sr-only">marking {label} as wrong</span>
+            Undo
           </Button>
         </span>
       ) : (
-        <Button ref={markButton} type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <Button
+          ref={markButton}
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`Mark as wrong: ${label}`}
+          onClick={() => setOpen(true)}
+        >
           Mark as wrong
-          <span className="sr-only">: {label}</span>
         </Button>
       )}
       {/* Mounted outside the branch so closing it is not cut short when the row flips. */}
