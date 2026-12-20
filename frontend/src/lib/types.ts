@@ -10,3 +10,6 @@ export type PredictionReportData = Schemas['PredictionReport'];
 export type AffectedItemData = PredictionReportData['items'][number];
 export type RepoSettingsData = Schemas['RepoSettings'];
 export type RepoOverviewData = Schemas['RepoOverview'];
+export type AccuracyData = Schemas['AccuracyResponse'];
+export type BacktestData = NonNullable<AccuracyData['backtest']>;
+export type BaselineMethodData = Schemas['BaselineMethod'];

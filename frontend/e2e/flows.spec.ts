@@ -374,3 +374,30 @@ test.describe('F4 · feedback and settings', () => {
   });
 });
 
+
+test.describe('F5 · accuracy', () => {
+  test('charts render as labelled images; each has a table reached by keyboard', async ({ page }) => {
+    await open(page, `/repos/${REPO}/accuracy`);
+    const images = page.getByRole('img', { name: /Use View as table for the values/ });
+    await expect(images).toHaveCount(4);
+    // Recharts drew something inside each image.
+    for (const img of await images.all()) await expect(img.locator('svg.recharts-surface').first()).toBeVisible();
+
+    const baselines = page.getByRole('region', { name: 'Recall vs baselines' });
+    const toggle = baselines.getByRole('button', { name: 'View as table' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const table = baselines.getByRole('table');
+    await expect(table.getByRole('row')).toHaveCount(6);
+    await expect(table.getByRole('row').nth(1)).toContainText('AHAL');
+    await expect(baselines.getByRole('button', { name: 'View as chart' })).toBeFocused();
+  });
+
+  test('the preregistration fingerprint is copyable', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page, `/repos/${REPO}/accuracy`);
+    await page.getByRole('button', { name: 'Copy fingerprint' }).click();
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^sha256:/);
+  });
+});

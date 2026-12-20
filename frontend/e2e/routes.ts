@@ -8,7 +8,7 @@ export interface RouteState {
   path: string;
   mock?: string;
   /** Milestone whose screens this state belongs to (screenshots go to e2e/screenshots/<milestone>/). */
-  milestone?: 'F1' | 'F2' | 'F3' | 'F4';
+  milestone?: 'F1' | 'F2' | 'F3' | 'F4' | 'F5';
   /** Extra steps after the page settles (for example opening a toggle). */
   after?: (page: Page) => Promise<void>;
 }
@@ -104,8 +104,21 @@ export const ROUTES: RouteState[] = [
     milestone: 'F3',
   },
   { name: 'graph-500', path: `/predictions/${PRED}?tab=graph`, mock: 'E10:high,E11:error-500', milestone: 'F3' },
-  { name: 'accuracy', path: `/repos/${REPO}/accuracy` },
-  { name: 'accuracy-no-backtest', path: `/repos/${REPO}/accuracy`, mock: 'E14:no-backtest' },
+  { name: 'accuracy', path: `/repos/${REPO}/accuracy`, milestone: 'F5' },
+  {
+    name: 'accuracy-tables',
+    path: `/repos/${REPO}/accuracy`,
+    milestone: 'F5',
+    after: async (page) => {
+      // Each click renames its button, so always take the first one left.
+      const toggles = page.getByRole('button', { name: 'View as table' });
+      await toggles.first().waitFor();
+      while ((await toggles.count()) > 0) await toggles.first().click();
+    },
+  },
+  { name: 'accuracy-no-backtest', path: `/repos/${REPO}/accuracy`, mock: 'E14:no-backtest', milestone: 'F5' },
+  { name: 'accuracy-not-eligible', path: `/repos/${REPO}/accuracy`, mock: 'E14:not-eligible', milestone: 'F5' },
+  { name: 'accuracy-500', path: `/repos/${REPO}/accuracy`, mock: 'E14:error-500', milestone: 'F5' },
   { name: 'settings', path: `/repos/${REPO}/settings`, milestone: 'F4' },
   {
     name: 'settings-not-eligible',

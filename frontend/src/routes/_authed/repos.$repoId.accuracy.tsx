@@ -1,13 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { FlaskConical, LoaderCircle } from 'lucide-react';
+import { FlaskConical } from 'lucide-react';
 
 import { EmptyState } from '@/components/common/EmptyState';
-import { FieldList, PlaceholderCard } from '@/components/common/PlaceholderCard';
 import { QueryView } from '@/components/common/QueryView';
-import { RelativeTime } from '@/components/common/RelativeTime';
+import {
+  BacktestCard,
+  GateCard,
+  LiveTrends,
+  RecallBaselines,
+  RecallBudget,
+  TestSelectionTiles,
+} from '@/features/accuracy/components/AccuracyPanels';
 import { accuracyQueryOptions, useAccuracy } from '@/features/accuracy/hooks/useAccuracy';
-import { formatCount, formatRate } from '@/lib/format';
-import { BASELINE_METHOD_LABEL } from '@/lib/labels';
 
 export const Route = createFileRoute('/_authed/repos/$repoId/accuracy')({
   loader: ({ context, params }) => {
@@ -17,7 +21,7 @@ export const Route = createFileRoute('/_authed/repos/$repoId/accuracy')({
   component: AccuracyPage,
 });
 
-/** S8 · Accuracy. F4 builds the charts (lazy Recharts, each with a table) and the gate card. */
+/** S8 · Accuracy (E14): backtest, baselines, budget curve, test selection, live trends, gate. Charts are lazy, each with a table. */
 function AccuracyPage() {
   const { repoId } = Route.useParams();
   const accuracy = useAccuracy(repoId);
@@ -38,65 +42,17 @@ function AccuracyPage() {
             );
           }
           return (
-            <div className="grid gap-4 md:grid-cols-2">
-              <PlaceholderCard title="Backtest" milestone="F4">
-                {backtest.status === 'running' && (
-                  <p className="mb-2 inline-flex items-center gap-2" role="status">
-                    <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
-                    Backtest running. This page updates when it finishes.
-                  </p>
-                )}
-                <FieldList
-                  fields={[
-                    ['Status', backtest.status],
-                    ['Pull requests', formatCount(backtest.prCount)],
-                    ['Label tiers', backtest.labelTiers.join(', ')],
-                    ['Completed', <RelativeTime key="c" iso={backtest.completedAt} />],
-                    [
-                      'Preregistration',
-                      <code key="h" className="font-mono text-xs break-all">
-                        {backtest.preregistrationHash}
-                      </code>,
-                    ],
-                  ]}
-                />
-              </PlaceholderCard>
-              <PlaceholderCard title="Recall vs baselines" milestone="F4">
-                <FieldList
-                  fields={backtest.methods.map((m) => [
-                    BASELINE_METHOD_LABEL[m.method],
-                    `R@10 ${formatRate(m.recallAt10)} · R@25 ${formatRate(m.recallAt25)}`,
-                  ])}
-                />
-              </PlaceholderCard>
-              <PlaceholderCard title="Recall vs budget" milestone="F4">
-                {backtest.recallCurve.length} curves
-              </PlaceholderCard>
-              <PlaceholderCard title="Test selection" milestone="F4">
-                {backtest.testSelection ? (
-                  <FieldList
-                    fields={[
-                      ['Recall', formatRate(backtest.testSelection.recall)],
-                      ['CI time saved', formatRate(backtest.testSelection.ciTimeSavedPercent)],
-                    ]}
-                  />
-                ) : (
-                  'No test-selection results yet.'
-                )}
-              </PlaceholderCard>
-              <PlaceholderCard title="Live trends" milestone="F4">
-                {live.dismissalRateByWeek.length} weeks of dismissal rate,{' '}
-                {live.unresolvedRateByWeek.length} weeks of UNRESOLVED rate
-              </PlaceholderCard>
-              <PlaceholderCard title="Gate" milestone="F4">
-                {gates.enforcedTestSelectionEligible ? (
-                  <span className="text-status-success">Enforced test selection: Eligible</span>
-                ) : (
-                  <span>
-                    Enforced test selection: Not yet eligible. {gates.reason}
-                  </span>
-                )}
-              </PlaceholderCard>
+            <div className="space-y-4">
+              <div className="grid gap-4 lg:grid-cols-2">
+                <BacktestCard backtest={backtest} />
+                <div className="grid gap-4">
+                  <TestSelectionTiles testSelection={backtest.testSelection} />
+                  <GateCard gates={gates} />
+                </div>
+              </div>
+              <RecallBaselines methods={backtest.methods} />
+              <RecallBudget curves={backtest.recallCurve} />
+              <LiveTrends live={live} />
             </div>
           );
         }}
