@@ -13,8 +13,9 @@
 // - commit SHAs: a prefix of the base or head SHA; URLs, @mentions and #123 references: never (the summary is
 //   rendered into the PR comment, where they would link or notify).
 //
-// It cannot check what a sentence says about a real entity ("has no tests" when it has one): the prompt carries the
-// facts and the sentence count is capped; the entity check is the guarantee (ADR 0020).
+// Then guardrails.ts drops sentences that contradict the risk band, use a word outside a closed descriptive vocabulary,
+// or carry markup or hidden text (ADR 0022). Last, a claim about everything or nothing must be the report's
+// own. What remains unchecked is a relation between real entities ("`a` calls `b`"): the prompt carries the facts and the sentence count is capped (ADR 0020).
 import type {
   GraphResponse,
   PredictionReport,
@@ -22,10 +23,12 @@ import type {
   SymbolRef,
 } from '@ahal/contracts';
 
+import { MAX_DRAFT_CHARS, sentencePolicy, type GuardrailReason } from './guardrails.js';
+
 export interface VerificationResult {
   /** null when no sentence survived verification. */
   summary: PredictionSummary | null;
-  dropped: { sentence: string; reason: string }[];
+  dropped: { sentence: string; reason: string; kind: GuardrailReason }[];
 }
 
 /** At most this many sentences are kept (the prompt asks for three). */
@@ -43,6 +46,7 @@ const PROSE = new Set(
     'PR',
     'CI',
     'API',
+    'APIs',
     'HTTP',
     'REST',
     'GraphQL',
@@ -62,7 +66,7 @@ const STARTERS = new Set(
     'The This That These Those It Its A An Most Some All Both Each Every No None Only Also However Because Since ' +
     'While With Without In On At For From To Of By If When Here There We You Overall Risk Impact Change Changes ' +
     'Changed Test Tests Testing Selecting Running Score Depth History Uncertainty Size Public Fan Callers Nothing ' +
-    'One Two Three Several Many Few Half First Second Third Together Otherwise Note'
+    'One Two Three Several Many Few Half First Second Third Together Otherwise Note Low Medium High Pull Selected Additionally Most These Every Reaches Usual'
   ).split(' '),
 );
 
@@ -291,7 +295,6 @@ function checkWord(w: string, first: boolean, allowed: Allowed): string | null {
 
 /** The first claim in a sentence that the report and graph do not support, or null. */
 function unsupportedClaim(original: string, allowed: Allowed): string | null {
-  if (original.length > MAX_SENTENCE_CHARS) return 'sentence too long';
   // Full-width digits and letters become ASCII, so "９７７" is checked as 977.
   const sentence = original.normalize('NFKC');
   if (/https?:\/\/|www\./i.test(sentence)) return 'contains a URL';
@@ -327,24 +330,82 @@ function unsupportedClaim(original: string, allowed: Allowed): string | null {
   return null;
 }
 
+/** Words that claim something about everything or nothing, which only the report itself can say. */
+const ABSOLUTE =
+  /\b(?:all|any|both|each|either|entire(?:ly)?|every|fully|just|neither|no|none|nor|not|nothing|only|whole|without|yet|zero|0)\b/i;
+/** Negations that admit a gap instead of denying one: a report never needs protecting from these. */
+const ADMISSIONS = [
+  /\b(?:has|have|had|with)\s+no\s+(?:direct\s+)?tests?\b(?!\s+gaps?)/gi,
+  /\bwithout\s+(?:any\s+)?tests?\b(?!\s+gaps?)/gi,
+  /\b(?:is|are)\s+not\s+(?:tested|covered)\b/gi,
+  /\b(?:could\s+not\s+be|is\s+not|are\s+not)\s+resolved\b/gi,
+  /\b(?:is|are)\s+not\s+in\s+(?:this|the)\s+(?:diff|change|pr)\b/gi,
+];
+const TESTED =
+  /\b(?:is|are|was|were|has|have|had|with)\s+(?:\p{L}+\s+){0,3}(?:tested|covered|tests?|coverage)\b|\btests?\s+(?:cover|reach)/iu;
+/** "The score is 48", "risk of 48/100". */
+const SCORE = /\b(?:score|risk)\b\s*(?:is|was|of|at|equals|[:=(])\s*(\d+(?:\.\d+)?|[a-z]+)/gi;
+
+const plainText = (s: string): string => s.replace(/`/g, '').replace(/\s+/g, ' ').toLowerCase();
+
 /**
- * Keeps only sentences whose every symbol, file and number is present in the report or graph (hard rule 3), at most
- * three. Must drop 100 % of seeded fake symbols, paths and numbers (B10 done-when; see verify.test.ts).
+ * Whether a sentence of real names and numbers still contradicts the report: a wrong score, or a claim about
+ * everything or nothing ("no callers are affected", "every change is tested"). Such a claim stays only in AHAL's own
+ * words, a term's explanation, or when it admits a gap.
+ */
+function contradictsReport(sentence: string, report: PredictionReport): string | null {
+  let rest = plainText(sentence.normalize('NFKC'));
+  for (const m of rest.matchAll(SCORE)) {
+    const n = /^\d/.test(m[1]!) ? Number(m[1]) : NUMBER_WORDS[m[1]!];
+    if (n !== undefined && Math.abs(n - report.risk.score) > 0.5) return 'states another score';
+  }
+  for (const t of report.risk.terms)
+    for (const part of plainText(t.explanation).split('; ')) rest = rest.replace(part, ' ');
+  for (const re of ADMISSIONS) rest = rest.replace(re, ' ');
+  if (ABSOLUTE.test(rest)) return 'claims something about everything or nothing';
+  if (report.testGaps.length > 0 && TESTED.test(rest)) return 'claims tests despite test gaps';
+  return null;
+}
+
+/** Why a sentence is dropped, or null when it is kept. */
+function refuse(
+  sentence: string,
+  keptSoFar: number,
+  report: PredictionReport,
+  allowed: Allowed,
+): { reason: string; kind: GuardrailReason } | null {
+  if (keptSoFar >= MAX_SUMMARY_SENTENCES)
+    return { reason: 'more than three sentences', kind: 'extra_sentence' };
+  if (sentence.length > MAX_SENTENCE_CHARS)
+    return { reason: 'sentence too long', kind: 'too_long' };
+  const reason = unsupportedClaim(sentence, allowed);
+  if (reason) return { reason, kind: 'unsupported_claim' };
+  const policy = sentencePolicy(sentence, report.risk.band);
+  if (policy) return { reason: `policy: ${policy}`, kind: policy };
+  const contradiction = contradictsReport(sentence, report);
+  return contradiction ? { reason: contradiction, kind: 'unsupported_claim' } : null;
+}
+
+/**
+ * Keeps only sentences that pass the guardrail policy and whose every symbol, file and number is present in the report
+ * or graph (hard rule 3), at most three. Must drop 100 % of seeded fake symbols, paths and numbers (B10 done-when; see verify.test.ts).
  */
 export function verifySummaryAgainstGraph(
   draft: string,
   report: PredictionReport,
   graph: GraphResponse,
 ): VerificationResult {
+  if (draft.length > MAX_DRAFT_CHARS)
+    return {
+      summary: null,
+      dropped: [{ sentence: '', reason: 'draft too long', kind: 'too_long' }],
+    };
   const allowed = allowedSets(report, graph);
   const kept: string[] = [];
   const dropped: VerificationResult['dropped'] = [];
   for (const sentence of splitSentences(draft)) {
-    const reason =
-      kept.length >= MAX_SUMMARY_SENTENCES
-        ? 'more than three sentences'
-        : unsupportedClaim(sentence, allowed);
-    if (reason) dropped.push({ sentence, reason });
+    const why = refuse(sentence, kept.length, report, allowed);
+    if (why) dropped.push({ sentence, ...why });
     else kept.push(sentence);
   }
   return {

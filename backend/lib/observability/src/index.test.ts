@@ -4,6 +4,7 @@ import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 
 import {
+  createLogger,
   createMetrics,
   initTelemetry,
   redactUrl,
@@ -61,6 +62,41 @@ describe('logger redaction', () => {
     for (const secret of ['ghs_top', 'ghs_nested', 'BEGIN KEY', 'gho_a', 'ghr_b', '"cs"', '"pw"'])
       expect(out).not.toContain(secret);
     expect(out).toContain('visible-login');
+  });
+});
+
+describe('logger value scrubbing (ADR 0022)', () => {
+  // Assembled at run time, so no secret scanner takes the fixtures for real credentials.
+  const body = 'Ab1'.repeat(12);
+  const secrets = {
+    github: `ghs_${body}`,
+    pat: `github_pat_${body}`,
+    groq: `gsk_${body}`,
+    jwt: `eyJ${body}.eyJ${body}.${body}`,
+    pem: ['BEGIN', body, 'END']
+      .map((p) => (p === body ? p : `-----${p} RSA PRIVATE KEY-----`))
+      .join('\n'),
+  };
+
+  it('scrubs secrets from messages, errors, causes and URLs, and keeps the line valid JSON', () => {
+    const lines: string[] = [];
+    const destination = new Writable({
+      write: (chunk: Buffer, _e, cb) => (lines.push(chunk.toString()), cb()),
+    });
+    const log = createLogger({ name: 'test', destination });
+    for (const [name, value] of Object.entries(secrets)) {
+      log.warn(`failed with ${value} for ${name}\n${value}\t${value}`);
+      log.warn({ raw: JSON.stringify({ key: value }) }, name);
+      log.error({ err: new Error(`outer ${value}`, { cause: new Error(`inner ${value}`) }) }, name);
+      log.info({ a: { b: { c: `"${value}"` } } }, name);
+    }
+    log.error({ err: new Error('connect postgres://ahal:hunter2pw@db.internal:5432/ahal') });
+    const out = lines.join('');
+    expect(out).not.toContain(body);
+    expect(out).not.toContain('hunter2pw');
+    expect(out).toContain('postgres://ahal:[redacted]@db.internal:5432/ahal');
+    expect(lines).toHaveLength(21);
+    for (const line of lines) expect(() => JSON.parse(line) as unknown).not.toThrow();
   });
 });
 

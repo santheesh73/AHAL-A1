@@ -511,7 +511,20 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
             ),
           },
           // Hard rule 3: every sentence is checked against this report and its graph, or dropped.
-          (draft) => verifySummaryAgainstGraph(draft, report, verifyGraph).summary,
+          (draft) => {
+            const verified = verifySummaryAgainstGraph(draft, report, verifyGraph);
+            // Reasons only: the sentences are model output shaped by PR content, so they stay out of the logs.
+            for (const d of verified.dropped) deps.metrics?.llmGuardrail.inc({ reason: d.kind });
+            if (verified.dropped.length > 0)
+              log.info(
+                {
+                  dropped: verified.dropped.length,
+                  reasons: [...new Set(verified.dropped.map((d) => d.kind))],
+                },
+                'LLM summary sentences dropped by the guardrails',
+              );
+            return verified.summary;
+          },
         );
         deps.metrics?.llmRequests.inc({ result: decision.result });
         if (decision.result === 'over_budget') deps.metrics?.budgetExceeded.inc({ kind: 'llm' });

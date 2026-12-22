@@ -130,10 +130,7 @@ describe('GitHub Actions OIDC verifier', () => {
         Promise.resolve(
           new Response(
             JSON.stringify({
-              keys: [
-                { kty: 'RSA', kid: 'broken' },
-                ...(real as { keys: unknown[] }).keys,
-              ],
+              keys: [{ kty: 'RSA', kid: 'broken' }, ...(real as { keys: unknown[] }).keys],
             }),
           ),
         ),

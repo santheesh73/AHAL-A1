@@ -1,4 +1,6 @@
-import { pino, type Logger, type LoggerOptions } from 'pino';
+import { pino, type DestinationStream, type Logger, type LoggerOptions } from 'pino';
+
+import { scrubSecrets } from '@ahal/errors';
 
 /** Header/field paths that must never reach logs (B0 rule: redact auth, cookies and webhook signatures). */
 export const REDACT_PATHS = [
@@ -88,14 +90,23 @@ export interface LoggerConfig {
   level?: string;
   /** Pretty-print for local development (requires pino-pretty). */
   pretty?: boolean;
+  /** Where lines go (default stdout); ignored with `pretty`. */
+  destination?: DestinationStream;
 }
 
-export function createLogger({ name, level = 'info', pretty = false }: LoggerConfig): Logger {
+export function createLogger({
+  name,
+  level = 'info',
+  pretty = false,
+  destination,
+}: LoggerConfig): Logger {
   const options: LoggerOptions = {
     name,
     level,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
     serializers: { req },
+    // Second layer, by value: a credential inside a message, an error or a stack is scrubbed from the finished line.
+    hooks: { streamWrite: scrubSecrets },
     base: { service: name },
     timestamp: pino.stdTimeFunctions.isoTime,
     ...(pretty
@@ -107,7 +118,7 @@ export function createLogger({ name, level = 'info', pretty = false }: LoggerCon
         }
       : {}),
   };
-  return pino(options);
+  return destination && !pretty ? pino(options, destination) : pino(options);
 }
 
 export type { Logger };

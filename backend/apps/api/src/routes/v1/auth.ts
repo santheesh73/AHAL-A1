@@ -107,7 +107,7 @@ export function authHandlers(deps: DashboardDeps, auth: Auth): LiveHandlers {
       return reply.redirect(`${deps.webOrigin}${returnTo}`, 302);
     },
 
-    // E03/E04: the session (and E03's CSRF token) were checked in the route's onRequest hook.
+    // E03/E04: the session (and E03's CSRF token) were checked in the route's preParsing hook.
     E03: async (request, reply) => {
       await auth.endSession(reply, authOf(request));
       return reply.code(204).send();

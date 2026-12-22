@@ -52,6 +52,8 @@ node backend/apps/cli/dist/bin.js dlq list | retry <id> | drop <id>   (B9; dead 
 node backend/apps/cli/dist/bin.js data delete --installation <inst_…|github id> --confirm [--even-if-installed]   (B9; needs DATABASE_URL + REDIS_URL; irreversible purge, keeps a tombstone; docs/data-lifecycle.md)
 node backend/apps/cli/dist/bin.js reprocess --installation … --repo owner/name --pr <n> --base <sha> [--head <sha>]   (B9; needs DATABASE_URL + REDIS_URL)
 pnpm alerts:check   (B9: promtool check + unit tests of infra/alerts in Docker) | pnpm security:audit   (pnpm audit --prod, high+)
+pnpm security:secrets   (gitleaks over the whole git history; false positives by fingerprint in .gitleaksignore) | uvx zizmor@1.33.1 --offline --min-severity medium .github/workflows actions   (workflow lint; both run in security.yml with CodeQL)
+Guardrails (ADR 0022): LLM input and output rules in backend/adapters/llm/src/guardrails.ts; secret shapes in backend/lib/errors/src/secrets.ts (logger + prompt). Build fake secrets in tests at run time, or gitleaks fails
 pnpm --filter @ahal/worker load [--phase 5m] [--no-scip]   (B9 webhook load: k6 in Docker against real API + workers, fake GitHub) | pnpm --filter @ahal/api load:dashboard   (B9 dashboard load, 50 VUs)
 Worker env (B9): WORKER_METRICS_PORT (9465; /metrics + /healthz), ANALYSIS_DEADLINE_MS, ANALYSIS_MAX_SOURCE_BYTES, METRICS_TOKEN. Runbooks: docs/runbooks/. Security: docs/security-review.md
 pnpm actions:check   (B11: rebuilds actions/dist and fails if it changed; commit dist/ after editing actions/src) | pnpm --filter @ahal/actions test

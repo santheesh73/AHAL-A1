@@ -7,6 +7,7 @@ import { endpoints, fastifyPath, type EndpointDef, type MockEnvelope } from '@ah
 import { NotImplementedError } from '@ahal/errors';
 
 import type { Auth, AuthContext } from '../auth/session.js';
+import { LOGIN_RATE_LIMIT, WRITE_RATE_LIMIT } from '../plugins/security.js';
 import type { LiveHandlers } from './v1/types.js';
 import { etagMatches, etagOf } from './v1/util.js';
 
@@ -68,15 +69,19 @@ export function registerDashboardRoutes(
     const handler = live?.handlers[e.id];
     const auth = live?.auth;
     const authenticated = handler && auth && e.auth !== 'none';
+    // E01/E02 are the only endpoints without a session: sign-in.
+    const limit =
+      e.auth === 'none' ? LOGIN_RATE_LIMIT : e.method === 'GET' ? undefined : WRITE_RATE_LIMIT;
     app.route({
       method: e.method,
       url: fastifyPath(e),
       schema: routeSchema(e),
-      config: { endpoint: e },
-      // Session and CSRF are checked before the request is validated: 401/403 come before 422 (Contract.md §2).
+      config: { endpoint: e, ...(limit ? { rateLimit: limit } : {}) },
+      // Session and CSRF are checked before the request is validated: 401/403 come before 422 (Contract.md §2). In
+      // preParsing, not onRequest: the rate limiter (onRequest) must count refused requests too.
       ...(authenticated
         ? {
-            onRequest: async (request: FastifyRequest, reply: FastifyReply) => {
+            preParsing: async (request: FastifyRequest, reply: FastifyReply) => {
               request.auth = await auth.authenticate(request, reply);
               if (e.method !== 'GET') auth.requireCsrf(request, request.auth);
             },

@@ -1,0 +1,3 @@
+# False positives by fingerprint (commit:file:rule:line), each with its reason.
+# Made-up OAuth state cookie in the contract's E01 example.
+d30f5c38fa9759b8bc650ac15805117a5e930a79:shared/contracts/mocks/E01/default.json:generic-api-key:5

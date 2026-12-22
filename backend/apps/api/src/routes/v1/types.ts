@@ -3,10 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { AuthDeps } from '../../auth/session.js';
 
-export interface DashboardDeps extends AuthDeps {
-  /** The web app's origin: OAuth redirects go to `{webOrigin}{returnTo}`. */
-  webOrigin: string;
-}
+export type DashboardDeps = AuthDeps;
 
 export type LiveHandler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 

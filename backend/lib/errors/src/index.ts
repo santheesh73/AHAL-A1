@@ -13,3 +13,5 @@ export class NotImplementedError extends Error {
 
 export const isNotImplementedError = (e: unknown): e is NotImplementedError =>
   e instanceof NotImplementedError;
+
+export * from './secrets.js';

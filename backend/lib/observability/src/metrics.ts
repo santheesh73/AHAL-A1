@@ -64,6 +64,8 @@ export interface WorkerMetrics extends OutcomeMetrics {
   budgetExceeded: Counter<'kind'>;
   /** LLM gate decisions (B9 scaffold; a provider arrives in B10). */
   llmRequests: Counter<'result'>;
+  /** Drafted sentences dropped by the LLM guardrails, by reason (a fixed set). */
+  llmGuardrail: Counter<'reason'>;
   retentionRowsDeleted: Counter<'table'>;
   installationsPurged: Counter;
   /** Unix time of the last successful lifecycle run per kind (deletion, retention). */
@@ -119,6 +121,12 @@ export function createWorkerMetrics(service = 'worker'): WorkerMetrics {
       name: 'ahal_llm_requests_total',
       help: 'LLM gate decisions by result.',
       labelNames: ['result'] as const,
+      registers,
+    }),
+    llmGuardrail: new Counter({
+      name: 'ahal_llm_guardrail_total',
+      help: 'Drafted summary sentences dropped by the LLM guardrails, by reason.',
+      labelNames: ['reason'] as const,
       registers,
     }),
     retentionRowsDeleted: new Counter({

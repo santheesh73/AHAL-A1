@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { CircuitBreaker, createLlmGate } from './gate.js';
-import { groqProvider } from './groq.js';
+import { groqProvider, MAX_RESPONSE_BYTES } from './groq.js';
 
 type Handler = (req: IncomingMessage, body: string, res: ServerResponse) => void;
 
@@ -85,7 +85,37 @@ describe('groqProvider', () => {
     await expect(provider().complete(request)).rejects.toThrow(/no message content/);
   });
 
-  it('missing usage counts as zero tokens', async () => {
+  it('knows what a failed call cost', async () => {
+    const budget = { enabled: true, tokensPerMonth: 10_000, tokensThisMonth: 0 };
+    const cost = async () =>
+      (await createLlmGate({ provider: provider() }).summarize(request, budget)).tokens;
+    handler = json(401, {});
+    expect(await cost()).toBe(0);
+    handler = json(503, {});
+    expect(await cost()).toBe(5);
+    handler = json(200, {
+      choices: [{ message: { content: '' } }],
+      usage: { prompt_tokens: 900, completion_tokens: 400 },
+    });
+    expect(await cost()).toBe(1300);
+    handler = json(200, 'x'.repeat(MAX_RESPONSE_BYTES));
+    expect(await cost()).toBe(405);
+  });
+
+  it('refuses a body over the size cap and a redirect', async () => {
+    handler = json(200, { choices: [{ message: { content: 'x'.repeat(MAX_RESPONSE_BYTES) } }] });
+    await expect(provider().complete(request)).rejects.toThrow(/too large/);
+    let followed = false;
+    handler = (req, _b, res) => {
+      if (req.url === '/elsewhere') followed = true;
+      res.writeHead(307, { location: '/elsewhere' });
+      res.end();
+    };
+    await expect(provider().complete(request)).rejects.toThrow(/request failed/);
+    expect(followed).toBe(false);
+  });
+
+  it('missing usage counts as zero tokens (the gate then charges an estimate)', async () => {
     handler = json(200, { choices: [{ message: { content: 'ok' } }] });
     expect(await provider().complete(request)).toEqual({
       text: 'ok',
@@ -104,7 +134,7 @@ describe('groqProvider', () => {
       expect(await gate.summarize(request, budget, () => null)).toMatchObject({
         result: 'error',
         summary: null,
-        tokens: 0,
+        tokens: 405, // prompt and full output: the provider may have produced both
       });
     expect(breaker.state).toBe('open');
     expect((await gate.summarize(request, budget)).result).toBe('provider_down');

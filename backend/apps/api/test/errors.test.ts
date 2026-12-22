@@ -122,6 +122,21 @@ describe('request ID, CORS, security headers, rate limit', () => {
     expect(res.headers['ratelimit-limit']).toBe('600');
   });
 
+  it('limits sign-in to 20 requests per minute per IP and never caches errors (ADR 0022)', async () => {
+    const limited = await buildTestApp();
+    try {
+      const hit = (remoteAddress: string) =>
+        limited.inject({ url: '/api/v1/auth/github/login?returnTo=/', remoteAddress });
+      for (let i = 0; i < 20; i++) expect((await hit('198.51.100.7')).statusCode).toBe(501);
+      const last = await hit('198.51.100.7');
+      expect(last.statusCode).toBe(429);
+      expect(last.headers['cache-control']).toBe('no-store');
+      expect((await hit('198.51.100.8')).statusCode).toBe(501);
+    } finally {
+      await limited.close();
+    }
+  });
+
   it('returns 429 rate_limited after 600 requests per minute per client', async () => {
     const limited = await buildTestApp();
     try {

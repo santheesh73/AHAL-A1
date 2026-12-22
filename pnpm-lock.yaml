@@ -1016,6 +1016,9 @@ importers:
 
   backend/lib/observability:
     dependencies:
+      '@ahal/errors':
+        specifier: workspace:*
+        version: link:../errors
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
