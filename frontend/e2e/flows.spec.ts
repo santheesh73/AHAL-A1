@@ -474,3 +474,33 @@ test.describe('F5 · accuracy', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^sha256:/);
   });
 });
+
+test.describe('F6 · long tables are virtualised (spec §12)', () => {
+  test(
+    'graph List view with 500 nodes renders a window, scrolls to the end and keeps Tab order',
+    MOCK_ONLY,
+    async ({ page }) => {
+      const start = Date.now();
+      await open(page, `/predictions/${PRED}?tab=graph&view=list`, 'E10:high,E11:large');
+      const table = page.getByRole('table', { name: 'Graph nodes' });
+      await expect(table).toHaveAttribute('aria-rowcount', '501');
+      const ms = Date.now() - start;
+      test.info().annotations.push({ type: 'list-500-ms', description: String(ms) });
+      const rendered = () => table.locator('tbody tr[data-index]').count();
+      expect(await rendered()).toBeLessThan(120);
+
+      // Keyboard: Tab from the first row moves row by row, past the rendered window.
+      await table.locator('tbody tr[data-index="0"] button').first().focus();
+      for (let i = 0; i < 60; i++) await page.keyboard.press('Tab');
+      const at = await page.evaluate(() =>
+        Number(document.activeElement?.closest('tr[data-index]')?.getAttribute('data-index') ?? -1),
+      );
+      expect(at).toBeGreaterThan(5);
+
+      // Scrolling to the bottom renders the last rows.
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await expect(table.locator('tbody tr[data-index="499"]')).toBeAttached();
+      expect(await rendered()).toBeLessThan(120);
+    },
+  );
+});

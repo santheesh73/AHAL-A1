@@ -16,7 +16,10 @@ import { testQueryClient } from '@/test/render';
 const REPO = 'repo_01JD8Y6Q3W';
 
 function renderAt(path: string) {
-  const router = createAppRouter(testQueryClient(), createMemoryHistory({ initialEntries: [path] }));
+  const router = createAppRouter(
+    testQueryClient(),
+    createMemoryHistory({ initialEntries: [path] }),
+  );
   render(<RouterProvider router={router} />);
   return router;
 }
@@ -41,10 +44,22 @@ describe('S4 PR list', () => {
     await user.click(within(risk).getByRole('button', { name: 'High' }));
     await user.click(within(risk).getByRole('button', { name: 'Low' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ band: 'low,high' }));
-    await user.click(within(screen.getByRole('group', { name: 'Analysis' })).getByRole('button', { name: 'Failed' }));
-    await user.click(within(screen.getByRole('group', { name: 'Sort by' })).getByRole('button', { name: 'Highest risk' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Analysis' })).getByRole('button', {
+        name: 'Failed',
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('group', { name: 'Sort by' })).getByRole('button', {
+        name: 'Highest risk',
+      }),
+    );
     await waitFor(() =>
-      expect(router.state.location.search).toMatchObject({ status: 'failed', sort: 'risk', band: 'low,high' }),
+      expect(router.state.location.search).toMatchObject({
+        status: 'failed',
+        sort: 'risk',
+        band: 'low,high',
+      }),
     );
     // Toggling off removes the key.
     await user.click(within(risk).getByRole('button', { name: 'High' }));
@@ -61,14 +76,12 @@ describe('S4 PR list', () => {
     renderAt(`/repos/${REPO}/prs?state=all&band=high&status=completed,partial&q=price&sort=risk`);
     await screen.findByRole('heading', { name: 'Pull requests' });
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveValue('price');
-    expect(within(screen.getByRole('group', { name: 'Risk' })).getByRole('button', { name: 'High' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(screen.getByRole('group', { name: 'State' })).getByRole('button', { name: 'All' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(
+      within(screen.getByRole('group', { name: 'Risk' })).getByRole('button', { name: 'High' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(screen.getByRole('group', { name: 'State' })).getByRole('button', { name: 'All' }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(seen.length).toBeGreaterThan(0), { timeout: 3000 });
     const params = new URLSearchParams(seen[0]);
     expect(Object.fromEntries(params)).toMatchObject({
@@ -85,7 +98,9 @@ describe('S4 PR list', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByRole('searchbox', { name: 'Search pull requests' }), 'inv');
     expect(router.state.location.search).not.toHaveProperty('q');
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ q: 'inv' }), { timeout: 2000 });
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ q: 'inv' }), {
+      timeout: 2000,
+    });
   });
 });
 
@@ -98,7 +113,13 @@ describe('S4 polling', () => {
     const queued = mixed.body.data.find((p) => p.latestAnalysis?.status === 'queued')!;
     const done = {
       ...queued,
-      latestAnalysis: { ...queued.latestAnalysis, status: 'completed', score: 41, band: 'medium', calibrated: true },
+      latestAnalysis: {
+        ...queued.latestAnalysis,
+        status: 'completed',
+        score: 41,
+        band: 'medium',
+        calibrated: true,
+      },
     };
     server.use(
       http.get(`${apiBaseUrl}/repos/${REPO}/prs`, () =>
@@ -106,7 +127,9 @@ describe('S4 polling', () => {
       ),
     );
     renderAt(`/repos/${REPO}/prs`);
-    expect(await screen.findByText('Analysing 1 pull request', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Analysing 1 pull request', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
     const table = screen.getByRole('table');
     expect(within(table).getAllByText('Queued').length).toBeGreaterThan(0);
 
@@ -114,5 +137,40 @@ describe('S4 polling', () => {
     expect((await screen.findAllByText('41', {}, { timeout: 3000 })).length).toBeGreaterThan(0);
     expect(within(screen.getByRole('table')).queryByText('Queued')).not.toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('S4 PR list virtualisation (F6)', () => {
+  it('after "Load more" past 200 rows renders a window with the full row count, in API order', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(61);
+    const base = defaults.body.data[0]!;
+    const page = (from: number, n: number, next: string | null) => ({
+      data: Array.from({ length: n }, (_, i) => ({
+        ...base,
+        id: `pr_${from + i}`,
+        number: 10_000 - from - i,
+      })),
+      nextCursor: next,
+    });
+    server.use(
+      http.get(`${apiBaseUrl}/repos/${REPO}/prs`, ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.get('cursor')
+            ? page(150, 100, null)
+            : page(0, 150, 'c1'),
+        ),
+      ),
+    );
+    renderAt(`/repos/${REPO}/prs`);
+    await screen.findByRole('link', { name: /#10000 / }, { timeout: 3000 });
+    expect(screen.getAllByRole('table')[0]).not.toHaveAttribute('aria-rowcount');
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('table')[0]).toHaveAttribute('aria-rowcount', '251'),
+    );
+    const links = screen.getAllByRole('link', { name: /^#\d+ / });
+    expect(links.length).toBeLessThan(100);
+    expect(links[0]).toHaveAccessibleName(/^#10000 /);
+    vi.restoreAllMocks();
   });
 });

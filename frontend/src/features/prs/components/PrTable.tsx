@@ -3,7 +3,15 @@ import { useState } from 'react';
 
 import { AnalysisStatusChip } from '@/components/common/AnalysisStatusChip';
 import { RelativeTime } from '@/components/common/RelativeTime';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useVirtualRows } from '@/components/common/useVirtualRows';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { RiskCell } from '@/features/prs/components/RiskCell';
 import { isAnalysisInFlight } from '@/features/prs/hooks/usePrs';
 import { formatCount } from '@/lib/format';
@@ -22,6 +30,8 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
   // Remember that something was in flight, so finishing is announced too (spec §12).
   const [wasInFlight, setWasInFlight] = useState(false);
   if (inFlight > 0 && !wasInFlight) setWasInFlight(true);
+  // After many "Load more" clicks: only rows near the viewport are rendered (spec §12).
+  const v = useVirtualRows({ count: prs.length, columns: 8, estimateSize: 61 });
   return (
     <>
       <p className="sr-only" aria-live="polite" role="status">
@@ -31,9 +41,9 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
             ? 'All analyses finished'
             : ''}
       </p>
-      <Table>
+      <Table {...v.tableProps}>
         <TableHeader>
-          <TableRow>
+          <TableRow {...v.headerRowProps}>
             <TableHead>Pull request</TableHead>
             <TableHead className="hidden sm:table-cell">Risk</TableHead>
             <TableHead className="hidden text-right sm:table-cell">Affected</TableHead>
@@ -44,12 +54,13 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
             <TableHead className="hidden sm:table-cell">Updated</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {prs.map((pr) => {
+        <TableBody {...v.bodyProps}>
+          {v.renderRows((i, rowProps) => {
+            const pr = prs[i]!;
             const a = pr.latestAnalysis;
             const gaps = a?.testGaps ?? 0;
             return (
-              <TableRow key={pr.id} className="relative">
+              <TableRow key={pr.id} {...rowProps} className="relative">
                 <TableCell className="w-full max-w-0 sm:w-auto sm:max-w-[15rem]">
                   <Link
                     to="/repos/$repoId/prs/$prNumber"
@@ -69,7 +80,8 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
                     </span>
                     {a && (
                       <span>
-                        Affected {formatCount(a.itemsTotal)} · Tests {formatCount(a.testsSelected)} ·{' '}
+                        Affected {formatCount(a.itemsTotal)} · Tests {formatCount(a.testsSelected)}{' '}
+                        ·{' '}
                         <span className={cn(gaps > 0 && 'text-status-warning font-medium')}>
                           Gaps {formatCount(a.testGaps)}
                         </span>{' '}

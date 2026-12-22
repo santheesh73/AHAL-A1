@@ -3,7 +3,15 @@ import { useMemo, useState } from 'react';
 
 import { FileLink } from '@/components/common/FileLink';
 import { SourceTag } from '@/components/common/SourceTag';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useVirtualRows } from '@/components/common/useVirtualRows';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { EDGE_KIND_LABEL, ITEM_KIND_LABEL } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -43,7 +51,10 @@ export function GraphListView({
     for (const e of graph.edges) {
       const p = byId.get(e.source);
       if (!p || !byId.has(e.target)) continue;
-      const how = [EDGE_KIND_LABEL[e.edgeKind], e.resolution === 'UNRESOLVED' && 'UNRESOLVED'].filter(Boolean);
+      const how = [
+        EDGE_KIND_LABEL[e.edgeKind],
+        e.resolution === 'UNRESOLVED' && 'UNRESOLVED',
+      ].filter(Boolean);
       m.set(e.target, [...(m.get(e.target) ?? []), `${p.label} (${how.join(', ')})`]);
     }
     return m;
@@ -57,18 +68,26 @@ export function GraphListView({
     return [...list].sort((a, b) => {
       const va = value(a);
       const vb = value(b);
-      const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb));
+      const c =
+        typeof va === 'number' && typeof vb === 'number'
+          ? va - vb
+          : String(va).localeCompare(String(vb));
       return sort.dir === 'asc' ? c : -c;
     });
   }, [graph, sort]);
 
+  // 500-node graphs: only rows near the viewport are rendered (spec §12).
+  const v = useVirtualRows({ count: rows.length, columns: COLUMNS.length + 2, estimateSize: 53 });
+
   const toggleSort = (key: SortKey) =>
-    setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+    setSort((s) =>
+      s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+    );
 
   return (
-    <Table aria-label="Graph nodes">
+    <Table aria-label="Graph nodes" {...v.tableProps}>
       <TableHeader>
-        <TableRow>
+        <TableRow {...v.headerRowProps}>
           {COLUMNS.map((c) => {
             const active = sort?.key === c.key;
             return (
@@ -76,7 +95,11 @@ export function GraphListView({
                 key={c.key}
                 aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
               >
-                <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => toggleSort(c.key)}
+                  className="inline-flex items-center gap-1"
+                >
                   {c.label}
                   {active &&
                     (sort.dir === 'asc' ? (
@@ -92,16 +115,20 @@ export function GraphListView({
           <TableHead>Parents</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {rows.map((n) => {
+      <TableBody {...v.bodyProps}>
+        {v.renderRows((i, rowProps) => {
+          const n = rows[i]!;
           const isSelected = n.id === selected;
           const isMatch = matches?.has(n.id) ?? false;
-          const flags = [n.isChanged && 'changed', n.isPublicSurface && 'public', n.hasTestGap && 'test gap'].filter(
-            Boolean,
-          );
+          const flags = [
+            n.isChanged && 'changed',
+            n.isPublicSurface && 'public',
+            n.hasTestGap && 'test gap',
+          ].filter(Boolean);
           return (
             <TableRow
               key={n.id}
+              {...rowProps}
               data-state={isSelected ? 'selected' : undefined}
               className={cn(isMatch && 'bg-primary/5')}
             >
@@ -110,15 +137,22 @@ export function GraphListView({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onSelect(n.id)}
-                  className={cn('text-left font-medium hover:underline', n.isChanged && 'text-changed')}
+                  className={cn(
+                    'text-left font-medium hover:underline',
+                    n.isChanged && 'text-changed',
+                  )}
                 >
                   {n.label}
                   {flags.length > 0 && (
-                    <span className="text-muted-foreground ml-1 text-xs font-normal">({flags.join(', ')})</span>
+                    <span className="text-muted-foreground ml-1 text-xs font-normal">
+                      ({flags.join(', ')})
+                    </span>
                   )}
                 </button>
                 {isMatch && (
-                  <span className="border-primary text-primary ml-2 rounded border px-1 text-xs">Match</span>
+                  <span className="border-primary text-primary ml-2 rounded border px-1 text-xs">
+                    Match
+                  </span>
                 )}
               </TableCell>
               <TableCell>{ITEM_KIND_LABEL[n.kind]}</TableCell>
@@ -151,7 +185,9 @@ function Parents({ labels }: { labels: string[] }) {
       {labels.slice(0, PARENTS_SHOWN).join(', ')}
       {rest > 0 && (
         <details className="mt-0.5">
-          <summary className="cursor-pointer underline-offset-2 hover:underline">+{rest} more</summary>
+          <summary className="cursor-pointer underline-offset-2 hover:underline">
+            +{rest} more
+          </summary>
           {labels.slice(PARENTS_SHOWN).join(', ')}
         </details>
       )}
