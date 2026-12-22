@@ -32,4 +32,32 @@ describe('@ahal/db against Postgres 16', () => {
   it('is idempotent', async () => {
     await expect(migrate(client)).resolves.toBeUndefined();
   });
+
+  it('cancels a statement over the limit, and only with a limit (ADR 0022)', async () => {
+    const limited = createDb(container.getConnectionUri(), { max: 1, statementTimeoutMs: 100 });
+    try {
+      await expect(limited.pool.query('SELECT pg_sleep(5)')).rejects.toThrow(/statement timeout/);
+      await expect(limited.ping()).resolves.toBeUndefined();
+      await expect(client.pool.query('SELECT pg_sleep(0.3)')).resolves.toBeDefined();
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it('ends an abandoned transaction without ending the process, and the pool recovers', async () => {
+    const limited = createDb(container.getConnectionUri(), {
+      max: 1,
+      idleInTransactionTimeoutMs: 100,
+    });
+    try {
+      const c = await limited.pool.connect();
+      await c.query('BEGIN');
+      await new Promise((r) => setTimeout(r, 500));
+      await expect(c.query('SELECT 1')).rejects.toThrow();
+      c.release(true);
+      await expect(limited.ping()).resolves.toBeUndefined();
+    } finally {
+      await limited.close();
+    }
+  });
 });

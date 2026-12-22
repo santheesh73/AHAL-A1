@@ -34,7 +34,11 @@ const telemetry = await initTelemetry({
   endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
 });
 
-const db = createDb(config.DATABASE_URL);
+// No API request needs a long statement: a slow or stuck query must not hold a pool connection.
+const db = createDb(config.DATABASE_URL, {
+  statementTimeoutMs: 15_000,
+  idleInTransactionTimeoutMs: 15_000,
+});
 // One Redis connection for the readiness probe, webhook dedupe and the job queues: fail fast while Redis is down (the
 // webhook answers 503 and GitHub's redelivery is handled later), reconnect automatically when it returns.
 const redis = createRedisConnection(config.REDIS_URL, {

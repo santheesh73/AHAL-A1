@@ -60,7 +60,10 @@ export interface GithubApp {
 }
 
 export function createGithubApp(options: GithubAppOptions): GithubApp {
-  const db = createDb(options.databaseUrl);
+  const db = createDb(options.databaseUrl, {
+    // Retention and history run long statements, so only an abandoned transaction is cut off.
+    idleInTransactionTimeoutMs: 5 * 60_000,
+  });
   const client = createGitHubAppClient({
     appId: options.appId,
     privateKey: options.privateKey,
