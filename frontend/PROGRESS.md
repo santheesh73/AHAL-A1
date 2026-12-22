@@ -450,7 +450,7 @@ Branch `claude/nifty-cray-86ht1u`. Commits:
 Gates: lint, typecheck clean; Vitest **265** (43 files); `pnpm depcruise` clean; build clean.
 E2E:
 - mock: **437 passed** (`pnpm e2e`, 3 workers; 260 skipped = screenshots opt-in + `@live-only`);
-- live (`live-stack.sh`): **178 passed** before the review fixes, **178 passed** after;
+- live (`live-stack.sh`): **178 passed**, re-run after the last fixes;
 - perf: 4 passed (mock), 2 passed + 1 skipped (live; the graph check needs mocks);
 - screenshots `e2e/screenshots/F6/`: **16** (Get started, trends tables, trends 500, 500-node list; light/dark × 1280/375; reviewed — the 375 px step wrap was fixed).
 
@@ -459,13 +459,13 @@ E2E:
 - Production build served with `vite preview`, Chromium.
 - Throttled with CDP to the spec's "cable": 5 Mbps down, 1 Mbps up, 28 ms RTT.
 - CPU ×1 by default; PERF_CPU=2 for a stress run.
-- Cold load, median of 5 on mocks (the live numbers are from the earlier median-of-3 runs; live CLS pages 1 run each).
+- Cold load, median of 5.
 
 | Measure | Budget | Mock ×1 | Mock ×2 | Live ×1 | Live ×2 |
 | --- | --- | --- | --- | --- | --- |
-| Repo list LCP | ≤ 2000 ms | 1704 | 1884 | 892 | 1048 |
+| Repo list LCP | ≤ 2000 ms | 1704 | 1884 | 840 | 996 |
 | Repo list CLS | ≤ 0.1 | 0 | 0 | 0 | 0 |
-| Repo list INP (search box) | ≤ 200 ms | 40 | 80 | 48 | 80 |
+| Repo list INP (search box) | ≤ 200 ms | 40 | 80 | 40 | 88 |
 | Graph 500 nodes interactive after opening the tab | ≤ 3000 ms | 1318 | 2252 | — | — |
 | Graph 500 nodes, cold deep link (whole page load; no spec budget) | — | 3230 | 4052 | — | — |
 | CLS: overview / report / accuracy | ≤ 0.1 | 0 / 0.001 / 0 | 0 / 0.001 / 0 | 0 / 0.001 / 0 | 0 / 0.001 / 0 |

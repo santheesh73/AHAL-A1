@@ -25,4 +25,4 @@ CPU; `PERF_CPU=2` is the stress run and the closer stand-in for a mid-range lapt
 loaded cold five times and the median is checked: repo list LCP ≤ 2.0 s, CLS ≤ 0.1, INP ≤ 200 ms; a 500-node
 graph interactive ≤ 3 s. `PERF_API=live` measures against `scripts/live-stack.sh` (the graph check needs mocks
 and is skipped). Mock numbers include MSW's 300–800 ms latency per call: in F6 the repo-list LCP
-was 1704 / 1884 ms on mocks and 892 / 1048 ms on the live API (CPU ×1 / ×2).
+was 1704 / 1884 ms on mocks and 840 / 996 ms on the live API (CPU ×1 / ×2).
