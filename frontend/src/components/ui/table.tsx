@@ -2,11 +2,37 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+/**
+ * The container scrolls sideways when the table is wider than the screen. Only then it becomes a
+ * focusable, labelled region, so keyboard users can scroll it (WCAG 2.1.1, axe
+ * scrollable-region-focusable); tables that fit add no extra tab stop.
+ */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const container = React.useRef<HTMLDivElement>(null)
+  const [scrollLabel, setScrollLabel] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    const el = container.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(() => {
+      const table = el.querySelector("table")
+      const overflows = el.scrollWidth > el.clientWidth + 1
+      const name =
+        table?.getAttribute("aria-label") ?? table?.caption?.textContent ?? "Table"
+      setScrollLabel(overflows ? `${name} (scrolls sideways)` : null)
+    })
+    ro.observe(el)
+    const table = el.querySelector("table")
+    if (table) ro.observe(table)
+    return () => ro.disconnect()
+  }, [])
   return (
     <div
+      ref={container}
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
+      {...(scrollLabel
+        ? { tabIndex: 0, role: "region", "aria-label": scrollLabel }
+        : {})}
     >
       <table
         data-slot="table"

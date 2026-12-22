@@ -8,7 +8,7 @@ export interface RouteState {
   path: string;
   mock?: string;
   /** Milestone whose screens this state belongs to (screenshots go to e2e/screenshots/<milestone>/). */
-  milestone?: 'F1' | 'F2' | 'F3' | 'F4' | 'F5';
+  milestone?: 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6';
   /** Extra steps after the page settles (for example opening a toggle). */
   after?: (page: Page) => Promise<void>;
   /** `after` stores data (a real dismissal on the live API): the state is checked on mocks only. */
@@ -31,7 +31,10 @@ export const ROUTES: RouteState[] = [
     path: `/repos/${REPO}`,
     milestone: 'F1',
     after: async (page) => {
-      await page.getByRole('button', { name: 'View as table' }).click();
+      await page
+        .getByRole('region', { name: 'Risk trend' })
+        .getByRole('button', { name: 'View as table' })
+        .click();
       await page.getByRole('table', { name: 'Predictions per week by risk band' }).waitFor();
     },
   },
@@ -256,6 +259,34 @@ export const ROUTES: RouteState[] = [
       await dialog.getByRole('button', { name: 'Mark as wrong' }).click();
       await page.getByText('Marked as wrong', { exact: true }).waitFor();
     },
+  },
+  // F6: onboarding card, overview trends, virtualised 500-node List view.
+  {
+    name: 'overview-get-started',
+    path: `/repos/${REPO}`,
+    mock: 'E14:no-backtest',
+    milestone: 'F6',
+  },
+  {
+    name: 'overview-trends-tables',
+    path: `/repos/${REPO}`,
+    milestone: 'F6',
+    after: async (page) => {
+      const toggle = page
+        .getByRole('region', { name: 'Trends over time' })
+        .getByRole('button', { name: 'View as table' })
+        .first();
+      // Each click turns its button into "View as chart", so take the first one left each time.
+      for (let i = 0; i < 2; i++) await toggle.click();
+      await page.getByRole('table', { name: 'UNRESOLVED rate by week' }).waitFor();
+    },
+  },
+  { name: 'overview-trends-500', path: `/repos/${REPO}`, mock: 'E14:error-500', milestone: 'F6' },
+  {
+    name: 'graph-list-large',
+    path: `/predictions/${PRED}?tab=graph&view=list`,
+    mock: 'E10:high,E11:large',
+    milestone: 'F6',
   },
   { name: 'not-found', path: '/definitely/not/here' },
   { name: 'repo-404', path: `/repos/${REPO}`, mock: 'E06:error-404' },

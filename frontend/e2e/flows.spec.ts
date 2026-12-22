@@ -152,7 +152,9 @@ test.describe('F1 · repo list and overview', () => {
 
   test('the risk trend toggles to a table by keyboard', async ({ page }) => {
     await open(page, `/repos/${REPO}`);
-    const toggle = page.getByRole('button', { name: 'View as table' });
+    const toggle = page
+      .getByRole('region', { name: 'Risk trend' })
+      .getByRole('button', { name: 'View as table' });
     await toggle.focus();
     await page.keyboard.press('Enter');
     await expect(

@@ -250,7 +250,7 @@ export function SettingsForm({
           <AlertDescription>Only repo admins and maintainers can change settings.</AlertDescription>
         </Alert>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <form
           ref={formRef}
           tabIndex={-1}
@@ -259,7 +259,7 @@ export function SettingsForm({
           aria-label="Repository settings"
           className="outline-none"
         >
-          <fieldset disabled={readOnly} className="space-y-6 rounded-lg border p-4">
+          <fieldset disabled={readOnly} className="min-w-0 space-y-6 rounded-lg border p-4">
             <legend className="sr-only">Repository settings{readOnly ? ' (read-only)' : ''}</legend>
 
             <fieldset className="space-y-2">
