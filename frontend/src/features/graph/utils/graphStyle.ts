@@ -31,12 +31,18 @@ export function nodeSize(riskContribution: number): number {
 }
 
 /** Edge class: line style differs by kind of evidence, not colour alone. */
-export function edgeClass(edge: Pick<GraphEdge, 'impactSource' | 'resolution'>): 'unresolved' | 'history' | 'static' {
+export function edgeClass(
+  edge: Pick<GraphEdge, 'impactSource' | 'resolution'>,
+): 'unresolved' | 'history' | 'static' {
   if (edge.resolution === 'UNRESOLVED') return 'unresolved';
   return edge.impactSource === 'HISTORY' ? 'history' : 'static';
 }
 
-export const EDGE_LINE_STYLE = { static: 'solid', history: 'dashed', unresolved: 'dotted' } as const;
+export const EDGE_LINE_STYLE = {
+  static: 'solid',
+  history: 'dashed',
+  unresolved: 'dotted',
+} as const;
 
 function nodeClasses(n: GraphNode): string {
   return [n.isChanged && 'changed', n.isPublicSurface && 'public', n.hasTestGap && 'test-gap']
@@ -48,22 +54,23 @@ function nodeClasses(n: GraphNode): string {
 export function toElements(graph: Graph): ElementDefinition[] {
   const ids = new Set(graph.nodes.map((n) => n.id));
   return [
-    ...graph.nodes.map(
-      (n): ElementDefinition => ({
-        group: 'nodes',
-        data: { id: n.id, label: n.label, shape: SHAPE_BY_KIND[n.kind], size: nodeSize(n.riskContribution) },
-        classes: nodeClasses(n),
-      }),
-    ),
+    ...graph.nodes.map((n): ElementDefinition => ({
+      group: 'nodes',
+      data: {
+        id: n.id,
+        label: n.label,
+        shape: SHAPE_BY_KIND[n.kind],
+        size: nodeSize(n.riskContribution),
+      },
+      classes: nodeClasses(n),
+    })),
     ...graph.edges
       .filter((e) => ids.has(e.source) && ids.has(e.target))
-      .map(
-        (e): ElementDefinition => ({
-          group: 'edges',
-          data: { id: e.id, source: e.source, target: e.target },
-          classes: edgeClass(e),
-        }),
-      ),
+      .map((e): ElementDefinition => ({
+        group: 'edges',
+        data: { id: e.id, source: e.source, target: e.target },
+        classes: edgeClass(e),
+      })),
   ];
 }
 
@@ -131,14 +138,30 @@ export function graphStylesheet(c: GraphColors): StylesheetJson {
         'text-margin-y': 4,
       },
     },
-    { selector: 'node.changed', style: { 'background-color': c.changed, 'border-color': c.changed, 'font-weight': 'bold' } },
+    {
+      selector: 'node.changed',
+      style: { 'background-color': c.changed, 'border-color': c.changed, 'font-weight': 'bold' },
+    },
     { selector: 'node.public', style: { 'border-width': 5 } },
     { selector: 'node.test-gap', style: { 'border-style': 'dashed', 'border-color': c.warning } },
     {
       selector: 'node:selected, node.hover',
-      style: { 'min-zoomed-font-size': 0, 'overlay-color': c.ring, 'overlay-opacity': 0.25, 'overlay-padding': 6 },
+      style: {
+        'min-zoomed-font-size': 0,
+        'overlay-color': c.ring,
+        'overlay-opacity': 0.25,
+        'overlay-padding': 6,
+      },
     },
-    { selector: 'node.match', style: { 'underlay-color': c.warning, 'underlay-opacity': 0.35, 'underlay-padding': 8, 'min-zoomed-font-size': 0 } },
+    {
+      selector: 'node.match',
+      style: {
+        'underlay-color': c.warning,
+        'underlay-opacity': 0.35,
+        'underlay-padding': 8,
+        'min-zoomed-font-size': 0,
+      },
+    },
     { selector: 'node.dimmed, edge.dimmed', style: { opacity: 0.25 } },
     {
       selector: 'edge',
@@ -149,14 +172,30 @@ export function graphStylesheet(c: GraphColors): StylesheetJson {
         'arrow-scale': 0.8,
       },
     },
-    { selector: 'edge.static', style: { 'line-style': 'solid', 'line-color': c.sourceStatic, 'target-arrow-color': c.sourceStatic } },
+    {
+      selector: 'edge.static',
+      style: {
+        'line-style': 'solid',
+        'line-color': c.sourceStatic,
+        'target-arrow-color': c.sourceStatic,
+      },
+    },
     {
       selector: 'edge.history',
-      style: { 'line-style': 'dashed', 'line-color': c.sourceHistory, 'target-arrow-color': c.sourceHistory },
+      style: {
+        'line-style': 'dashed',
+        'line-color': c.sourceHistory,
+        'target-arrow-color': c.sourceHistory,
+      },
     },
     {
       selector: 'edge.unresolved',
-      style: { 'line-style': 'dotted', width: 2, 'line-color': c.unresolved, 'target-arrow-color': c.unresolved },
+      style: {
+        'line-style': 'dotted',
+        width: 2,
+        'line-color': c.unresolved,
+        'target-arrow-color': c.unresolved,
+      },
     },
   ];
 }
@@ -169,6 +208,9 @@ export function layoutOptions(nodeCount: number) {
   return {
     name: 'dagre',
     rankDir: 'RL',
+    // Large graphs: dagre's default ranker (network simplex) took ~60% of the 500-node layout
+    // time; longest-path ranks in a single pass (spec §12: interactive ≤ 3 s).
+    ranker: nodeCount > ANIMATION_NODE_LIMIT ? 'longest-path' : 'network-simplex',
     nodeSep: 24,
     rankSep: 80,
     animate: nodeCount <= ANIMATION_NODE_LIMIT,

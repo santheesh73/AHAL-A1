@@ -10,6 +10,8 @@ export default defineConfig({
   outputDir: './test-results',
   // `@live-only` tests need the real API (playwright.live.config.ts).
   grepInvert: /@live-only/,
+  // Budgets run on a production build: playwright.perf.config.ts.
+  testIgnore: ['**/perf/**'],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

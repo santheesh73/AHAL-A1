@@ -2,6 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGraph } from '../hooks/useGraph';
+import { loadGraphCanvas } from '../preload';
 import type { GraphCanvasHandle } from './GraphCanvas';
 import { type GraphFilters, GraphControls } from './GraphControls';
 import { GraphListView } from './GraphListView';
@@ -13,7 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PredictionReportData } from '@/lib/types';
 
-const GraphCanvas = lazy(() => import('./GraphCanvas').then((m) => ({ default: m.GraphCanvas })));
+const GraphCanvas = lazy(() => loadGraphCanvas().then((m) => ({ default: m.GraphCanvas })));
 
 export interface GraphTabParams extends GraphFilters {
   node: string | undefined;

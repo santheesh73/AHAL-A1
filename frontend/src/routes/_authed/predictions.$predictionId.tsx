@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { PREDICTION_TABS, type PredictionTab, predictionSearch } from '../-search';
 import { RepoFrame } from '../-shell/RepoFrame';
@@ -7,6 +8,7 @@ import { RepoFrame } from '../-shell/RepoFrame';
 import { QueryView } from '@/components/common/QueryView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { GraphTab, type GraphTabParams } from '@/features/graph/components/GraphTab';
+import { prefetchGraph, preloadGraphWhenIdle } from '@/features/graph/preload';
 import { AffectedTable } from '@/features/predictions/components/AffectedTable';
 import { ReportHeader } from '@/features/predictions/components/ReportHeader';
 import { RiskPanel } from '@/features/predictions/components/RiskPanel';
@@ -67,7 +69,12 @@ function PredictionPage() {
   // The repo frame appears once the report says which repo it belongs to (spec §7); the report
   // keeps its place in the tree, so expanded rows and focus survive.
   return (
-    <RepoFrame repo={repo.data} crumb={crumb}>
+    <RepoFrame
+      repo={repo.data}
+      // Until E10 names the repo and E06 answers, keep the frame's space (no layout shift).
+      pending={!prediction.isError && !repo.isError && !repo.data}
+      crumb={crumb}
+    >
       {body}
     </RepoFrame>
   );
@@ -83,6 +90,10 @@ function Report({ report, repoName }: { report: PredictionReportData; repoName?:
     [navigate],
   );
   const { risk } = report;
+  const queryClient = useQueryClient();
+  useEffect(() => preloadGraphWhenIdle(), []);
+  const graphIntent = () =>
+    prefetchGraph(queryClient, report.id ?? '', { depth, source, limit: 500 });
 
   return (
     <div className="space-y-6">
@@ -114,6 +125,8 @@ function Report({ report, repoName }: { report: PredictionReportData; repoName?:
                     key={t}
                     value={t}
                     data-analytics={t === 'graph' ? ANALYTICS.openGraph : undefined}
+                    onPointerEnter={t === 'graph' ? graphIntent : undefined}
+                    onFocus={t === 'graph' ? graphIntent : undefined}
                   >
                     <span className="tabular-nums">
                       {count === null ? TAB_LABEL[t] : `${TAB_LABEL[t]} (${formatCount(count)})`}

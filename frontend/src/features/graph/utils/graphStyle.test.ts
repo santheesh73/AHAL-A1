@@ -75,5 +75,7 @@ describe('graphStyle', () => {
   it('lays out right to left and stops animating above the node limit', () => {
     expect(layoutOptions(10)).toMatchObject({ name: 'dagre', rankDir: 'RL', animate: true });
     expect(layoutOptions(ANIMATION_NODE_LIMIT + 1).animate).toBe(false);
+    expect(layoutOptions(10).ranker).toBe('network-simplex');
+    expect(layoutOptions(ANIMATION_NODE_LIMIT + 1).ranker).toBe('longest-path');
   });
 });

@@ -146,6 +146,8 @@
   }
   html {
     color-scheme: light;
+    /* Keep room for the scrollbar so pages do not shift sideways when content grows (CLS, spec §12). */
+    scrollbar-gutter: stable;
   }
   html.dark {
     color-scheme: dark;

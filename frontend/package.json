@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "e2e:live": "playwright test -c playwright.live.config.ts",
+    "e2e:perf": "playwright test -c playwright.perf.config.ts",
     "gen:api": "pnpm --filter @ahal/contracts contracts:build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json"

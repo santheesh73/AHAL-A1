@@ -13,6 +13,8 @@ export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results/live',
   grepInvert: /@mock-only/,
+  // Budgets run on a production build: playwright.perf.config.ts.
+  testIgnore: ['**/perf/**'],
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
