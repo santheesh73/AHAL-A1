@@ -9,6 +9,8 @@ export const meQueryOptions = () =>
     queryKey: queryKeys.me(),
     queryFn: () => getMe(),
     staleTime: STALE.me,
+    // Another tab may have signed in as someone else: check on every return to this tab.
+    refetchOnWindowFocus: 'always',
     // After a 401 the router marks `/me` signed out; the login page must not refetch it on mount
     // (a session the API still half-honours would bounce back and loop). Sign-in resets the query.
     retryOnMount: false,

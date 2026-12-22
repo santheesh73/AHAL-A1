@@ -41,6 +41,16 @@ test.describe('live API', () => {
     );
   });
 
+  test('a log out that fails keeps the user signed in and says so', LIVE_ONLY, async ({ page }) => {
+    await open(page, `/repos/${REPO}/prs`);
+    await page.route('**/api/v1/auth/logout', (route) => route.abort());
+    await page.getByRole('button', { name: /Account menu for/ }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await expect(page.getByText('Could not sign you out. Try again.')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/repos/${REPO}/prs`));
+    await expect(page.getByRole('heading', { name: /pull requests/i })).toBeVisible();
+  });
+
   test('Mark as wrong and Undo send X-CSRF-Token from /me', LIVE_ONLY, async ({ page }) => {
     await open(page, `/predictions/${PRED}`);
     const token = await csrfOf(page);

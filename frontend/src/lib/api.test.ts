@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { api, bindQueryClient, call, setUnauthenticatedHandler } from './api';
+import { api, bindQueryClient, call, getMe, setUnauthenticatedHandler } from './api';
 import { apiBaseUrl } from './env';
 import { isApiError } from './errors';
 import { queryKeys } from './query';
@@ -17,8 +17,8 @@ const problem = (status: number, code: string) =>
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   );
 
-const me = (csrfToken: string) => ({
-  user: { id: 'usr_1', githubLogin: 'octo', name: null, avatarUrl: 'https://example.com/a.png' },
+const me = (csrfToken: string, id = 'usr_1') => ({
+  user: { id, githubLogin: 'octo', name: null, avatarUrl: 'https://example.com/a.png' },
   installations: [],
   csrfToken,
 });
@@ -80,6 +80,43 @@ describe('api middleware', () => {
     );
     await logout();
     expect(tokens).toEqual(['tok-1', 'tok-2']);
+  });
+
+  it('does not repeat the write when /me is now another user, and drops the old data', async () => {
+    let posts = 0;
+    qc.setQueryData(['prediction', 'pred_1'], { id: 'pred_1' });
+    server.use(
+      http.post(url('/auth/logout'), () => {
+        posts += 1;
+        return problem(403, 'csrf_failed');
+      }),
+      http.get(url('/me'), () => HttpResponse.json(me('tok-2', 'usr_2'))),
+    );
+    await expect(logout()).rejects.toMatchObject({ code: 'csrf_failed' });
+    expect(posts).toBe(1);
+    expect(qc.getQueryData(queryKeys.me())).toMatchObject({ user: { id: 'usr_2' } });
+    expect(qc.getQueryCache().getAll().map((q) => q.queryKey[0])).toEqual(['me']);
+  });
+
+  it('does not repeat the write when the user changed while it was in flight', async () => {
+    let posts = 0;
+    server.use(
+      http.post(url('/auth/logout'), () => {
+        posts += 1;
+        qc.setQueryData(queryKeys.me(), me('tok-2', 'usr_2'));
+        return problem(403, 'csrf_failed');
+      }),
+      http.get(url('/me'), () => HttpResponse.json(me('tok-2', 'usr_2'))),
+    );
+    await expect(logout()).rejects.toMatchObject({ code: 'csrf_failed' });
+    expect(posts).toBe(1);
+  });
+
+  it('keeps the cache when /me returns the same user', async () => {
+    qc.setQueryData(['prediction', 'pred_1'], { id: 'pred_1' });
+    server.use(http.get(url('/me'), () => HttpResponse.json(me('tok-2'))));
+    await getMe();
+    expect(qc.getQueryData(['prediction', 'pred_1'])).toEqual({ id: 'pred_1' });
   });
 
   it('retries a csrf failure only once', async () => {

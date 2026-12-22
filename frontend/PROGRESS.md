@@ -543,3 +543,14 @@ Fixes found by measuring:
 
 ## Next
 All milestones F0–F6 are done. Next: staging deploy (infra), the mock Playwright suite in CI, and the open API requests.
+
+## After F6 · API contract audit: High findings (2026-12-22)
+- **Failed log out (E03):** the app went to `/login` whatever the outcome, then straight back in, with no message. It now leaves only on `204` or `401`; any other error keeps the page and says "Could not sign you out. Try again."
+- **Another user signs in from a second tab (E04):**
+  - The first tab kept the previous user's data, and a write refused with `csrf_failed` was repeated as the new user.
+  - `/me` is now checked whenever the tab becomes visible again. If the user changed, the cached data, open dialogs and unsaved edits are dropped, the page reloads its data for the new user, and a notice names the account.
+  - The refused write is not repeated.
+  - Checked on the live local stack with two sessions for two users (one manual run; the committed tests use fixtures).
+- **Lockfile:** nothing to change here; `main` already has the repaired `pnpm-lock.yaml`, and this branch now contains `main`.
+- **Open:** `commentUrl` is never set by the worker (request filed in `docs/agents/api-requests.md`), so S6 can still say "No comment posted (low risk)" when a comment exists.
+- **Known limit:** two windows side by side do not trigger the visibility check. The change is noticed at the next `/me` fetch or write.

@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import createClient, { type Middleware } from 'openapi-fetch';
+import { toast } from 'sonner';
 
 import type { MeResponse } from '@ahal/contracts';
 import type { paths } from '@ahal/contracts/generated';
@@ -46,6 +47,11 @@ export function setUnauthenticatedHandler(handler: ((error: ApiError) => void) |
 /** The CSRF token from the cached `GET /me`, or '' before it has loaded. */
 export function csrfToken(): string {
   return boundQueryClient?.getQueryData<MeResponse>(queryKeys.me())?.csrfToken ?? '';
+}
+
+/** Whose data the cache holds, or undefined before `/me` has loaded and after sign-out. */
+function cachedUserId(): string | undefined {
+  return boundQueryClient?.getQueryData<MeResponse>(queryKeys.me())?.user.id;
 }
 
 export const requestMiddleware: Middleware = {
@@ -116,7 +122,7 @@ function handleUnauthenticated(error: ApiError): void {
 /**
  * Runs one openapi-fetch call and returns its data, or throws an ApiError.
  * - network failures → ApiError `network_error` (status 0)
- * - `403 csrf_failed` → refetch `/me` once, retry once
+ * - `403 csrf_failed` → refetch `/me` once, retry once; not retried if `/me` is now another user
  * - `401` → the unauthenticated handler: clear the cache and redirect to /login?returnTo=… (unless redirectOn401 is false)
  */
 export async function call<D>(
@@ -124,10 +130,16 @@ export async function call<D>(
   options: CallOptions = {},
 ): Promise<CallResult<D>> {
   const { redirectOn401 = true } = options;
+  // Read before sending: a `/me` refetch can replace the user while this request is in flight.
+  const userId = cachedUserId();
   let result = await attempt(fn);
   let error = result.response.ok ? null : apiErrorFromResponse(result.response, result.error);
 
-  if (error?.code === 'csrf_failed' && (await refreshSession())) {
+  if (
+    error?.code === 'csrf_failed' &&
+    (await refreshSession()) &&
+    (userId === undefined || cachedUserId() === userId)
+  ) {
     result = await attempt(fn);
     error = result.response.ok ? null : apiErrorFromResponse(result.response, result.error);
   }
@@ -148,9 +160,23 @@ export async function callWithEtag<D>(
   return { data, etag: response.headers.get('ETag') };
 }
 
+/**
+ * Another tab signed in as someone else (the session cookie is shared). Drops the previous user's
+ * data and toasts (an Undo toast would act on it) before the new `/me` reaches the UI; the
+ * `_authed` layout then remounts the page for the new user.
+ */
+function dropPreviousUser(next: MeResponse): void {
+  const previous = cachedUserId();
+  if (previous === undefined || previous === next.user.id) return;
+  boundQueryClient?.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.me()[0] });
+  toast.dismiss();
+  toast.info(`You are now signed in as @${next.user.githubLogin}`);
+}
+
 /** E04. Shared by `useMe` and the CSRF refresh. */
 export async function getMe(options?: CallOptions): Promise<MeResponse> {
   const { data } = await call(() => api.GET('/me'), options);
+  dropPreviousUser(data);
   return data;
 }
 
