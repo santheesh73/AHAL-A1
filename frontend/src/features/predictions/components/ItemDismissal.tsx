@@ -5,6 +5,7 @@ import { DismissDialog } from './DismissDialog';
 import { Button } from '@/components/ui/button';
 import { PENDING_DISMISSAL_ID, useDismissItem } from '@/features/predictions/hooks/useDismissItem';
 import { useUndoDismissal } from '@/features/predictions/hooks/useUndoDismissal';
+import { ANALYTICS } from '@/lib/analytics';
 import { DISMISSAL_REASON_LABEL } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 
@@ -29,7 +30,11 @@ export function ItemDismissal({ predictionId, item }: { predictionId: string; it
 
   const isDismissed = Boolean(dismissed);
   useEffect(() => {
-    if (!acted.current || (document.activeElement !== document.body && document.activeElement !== null)) return;
+    if (
+      !acted.current ||
+      (document.activeElement !== document.body && document.activeElement !== null)
+    )
+      return;
     (isDismissed ? undoButton : markButton).current?.focus();
   }, [isDismissed]);
 
@@ -49,6 +54,7 @@ export function ItemDismissal({ predictionId, item }: { predictionId: string; it
             // aria-disabled, not disabled: focus can land here while E12 is still in flight.
             aria-disabled={busy}
             aria-label={`Undo marking ${label} as wrong`}
+            data-analytics={ANALYTICS.undoDismissal}
             className="aria-disabled:opacity-50"
             onClick={() => {
               if (busy) return;

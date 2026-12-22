@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { PrFilters } from '@/features/prs/components/PrFilters';
 import { PrTable } from '@/features/prs/components/PrTable';
 import { prsQueryOptions, usePrs } from '@/features/prs/hooks/usePrs';
+import { ANALYTICS } from '@/lib/analytics';
 
 export const Route = createFileRoute('/_authed/repos/$repoId/prs/')({
   validateSearch: prsSearch,
@@ -30,7 +31,8 @@ function PrsPage() {
   const prs = usePrs(repoId, filters);
   const filtered = Boolean(filters.band || filters.status || filters.q || filters.state !== 'open');
   const onChange = useCallback(
-    (patch: Partial<typeof filters>) => void navigate({ search: (prev) => ({ ...prev, ...patch }) }),
+    (patch: Partial<typeof filters>) =>
+      void navigate({ search: (prev) => ({ ...prev, ...patch }) }),
     [navigate],
   );
 
@@ -48,7 +50,11 @@ function PrsPage() {
                 title="No pull requests match these filters"
                 action={
                   filtered ? (
-                    <Button type="button" variant="outline" onClick={() => void navigate({ search: {} })}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void navigate({ search: {} })}
+                    >
                       Clear filters
                     </Button>
                   ) : undefined
@@ -64,6 +70,7 @@ function PrsPage() {
                   type="button"
                   variant="outline"
                   disabled={prs.isFetchingNextPage}
+                  data-analytics={ANALYTICS.loadMore}
                   onClick={() => void prs.fetchNextPage()}
                 >
                   Load more

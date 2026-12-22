@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useLogout } from '@/features/auth/hooks/useLogout';
+import { ANALYTICS } from '@/lib/analytics';
 
 export function UserMenu({ user }: { user: MeResponse['user'] }) {
   const logout = useLogout();
@@ -26,10 +27,16 @@ export function UserMenu({ user }: { user: MeResponse['user'] }) {
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>
           <span className="block">{user.name ?? user.githubLogin}</span>
-          <span className="text-muted-foreground block text-xs font-normal">@{user.githubLogin}</span>
+          <span className="text-muted-foreground block text-xs font-normal">
+            @{user.githubLogin}
+          </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
+        <DropdownMenuItem
+          disabled={logout.isPending}
+          data-analytics={ANALYTICS.signOut}
+          onSelect={() => logout.mutate()}
+        >
           <LogOut aria-hidden="true" />
           Log out
         </DropdownMenuItem>

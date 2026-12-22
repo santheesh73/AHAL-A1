@@ -3,7 +3,11 @@ import { useId } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
-import { CreateDismissalRequestSchema, DismissalReasonSchema, type CreateDismissalRequest } from '@ahal/contracts';
+import {
+  CreateDismissalRequestSchema,
+  DismissalReasonSchema,
+  type CreateDismissalRequest,
+} from '@ahal/contracts';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +21,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
+import { ANALYTICS } from '@/lib/analytics';
 import { DISMISSAL_REASON_LABEL } from '@/lib/labels';
 
 export const NOTE_MAX = 500;
@@ -27,7 +32,9 @@ export const NOTE_MAX = 500;
  */
 const formSchema = z
   .object({ reason: DismissalReasonSchema, note: z.string() })
-  .transform(({ reason, note }) => (note.trim() === '' ? { reason } : { reason, note: note.trim() }))
+  .transform(({ reason, note }) =>
+    note.trim() === '' ? { reason } : { reason, note: note.trim() },
+  )
   .pipe(CreateDismissalRequestSchema);
 
 type FormInput = z.input<typeof formSchema>;
@@ -87,7 +94,8 @@ export function DismissDialog({
           <DialogHeader>
             <DialogTitle>Mark as wrong</DialogTitle>
             <DialogDescription className="[overflow-wrap:anywhere]">
-              Tell AHAL why {itemLabel} should not be in this prediction. This feeds its calibration.
+              Tell AHAL why {itemLabel} should not be in this prediction. This feeds its
+              calibration.
             </DialogDescription>
           </DialogHeader>
 
@@ -107,7 +115,11 @@ export function DismissDialog({
                   {DismissalReasonSchema.options.map((r, i) => (
                     <div key={r} className="flex items-center gap-2">
                       {/* The first radio takes the ref so a failed submit focuses the group. */}
-                      <RadioGroupItem ref={i === 0 ? field.ref : undefined} value={r} id={`${id}-${r}`} />
+                      <RadioGroupItem
+                        ref={i === 0 ? field.ref : undefined}
+                        value={r}
+                        id={`${id}-${r}`}
+                      />
                       <Label htmlFor={`${id}-${r}`} className="font-normal">
                         {DISMISSAL_REASON_LABEL[r]}
                       </Label>
@@ -154,7 +166,9 @@ export function DismissDialog({
             <Button type="button" variant="outline" onClick={() => change(false)}>
               Cancel
             </Button>
-            <Button type="submit">Mark as wrong</Button>
+            <Button type="submit" data-analytics={ANALYTICS.markAsWrong}>
+              Mark as wrong
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

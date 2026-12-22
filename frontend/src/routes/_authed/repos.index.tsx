@@ -11,12 +11,18 @@ import { PageSkeleton } from '@/components/common/PageSkeleton';
 import { QueryView } from '@/components/common/QueryView';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useMe } from '@/features/auth/hooks/useMe';
 import { RepoTable } from '@/features/repos/components/RepoTable';
 import { reposQueryOptions, useRepos } from '@/features/repos/hooks/useRepos';
+import { ANALYTICS } from '@/lib/analytics';
 import { env } from '@/lib/env';
-
 
 const ALL_INSTALLATIONS = 'all';
 
@@ -44,7 +50,10 @@ function InstallationFilter({
       value={installationId ?? ALL_INSTALLATIONS}
       onValueChange={(value) =>
         void navigate({
-          search: (prev) => ({ ...prev, installationId: value === ALL_INSTALLATIONS ? undefined : value }),
+          search: (prev) => ({
+            ...prev,
+            installationId: value === ALL_INSTALLATIONS ? undefined : value,
+          }),
         })
       }
     >
@@ -177,6 +186,7 @@ function ReposPage() {
                   type="button"
                   variant="outline"
                   disabled={repos.isFetchingNextPage}
+                  data-analytics={ANALYTICS.loadMore}
                   onClick={() => void repos.fetchNextPage()}
                 >
                   Load more

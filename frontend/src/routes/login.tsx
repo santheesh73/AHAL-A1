@@ -10,10 +10,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMe } from '@/features/auth/hooks/useMe';
+import { ANALYTICS } from '@/lib/analytics';
 import { githubLoginUrl } from '@/lib/api';
 import { env } from '@/lib/env';
 import { queryKeys } from '@/lib/query';
-
 
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearch,
@@ -22,7 +22,9 @@ export const Route = createFileRoute('/login')({
 
 function errorMessage(error: string | undefined): string | null {
   if (!error) return null;
-  return error === 'access_denied' ? 'Sign-in was cancelled. Try again.' : 'Sign-in failed. Try again.';
+  return error === 'access_denied'
+    ? 'Sign-in was cancelled. Try again.'
+    : 'Sign-in failed. Try again.';
 }
 
 /** S1. Signed-in visitors go straight to `returnTo`. */
@@ -57,7 +59,11 @@ function LoginPage() {
 
   const message = errorMessage(error);
   return (
-    <main id="main" tabIndex={-1} className="flex min-h-svh items-center justify-center p-6 outline-none">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="flex min-h-svh items-center justify-center p-6 outline-none"
+    >
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle>
@@ -71,7 +77,13 @@ function LoginPage() {
               <AlertDescription>{message}</AlertDescription>
             </Alert>
           )}
-          <Button type="button" className="w-full" size="lg" onClick={() => void signIn()}>
+          <Button
+            type="button"
+            className="w-full"
+            size="lg"
+            data-analytics={ANALYTICS.signIn}
+            onClick={() => void signIn()}
+          >
             <GitHubMark />
             Sign in with GitHub
           </Button>

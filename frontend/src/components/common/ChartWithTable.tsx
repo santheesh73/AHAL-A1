@@ -2,6 +2,7 @@ import { ChartColumn, Table2 } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ANALYTICS } from '@/lib/analytics';
 
 export interface ChartWithTableProps {
   title: string;
@@ -37,6 +38,7 @@ export function ChartWithTable({
           variant="ghost"
           size="sm"
           aria-pressed={showTable}
+          data-analytics={ANALYTICS.viewAsTable}
           onClick={() => setView(showTable ? 'chart' : 'table')}
         >
           {showTable ? <ChartColumn aria-hidden="true" /> : <Table2 aria-hidden="true" />}

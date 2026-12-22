@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatWeek } from '@/features/overview/components/riskTrend';
+import { ANALYTICS } from '@/lib/analytics';
 import { formatCount, formatRate } from '@/lib/format';
 import { BASELINE_METHOD_LABEL } from '@/lib/labels';
 import type { AccuracyData, BacktestData } from '@/lib/types';
@@ -85,7 +86,11 @@ export function BacktestCard({ backtest }: { backtest: BacktestData }) {
         </dt>
         <dd className="flex flex-wrap items-center gap-2">
           <code className="font-mono text-xs break-all">{backtest.preregistrationHash}</code>
-          <CopyButton text={backtest.preregistrationHash} label="Copy fingerprint" />
+          <CopyButton
+            text={backtest.preregistrationHash}
+            label="Copy fingerprint"
+            analytics={ANALYTICS.copyFingerprint}
+          />
         </dd>
       </dl>
       {backtest.reportUrl && (

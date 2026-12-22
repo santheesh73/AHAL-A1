@@ -1,5 +1,6 @@
 import { CopyButton } from '@/components/common/CopyButton';
 import { Badge } from '@/components/ui/badge';
+import { ANALYTICS } from '@/lib/analytics';
 import { formatCount, formatMinutes } from '@/lib/format';
 import { NARROWED_FROM_LABEL, TEST_VIA_LABEL } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
@@ -11,8 +12,14 @@ export function TestsPanel({ tests }: { tests: PredictionReportData['tests'] }) 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-2">
-        <code className="bg-muted min-w-0 flex-1 rounded-md p-3 font-mono text-xs break-all">{tests.command}</code>
-        <CopyButton text={tests.command} label="Copy command" />
+        <code className="bg-muted min-w-0 flex-1 rounded-md p-3 font-mono text-xs break-all">
+          {tests.command}
+        </code>
+        <CopyButton
+          text={tests.command}
+          label="Copy command"
+          analytics={ANALYTICS.copyTestCommand}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <span>
@@ -21,14 +28,19 @@ export function TestsPanel({ tests }: { tests: PredictionReportData['tests'] }) 
         </span>
         {tests.estMinutesSaved !== null ? (
           <span>
-            ~{tests.estMinutesSaved >= 120 ? formatMinutes(tests.estMinutesSaved) : `${oneDecimal.format(tests.estMinutesSaved)} min`}{' '}
+            ~
+            {tests.estMinutesSaved >= 120
+              ? formatMinutes(tests.estMinutesSaved)
+              : `${oneDecimal.format(tests.estMinutesSaved)} min`}{' '}
             saved
           </span>
         ) : (
           <span className="text-muted-foreground">Time saved not estimated</span>
         )}
         {tests.narrowedFrom && (
-          <Badge variant="outline">Narrowed within {NARROWED_FROM_LABEL[tests.narrowedFrom]} affected set</Badge>
+          <Badge variant="outline">
+            Narrowed within {NARROWED_FROM_LABEL[tests.narrowedFrom]} affected set
+          </Badge>
         )}
       </div>
       <ul className="divide-y text-sm">
@@ -41,7 +53,8 @@ export function TestsPanel({ tests }: { tests: PredictionReportData['tests'] }) 
       </ul>
       {tests.selectedCount > tests.selected.length && (
         <p className="text-muted-foreground text-xs">
-          Showing {tests.selected.length} of {formatCount(tests.selectedCount)} selected tests. The command runs all of them.
+          Showing {tests.selected.length} of {formatCount(tests.selectedCount)} selected tests. The
+          command runs all of them.
         </p>
       )}
     </div>

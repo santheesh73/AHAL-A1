@@ -34,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
+import { ANALYTICS } from '@/lib/analytics';
 import { isApiError } from '@/lib/errors';
 import { formatCount } from '@/lib/format';
 import { REPO_MODE_LABEL } from '@/lib/labels';
@@ -139,16 +140,19 @@ export function SettingsForm({
   const eligible = base.data.enforceTestSelectionEligible;
 
   const message = (path: Path): string | undefined => {
-    const e = path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as
-      | { message?: string; type?: string }
-      | undefined;
+    const e = path
+      .split('.')
+      .reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as
+      { message?: string; type?: string } | undefined;
     if (!e) return undefined;
     if (e.type === 'server') return e.message;
-    if (path === 'budget.llmTokensPerMonth' && e.message?.startsWith('llmSummary')) return LLM_NEEDS_TOKENS;
+    if (path === 'budget.llmTokensPerMonth' && e.message?.startsWith('llmSummary'))
+      return LLM_NEEDS_TOKENS;
     return RANGE_MESSAGE[path] ?? e.message;
   };
   const described = (path: Path, help?: string) =>
-    [help, message(path) ? `${id}-${path}-error` : undefined].filter(Boolean).join(' ') || undefined;
+    [help, message(path) ? `${id}-${path}-error` : undefined].filter(Boolean).join(' ') ||
+    undefined;
   const errorText = (path: Path) => {
     const m = message(path);
     return m ? (
@@ -160,48 +164,57 @@ export function SettingsForm({
 
   const onSubmit = handleSubmit(
     async (values) => {
-    setFormError(null);
-    const patch = diffPatch(base.data, values);
-    if (!patch) return;
-    const parsed = RepoSettingsPatchSchema.safeParse(patch);
-    if (!parsed.success) {
-      setFormError('These settings cannot be saved together. Check the fields above.');
-      return;
-    }
-    try {
-      const saved = await save.mutateAsync({ patch: parsed.data, etag: base.etag ?? '' });
-      setBase(saved); // the effect resets the form to it
-      toast.success('Settings saved');
-    } catch (error) {
-      if (!isApiError(error)) return notifyApiError(error);
-      switch (error.code) {
-        case 'gate_not_met':
-          setError('enforceTestSelection', { type: 'server', message: error.detail }, { shouldFocus: true });
-          return;
-        case 'precondition_failed':
-          setStaleDialog(true);
-          return;
-        case 'validation_failed': {
-          const unmapped: string[] = [];
-          let focused = false;
-          for (const fe of error.errors ?? []) {
-            if ((WRITABLE as readonly string[]).includes(fe.path)) {
-              setError(fe.path as Path, { type: 'server', message: fe.message }, { shouldFocus: !focused });
-              focused = true;
-            } else unmapped.push(fe.message);
-          }
-          if (unmapped.length > 0 || !error.errors?.length) setFormError(unmapped.join(' ') || error.detail);
-          return;
-        }
-        case 'forbidden':
-          // The edits were not saved: show the stored settings, locked.
-          reset(asSettings(base.data));
-          setForbidden(true);
-          return;
-        default:
-          notifyApiError(error);
+      setFormError(null);
+      const patch = diffPatch(base.data, values);
+      if (!patch) return;
+      const parsed = RepoSettingsPatchSchema.safeParse(patch);
+      if (!parsed.success) {
+        setFormError('These settings cannot be saved together. Check the fields above.');
+        return;
       }
-    }
+      try {
+        const saved = await save.mutateAsync({ patch: parsed.data, etag: base.etag ?? '' });
+        setBase(saved); // the effect resets the form to it
+        toast.success('Settings saved');
+      } catch (error) {
+        if (!isApiError(error)) return notifyApiError(error);
+        switch (error.code) {
+          case 'gate_not_met':
+            setError(
+              'enforceTestSelection',
+              { type: 'server', message: error.detail },
+              { shouldFocus: true },
+            );
+            return;
+          case 'precondition_failed':
+            setStaleDialog(true);
+            return;
+          case 'validation_failed': {
+            const unmapped: string[] = [];
+            let focused = false;
+            for (const fe of error.errors ?? []) {
+              if ((WRITABLE as readonly string[]).includes(fe.path)) {
+                setError(
+                  fe.path as Path,
+                  { type: 'server', message: fe.message },
+                  { shouldFocus: !focused },
+                );
+                focused = true;
+              } else unmapped.push(fe.message);
+            }
+            if (unmapped.length > 0 || !error.errors?.length)
+              setFormError(unmapped.join(' ') || error.detail);
+            return;
+          }
+          case 'forbidden':
+            // The edits were not saved: show the stored settings, locked.
+            reset(asSettings(base.data));
+            setForbidden(true);
+            return;
+          default:
+            notifyApiError(error);
+        }
+      }
     },
     (invalid) => {
       // A rule failing on a field the form does not show (read-only data from E15) would block Save
@@ -255,7 +268,11 @@ export function SettingsForm({
                 control={control}
                 name="mode"
                 render={({ field }) => (
-                  <RadioGroup value={field.value} onValueChange={field.onChange} disabled={readOnly}>
+                  <RadioGroup
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    disabled={readOnly}
+                  >
                     {RepoModeSchema.options.map((m) => (
                       <div key={m} className="flex items-start gap-2">
                         <RadioGroupItem
@@ -306,7 +323,9 @@ export function SettingsForm({
                       max={L.commentThreshold.max}
                       className="w-20"
                       value={Number.isFinite(field.value) ? field.value : ''}
-                      onChange={(e) => field.onChange(e.target.value === '' ? Number.NaN : Number(e.target.value))}
+                      onChange={(e) =>
+                        field.onChange(e.target.value === '' ? Number.NaN : Number(e.target.value))
+                      }
                       onBlur={field.onBlur}
                       aria-invalid={message('commentThreshold') ? true : undefined}
                       aria-describedby={described('commentThreshold', `${id}-threshold-help`)}
@@ -379,8 +398,8 @@ export function SettingsForm({
                 <Label htmlFor={`${id}-llm`}>LLM summary</Label>
               </div>
               <p id={`${id}-llm-help`} className="text-muted-foreground text-sm">
-                Sends computed facts (symbol names, file paths, scores) to the LLM provider. Never source code.
-                Needs an LLM token budget above 0.
+                Sends computed facts (symbol names, file paths, scores) to the LLM provider. Never
+                source code. Needs an LLM token budget above 0.
               </p>
               {errorText('llmSummary')}
             </div>
@@ -430,10 +449,19 @@ export function SettingsForm({
               </p>
               {!readOnly && (
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" disabled={!isDirty || isSubmitting} onClick={discard}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!isDirty || isSubmitting}
+                    onClick={discard}
+                  >
                     Discard
                   </Button>
-                  <Button type="submit" disabled={!isDirty || isSubmitting}>
+                  <Button
+                    type="submit"
+                    disabled={!isDirty || isSubmitting}
+                    data-analytics={ANALYTICS.saveSettings}
+                  >
                     {isSubmitting ? 'Saving…' : 'Save changes'}
                   </Button>
                 </div>
@@ -468,11 +496,15 @@ export function SettingsForm({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-            <AlertDialogDescription>Your changes to these settings have not been saved.</AlertDialogDescription>
+            <AlertDialogDescription>
+              Your changes to these settings have not been saved.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => blocker.reset?.()}>Stay</AlertDialogCancel>
-            <AlertDialogAction onClick={() => blocker.proceed?.()}>Discard changes</AlertDialogAction>
+            <AlertDialogAction onClick={() => blocker.proceed?.()}>
+              Discard changes
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -17,9 +17,9 @@ import { UnresolvedPanel } from '@/features/predictions/components/UnresolvedPan
 import { WarningsBanner } from '@/features/predictions/components/WarningsBanner';
 import { predictionQueryOptions, usePrediction } from '@/features/predictions/hooks/usePrediction';
 import { useRepo } from '@/features/repos/hooks/useRepo';
+import { ANALYTICS } from '@/lib/analytics';
 import { formatCount } from '@/lib/format';
 import type { PredictionReportData } from '@/lib/types';
-
 
 export const Route = createFileRoute('/_authed/predictions/$predictionId')({
   validateSearch: predictionSearch,
@@ -60,7 +60,9 @@ function PredictionPage() {
   const crumb = prediction.data ? `PR #${prediction.data.prNumber} report` : undefined;
 
   const body = (
-    <QueryView query={prediction}>{(report) => <Report report={report} repoName={repo.data?.fullName} />}</QueryView>
+    <QueryView query={prediction}>
+      {(report) => <Report report={report} repoName={repo.data?.fullName} />}
+    </QueryView>
   );
   // The repo frame appears once the report says which repo it belongs to (spec §7); the report
   // keeps its place in the tree, so expanded rows and focus survive.
@@ -98,14 +100,21 @@ function Report({ report, repoName }: { report: PredictionReportData; repoName?:
           <Tabs
             value={tab}
             onValueChange={(value) =>
-              void navigate({ search: (prev) => ({ ...prev, tab: value as PredictionTab }), replace: true })
+              void navigate({
+                search: (prev) => ({ ...prev, tab: value as PredictionTab }),
+                replace: true,
+              })
             }
           >
             <TabsList className="max-w-full justify-start overflow-x-auto">
               {PREDICTION_TABS.map((t) => {
                 const count = tabCount(t, report);
                 return (
-                  <TabsTrigger key={t} value={t}>
+                  <TabsTrigger
+                    key={t}
+                    value={t}
+                    data-analytics={t === 'graph' ? ANALYTICS.openGraph : undefined}
+                  >
                     <span className="tabular-nums">
                       {count === null ? TAB_LABEL[t] : `${TAB_LABEL[t]} (${formatCount(count)})`}
                     </span>
@@ -131,7 +140,9 @@ function Report({ report, repoName }: { report: PredictionReportData; repoName?:
             </TabsContent>
 
             <TabsContent value="graph" className="pt-4">
-              {tab === 'graph' && <GraphTab report={report} params={graphParams} onChange={onGraphChange} />}
+              {tab === 'graph' && (
+                <GraphTab report={report} params={graphParams} onChange={onGraphChange} />
+              )}
             </TabsContent>
           </Tabs>
         </div>
