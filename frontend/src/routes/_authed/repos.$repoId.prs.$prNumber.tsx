@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { LatestAnalysisCard } from '@/features/prs/components/LatestAnalysisCard';
 import { PredictionHistory } from '@/features/prs/components/PredictionHistory';
 import { prQueryOptions, usePr } from '@/features/prs/hooks/usePr';
-import { PR_STATE_LABEL } from '@/lib/labels';
+import { PR_STATE_LABEL, labelFor } from '@/lib/labels';
 
 const PrNumberSchema = z.coerce.number().int().min(1);
 
@@ -42,7 +42,7 @@ function PrDetailPage() {
                 #{pullRequest.number} {pullRequest.title}
               </h2>
               <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">
-                <Badge variant="outline">{PR_STATE_LABEL[pullRequest.state]}</Badge>
+                <Badge variant="outline">{labelFor(PR_STATE_LABEL, pullRequest.state)}</Badge>
                 <span>{pullRequest.author.login}</span>
                 <span>
                   into <code className="font-mono">{pullRequest.baseRef}</code>

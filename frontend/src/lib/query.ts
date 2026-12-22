@@ -48,7 +48,10 @@ export const ENDPOINT_QUERY_ROOT: Partial<Record<string, string>> = {
 
 export const MAX_QUERY_RETRIES = 2;
 
-/** Retry 5xx / network errors up to twice; 429 once Retry-After passes; never other 4xx. */
+/** A 503 asking for a longer wait than this shows the error (with Retry) instead of a long skeleton. */
+export const MAX_UNAVAILABLE_WAIT_S = 10;
+
+/** Retry 5xx / network errors up to twice; 429 and 503 once Retry-After passes; never other 4xx. */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (failureCount >= MAX_QUERY_RETRIES) return false;
   if (!isApiError(error)) return false;
@@ -56,14 +59,17 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
     notifyApiError(error, { retrying: true });
     return true;
   }
+  if (error.code === 'unavailable' && (error.retryAfter ?? 0) > MAX_UNAVAILABLE_WAIT_S) return false;
   return error.isRetryable;
 }
 
 export function queryRetryDelay(failureCount: number, error: unknown): number {
-  if (isApiError(error) && error.code === 'rate_limited' && error.retryAfter !== null) {
-    return error.retryAfter * 1000;
-  }
-  return Math.min(1000 * 2 ** failureCount, 8000);
+  const backoff = Math.min(1000 * 2 ** failureCount, 8000);
+  if (!isApiError(error) || error.retryAfter === null) return backoff;
+  if (error.code === 'rate_limited') return error.retryAfter * 1000;
+  // `Retry-After: 0` must not turn into a tight loop against a service that is down.
+  if (error.code === 'unavailable') return Math.max(error.retryAfter * 1000, backoff);
+  return backoff;
 }
 
 export function createAppQueryClient(): QueryClient {

@@ -84,7 +84,7 @@ test.describe('live API', () => {
   });
 
   test(
-    'a save with a stale If-Match gets the real 412 and Reload shows the other change',
+    'a save with a stale If-Match gets the real 412; Reload shows the other value and keeps the edit',
     LIVE_ONLY,
     async ({ page, context }) => {
       await open(page, `/repos/${REPO}/settings`);
@@ -102,7 +102,8 @@ test.describe('live API', () => {
       const dialog = page.getByRole('alertdialog', { name: 'Settings changed' });
       await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Reload' }).click();
-      await expect(threshold(page)).toHaveValue('55');
+      await expect(page.getByText('Comment threshold is now saved as 55.')).toBeVisible();
+      await expect(threshold(page)).toHaveValue('40');
 
       // Restore the seeded value with the fresh ETag.
       await threshold(page).fill('30');

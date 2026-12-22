@@ -1,6 +1,7 @@
 import {
   CircleCheck,
   CircleDashed,
+  CircleHelp,
   CircleX,
   Gauge,
   LoaderCircle,
@@ -10,7 +11,7 @@ import {
 
 import type { AnalysisStatus } from '@ahal/contracts';
 
-import { ANALYSIS_STATUS_LABEL } from '@/lib/labels';
+import { ANALYSIS_STATUS_LABEL, labelFor } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 const STATUS_STYLE: Record<AnalysisStatus, { icon: LucideIcon; className: string; spin?: boolean }> = {
@@ -22,13 +23,21 @@ const STATUS_STYLE: Record<AnalysisStatus, { icon: LucideIcon; className: string
   failed: { icon: CircleX, className: 'text-status-error' },
 };
 
+/** For a status newer than this build. */
+const UNKNOWN_STYLE: (typeof STATUS_STYLE)[AnalysisStatus] = {
+  icon: CircleHelp,
+  className: 'text-muted-foreground',
+};
+
 /** All six analysis statuses: icon + text, never colour alone. */
 export function AnalysisStatusChip({ status, className }: { status: AnalysisStatus; className?: string }) {
-  const { icon: Icon, className: tone, spin } = STATUS_STYLE[status];
+  const { icon: Icon, className: tone, spin } = Object.hasOwn(STATUS_STYLE, status)
+    ? STATUS_STYLE[status]
+    : UNKNOWN_STYLE;
   return (
     <span className={cn('inline-flex items-center gap-1 text-xs font-medium', tone, className)}>
       <Icon aria-hidden="true" className={cn('size-3.5', spin && 'motion-safe:animate-spin')} />
-      {ANALYSIS_STATUS_LABEL[status]}
+      {labelFor(ANALYSIS_STATUS_LABEL, status)}
     </span>
   );
 }

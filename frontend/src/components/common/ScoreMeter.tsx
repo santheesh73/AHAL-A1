@@ -1,7 +1,7 @@
 import type { RiskBand } from '@ahal/contracts';
 
 import { formatScore } from '@/lib/format';
-import { RISK_BAND_LABEL } from '@/lib/labels';
+import { RISK_BAND_LABEL, labelFor } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 /** Default band thresholds (Contract: <30 / 30–65 / >65). */
@@ -23,7 +23,7 @@ export function ScoreMeter({ score, band, className }: { score: number; band: Ri
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(value)}
-        aria-valuetext={`${formatScore(score)} out of 100, ${RISK_BAND_LABEL[band]} risk`}
+        aria-valuetext={`${formatScore(score)} out of 100, ${labelFor(RISK_BAND_LABEL, band)} risk`}
         aria-label="Risk score"
         className="bg-muted relative h-2.5 w-full min-w-24 overflow-hidden rounded-full"
       >
@@ -39,7 +39,7 @@ export function ScoreMeter({ score, band, className }: { score: number; band: Ri
         ))}
       </div>
       <span className="w-20 shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums" aria-hidden="true">
-        {formatScore(score)} {RISK_BAND_LABEL[band]}
+        {formatScore(score)} {labelFor(RISK_BAND_LABEL, band)}
       </span>
     </div>
   );

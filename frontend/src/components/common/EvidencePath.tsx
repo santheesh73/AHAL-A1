@@ -3,7 +3,7 @@ import { ArrowDown } from 'lucide-react';
 import { FileLink } from './FileLink';
 
 import { formatCount, formatRate } from '@/lib/format';
-import { EDGE_KIND_LABEL, RESOLUTION_LABEL } from '@/lib/labels';
+import { EDGE_KIND_LABEL, RESOLUTION_LABEL, labelFor } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +20,7 @@ function ResolutionTag({ resolution }: { resolution: Evidence['resolution'] }) {
         unresolved ? 'border-unresolved text-unresolved font-semibold' : 'text-muted-foreground',
       )}
     >
-      {RESOLUTION_LABEL[resolution]}
+      {labelFor(RESOLUTION_LABEL, resolution)}
     </span>
   );
 }
@@ -54,7 +54,7 @@ export function EvidencePath({ evidence, className }: { evidence: Evidence[]; cl
               )}
             >
               <ArrowDown aria-hidden="true" className="size-3" />
-              <span>{EDGE_KIND_LABEL[e.edgeKind]}</span>
+              <span>{labelFor(EDGE_KIND_LABEL, e.edgeKind)}</span>
               <ResolutionTag resolution={e.resolution} />
               {e.cochange && <span>{cochangeText(e.cochange)}</span>}
             </div>

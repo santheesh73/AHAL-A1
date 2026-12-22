@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { Lock } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -8,13 +7,14 @@ import { toast } from 'sonner';
 import {
   RepoModeSchema,
   RepoSettingsPatchSchema,
-  RepoSettingsSchema,
   SETTINGS_LIMITS,
   type RepoSettings,
+  type RepoSettingsPatch,
 } from '@ahal/contracts';
 
 import { useSaveSettings, type SettingsEntry } from '../hooks/useSaveSettings';
 import { diffPatch } from '../utils/diffPatch';
+import { settingsResolver } from '../utils/settingsResolver';
 import { UsageMeters } from './UsageMeters';
 
 import { RelativeTime } from '@/components/common/RelativeTime';
@@ -37,7 +37,7 @@ import { Switch } from '@/components/ui/switch';
 import { ANALYTICS } from '@/lib/analytics';
 import { isApiError } from '@/lib/errors';
 import { formatCount } from '@/lib/format';
-import { REPO_MODE_LABEL } from '@/lib/labels';
+import { REPO_MODE_LABEL, labelFor } from '@/lib/labels';
 import type { RepoSettingsData } from '@/lib/types';
 import { notifyApiError } from '@/lib/useApiErrorHandler';
 
@@ -65,18 +65,50 @@ const RANGE_MESSAGE: Partial<Record<Path, string>> = {
   'budget.llmTokensPerMonth': `Enter a whole number from ${n(L.llmTokensPerMonth.min)} to ${n(L.llmTokensPerMonth.max)}.`,
 };
 const LLM_NEEDS_TOKENS = 'LLM summary needs a token budget above 0.';
-const WRITABLE: readonly Path[] = [
+const WRITABLE = [
   'mode',
   'commentThreshold',
   'enforceTestSelection',
   'llmSummary',
   'budget.computeMinutesPerMonth',
   'budget.llmTokensPerMonth',
-];
+] as const satisfies readonly Path[];
+
+const FIELD_NAME: Record<(typeof WRITABLE)[number], string> = {
+  mode: 'Mode',
+  commentThreshold: 'Comment threshold',
+  enforceTestSelection: 'Enforce test selection',
+  llmSummary: 'LLM summary',
+  'budget.computeMinutesPerMonth': 'Compute minutes',
+  'budget.llmTokensPerMonth': 'LLM tokens',
+};
+
+type FieldValue = string | number | boolean;
+
+/** A patch as field paths and values. */
+function patchFields(patch: RepoSettingsPatch | null): [Path, FieldValue][] {
+  const { budget = {}, ...top } = patch ?? {};
+  return [
+    ...Object.entries(top),
+    ...Object.entries(budget).map(([k, v]) => [`budget.${k}`, v] as const),
+  ] as [Path, FieldValue][];
+}
+
+function shownValue(value: FieldValue): string {
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (typeof value === 'number') return formatCount(value);
+  return labelFor<string>(REPO_MODE_LABEL, value);
+}
+
+/** The settings the form is built from, and unsaved edits to put back on top after a 412 reload. */
+interface FormBase {
+  entry: SettingsEntry;
+  edits: RepoSettingsPatch | null;
+}
 
 /**
- * S9 settings form. Values are the whole E15 body validated with the contract's `RepoSettingsSchema`
- * (client rules = server rules); Save sends only the changed writable fields with `If-Match` set to
+ * S9 settings form. Values are the whole E15 body; the changed fields are validated with the
+ * contract's patch schema (client rules = server rules). Save sends only the changed writable fields with `If-Match` set to
  * the ETag the form was built from.
  */
 export function SettingsForm({
@@ -97,7 +129,10 @@ export function SettingsForm({
 }) {
   const id = useId();
   const save = useSaveSettings(repoId);
-  const [base, setBase] = useState(entry);
+  const [{ entry: base, edits }, setForm] = useState<FormBase>({ entry, edits: null });
+  const setBase = (next: SettingsEntry) => setForm({ entry: next, edits: null });
+  /** Shown after a 412 reload kept the edits: what others saved in the fields being edited. */
+  const [kept, setKept] = useState<string[] | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [staleDialog, setStaleDialog] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -105,8 +140,9 @@ export function SettingsForm({
   const showReadOnlyBanner = canAdmin === false || forbidden;
   const formRef = useRef<HTMLFormElement>(null);
 
-  const form = useForm<RepoSettings>({
-    resolver: zodResolver(RepoSettingsSchema),
+  const form = useForm<RepoSettings, SettingsEntry['data']>({
+    resolver: settingsResolver,
+    context: base.data,
     defaultValues: asSettings(entry.data),
     mode: 'onChange',
   });
@@ -116,6 +152,8 @@ export function SettingsForm({
     handleSubmit,
     reset,
     setError,
+    getValues,
+    setValue,
     formState: { errors, isDirty, isSubmitting },
   } = form;
 
@@ -128,7 +166,9 @@ export function SettingsForm({
   }
   useEffect(() => {
     reset(asSettings(base.data));
-  }, [base, reset]);
+    for (const [path, value] of patchFields(edits))
+      setValue(path, value, { shouldDirty: true, shouldValidate: true });
+  }, [base, edits, reset, setValue]);
 
   const blocker = useBlocker({
     shouldBlockFn: () => isDirty && !readOnly,
@@ -175,6 +215,7 @@ export function SettingsForm({
       try {
         const saved = await save.mutateAsync({ patch: parsed.data, etag: base.etag ?? '' });
         setBase(saved); // the effect resets the form to it
+        setKept(null);
         toast.success('Settings saved');
       } catch (error) {
         if (!isApiError(error)) return notifyApiError(error);
@@ -216,13 +257,6 @@ export function SettingsForm({
         }
       }
     },
-    (invalid) => {
-      // A rule failing on a field the form does not show (read-only data from E15) would block Save
-      // silently; say so instead.
-      const shown = (path: string) => WRITABLE.some((w) => w === path || w.startsWith(`${path}.`));
-      if (Object.keys(invalid).some((k) => !shown(k)))
-        setFormError('These settings could not be checked. Reload the page and try again.');
-    },
   );
 
   const reload = async () => {
@@ -232,12 +266,25 @@ export function SettingsForm({
       return;
     }
     setStaleDialog(false);
-    setBase(fresh);
+    // Keep the edits on top of the new settings. A field both sides changed shows the user's value,
+    // so name what the other person saved there.
+    const mine = diffPatch(base.data, getValues());
+    const theirs = new Map(patchFields(diffPatch(base.data, asSettings(fresh.data))));
+    setForm({ entry: fresh, edits: mine });
+    setKept(
+      patchFields(mine).flatMap(([path]) => {
+        const saved = theirs.get(path);
+        return saved === undefined
+          ? []
+          : [`${FIELD_NAME[path as keyof typeof FIELD_NAME]} is now saved as ${shownValue(saved)}.`];
+      }),
+    );
   };
 
   // Discard goes to the newest settings seen, not an older base kept while editing (its ETag would
   // make the next save fail with 412).
   const discard = () => {
+    setKept(null);
     if (seen !== base) setBase(seen);
     else reset(asSettings(base.data));
   };
@@ -436,6 +483,24 @@ export function SettingsForm({
               </div>
             </fieldset>
 
+            {kept && isDirty && (
+              <Alert role="status">
+                <AlertDescription>
+                  <p>
+                    These are the latest settings with your unsaved changes on top. Save to apply
+                    them, or Discard to drop them.
+                  </p>
+                  {kept.length > 0 && (
+                    <ul className="list-disc pl-5">
+                      {kept.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+
             {formError && (
               <Alert variant="destructive">
                 <AlertDescription>{formError}</AlertDescription>
@@ -475,7 +540,7 @@ export function SettingsForm({
       <AlertDialog open={staleDialog}>
         <AlertDialogContent
           onCloseAutoFocus={(e) => {
-            // Save is disabled again after a reload; put focus on the form instead of the page.
+            // Put focus on the form, not the page, so the kept edits can be reviewed from the top.
             e.preventDefault();
             formRef.current?.focus();
           }}
@@ -483,7 +548,8 @@ export function SettingsForm({
           <AlertDialogHeader>
             <AlertDialogTitle>Settings changed</AlertDialogTitle>
             <AlertDialogDescription>
-              Someone else changed these settings. Reload to see their changes.
+              Someone else changed these settings. Reload to see their changes. Your unsaved changes
+              are kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

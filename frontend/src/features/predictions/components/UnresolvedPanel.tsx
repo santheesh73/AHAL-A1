@@ -1,6 +1,6 @@
 import { FileLink } from '@/components/common/FileLink';
 import { formatCount } from '@/lib/format';
-import { COPY, UNRESOLVED_REASON_LABEL } from '@/lib/labels';
+import { COPY, UNRESOLVED_REASON_LABEL, labelFor } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 
 type Reason = keyof typeof UNRESOLVED_REASON_LABEL;
@@ -20,7 +20,7 @@ export function UnresolvedPanel({ unresolved }: { unresolved: PredictionReportDa
             {reasons.map(([reason, n]) => (
               <li key={reason} className="space-y-1">
                 <div className="flex justify-between gap-2">
-                  <span>{UNRESOLVED_REASON_LABEL[reason]}</span>
+                  <span>{labelFor(UNRESOLVED_REASON_LABEL, reason)}</span>
                   <span className="tabular-nums">{formatCount(n)}</span>
                 </div>
                 <div aria-hidden="true" className="bg-muted h-1.5 overflow-hidden rounded-full">
@@ -34,7 +34,7 @@ export function UnresolvedPanel({ unresolved }: { unresolved: PredictionReportDa
               {unresolved.samples.map((s) => (
                 <li key={`${s.ref.file}:${s.ref.line}:${s.reason}`} className="flex flex-wrap items-center gap-2 py-2">
                   <FileLink target={s.ref} />
-                  <span className="text-muted-foreground text-xs">{UNRESOLVED_REASON_LABEL[s.reason]}</span>
+                  <span className="text-muted-foreground text-xs">{labelFor(UNRESOLVED_REASON_LABEL, s.reason)}</span>
                 </li>
               ))}
             </ul>

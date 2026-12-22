@@ -37,6 +37,14 @@ describe('query retries (spec §10)', () => {
     expect(shouldRetryQuery(0, new Error('plain'))).toBe(false);
   });
 
+  it('waits Retry-After on 503, but shows the error when the wait is long', () => {
+    expect(shouldRetryQuery(0, err(503, 'unavailable', 5))).toBe(true);
+    expect(queryRetryDelay(0, err(503, 'unavailable', 5))).toBe(5000);
+    expect(queryRetryDelay(1, err(503, 'unavailable', 0))).toBe(2000);
+    expect(queryRetryDelay(0, err(503, 'unavailable'))).toBe(1000);
+    expect(shouldRetryQuery(0, err(503, 'unavailable', 60))).toBe(false);
+  });
+
   it('waits Retry-After on 429, backs off otherwise', () => {
     expect(shouldRetryQuery(0, err(429, 'rate_limited', 3))).toBe(true);
     expect(queryRetryDelay(0, err(429, 'rate_limited', 3))).toBe(3000);

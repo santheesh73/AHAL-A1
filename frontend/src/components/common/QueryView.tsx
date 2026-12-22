@@ -5,6 +5,7 @@ import { ErrorState } from './ErrorState';
 import { PageSkeleton } from './PageSkeleton';
 import { ForbiddenPage, NotFoundPage } from './StatusPages';
 
+import { Button } from '@/components/ui/button';
 import { isApiError } from '@/lib/errors';
 
 interface QueryLike<T> {
@@ -20,20 +21,52 @@ export interface QueryViewProps<T> {
   skeleton?: ReactNode;
   /** 404/403 render the S10 pages (page loads); off for sections inside a page. */
   pageErrors?: boolean;
+  /** Say so when a refetch fails and older data stays; off for layouts, whose pages say it. */
+  refreshNotice?: boolean;
+}
+
+function RefreshNotice({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div
+      role="status"
+      className="border-status-warning/50 bg-status-warning-bg mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+    >
+      Couldn&apos;t load the latest data. This page shows what was loaded before.
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
 }
 
 /**
  * Loading / error / data switch for one query. Background refetches keep showing the data
- * (spec §10); the skeleton only shows on the first load, after 200 ms.
+ * (spec §10); the skeleton only shows on the first load, after 200 ms. If a refetch fails, the data
+ * stays with a notice, except on 403/404: access is gone, so the cached data goes too.
  */
-export function QueryView<T>({ query, children, skeleton, pageErrors = true }: QueryViewProps<T>) {
-  if (query.data !== undefined) return <>{children(query.data)}</>;
-  if (query.isPending) return <>{skeleton ?? <PageSkeleton />}</>;
-  if (pageErrors && isApiError(query.error)) {
-    if (query.error.code === 'not_found') return <NotFoundPage />;
-    if (query.error.code === 'forbidden') return <ForbiddenPage />;
+export function QueryView<T>({
+  query,
+  children,
+  skeleton,
+  pageErrors = true,
+  refreshNotice = true,
+}: QueryViewProps<T>) {
+  const apiError = isApiError(query.error) ? query.error : null;
+  const accessLost = apiError?.code === 'not_found' || apiError?.code === 'forbidden';
+  if (query.data !== undefined && !accessLost) {
+    // 401 is handled by the API client. Always two slots, so the notice never remounts the page.
+    const stale = refreshNotice && Boolean(query.error) && apiError?.status !== 401;
+    return (
+      <>
+        {stale ? <RefreshNotice onRetry={() => void query.refetch()} /> : null}
+        {children(query.data)}
+      </>
+    );
   }
+  if (query.isPending) return <>{skeleton ?? <PageSkeleton />}</>;
+  if (pageErrors && apiError?.code === 'not_found') return <NotFoundPage />;
+  if (pageErrors && apiError?.code === 'forbidden') return <ForbiddenPage />;
   // 401 is handled by the API client (redirect to /login); render nothing meanwhile.
-  if (isApiError(query.error) && query.error.status === 401) return null;
+  if (apiError?.status === 401) return null;
   return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
 }

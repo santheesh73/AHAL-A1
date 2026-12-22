@@ -126,29 +126,77 @@ describe('S9 settings', () => {
     expect(message).toBeInTheDocument();
   });
 
-  it('412 asks to reload; Reload loads the other change and drops the edits', async () => {
-    let version = 3;
+  /** E15 as v3, then as `other` (v4) once a save was refused with 412. */
+  const changedByOther = (other: Partial<typeof settings.body>) => {
+    let changed = false;
     server.use(
       http.get(url, () =>
         HttpResponse.json(
-          { ...settings.body, commentThreshold: version === 3 ? 30 : 45 },
-          { headers: { ETag: `"settings-${REPO}-v${version}"` } },
+          { ...settings.body, ...(changed ? other : {}) },
+          { headers: { ETag: `"settings-${REPO}-v${changed ? 4 : 3}"` } },
         ),
       ),
-      http.patch(url, () => {
-        version = 4;
+      http.patch(url, ({ request }) => {
+        if (request.headers.get('if-match') === `"settings-${REPO}-v4"`)
+          return HttpResponse.json({ ...settings.body, ...other });
+        changed = true;
         return problem(412, 'precondition_failed');
       }),
     );
+  };
+  const reload = async () => {
+    const dialog = await screen.findByRole('alertdialog', { name: 'Settings changed' });
+    expect(within(dialog).getByText(/Someone else changed these settings\. Reload to see their changes\./)).toHaveTextContent('Your unsaved changes are kept.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
+  };
+
+  it('412: Reload shows the other change, keeps the edit and saves it with the new ETag', async () => {
+    changedByOther({ mode: 'required_high' });
+    const calls = patchLog();
     renderSettings();
     await form();
     setNumber(threshold(), '60');
     await userEvent.click(save());
-    const dialog = await screen.findByRole('alertdialog', { name: 'Settings changed' });
-    expect(within(dialog).getByText('Someone else changed these settings. Reload to see their changes.')).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    await reload();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Required for High' })).toBeChecked());
+    expect(threshold()).toHaveValue(60);
+    const notice = screen.getByText(/latest settings with your unsaved changes on top/);
+    expect(screen.queryByText(/is now saved as/)).not.toBeInTheDocument();
+
+    await userEvent.click(save());
+    await waitFor(() => expect(calls).toHaveLength(2));
+    // Only the user's own change: the other person's stays.
+    expect(calls[1]).toEqual({ body: { commentThreshold: 60 }, ifMatch: `"settings-${REPO}-v4"` });
+    await waitFor(() => expect(notice).not.toBeInTheDocument());
+  });
+
+  it('412 on the same field: says what was saved; Discard takes it', async () => {
+    changedByOther({ commentThreshold: 45 });
+    renderSettings();
+    await form();
+    setNumber(threshold(), '60');
+    await userEvent.click(save());
+    await reload();
+    expect(await screen.findByText('Comment threshold is now saved as 45.')).toBeInTheDocument();
+    expect(threshold()).toHaveValue(60);
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(threshold()).toHaveValue(45));
     expect(save()).toBeDisabled();
+    expect(screen.queryByText(/is now saved as/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a new top-level field', { ...settings.body, newField: 1 }],
+    ['a new nested field', { ...settings.body, usage: { ...settings.body.usage, newField: 1 } }],
+    ['a new mode', { ...settings.body, mode: 'newer_mode' }],
+  ])('saves other fields when E15 has %s this build does not know', async (_name, body) => {
+    server.use(http.get(url, () => HttpResponse.json(body, { headers: { ETag: ETAG } })));
+    const calls = patchLog();
+    renderSettings();
+    await form();
+    setNumber(threshold(), '35');
+    await userEvent.click(save());
+    await waitFor(() => expect(calls).toEqual([{ body: { commentThreshold: 35 }, ifMatch: ETAG }]));
   });
 
   it('Discard after a background refetch shows the newer settings and saves with their ETag', async () => {

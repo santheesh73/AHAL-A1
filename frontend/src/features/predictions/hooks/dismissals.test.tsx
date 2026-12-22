@@ -128,4 +128,31 @@ describe('useUndoDismissal', () => {
     expect(dismissedOf()).toEqual({ dismissalId: 'dis_1', reason: 'test_only' });
     expect(toast.error).toHaveBeenCalledWith('Undo window has passed', expect.anything());
   });
+
+  it('ignores a second undo while the first runs (row and toast), and restores on error', async () => {
+    let deletes = 0;
+    server.use(
+      http.delete(`${apiBaseUrl}/dismissals/dis_1`, () => {
+        deletes += 1;
+        return problem(500, 'internal');
+      }),
+    );
+    const { result } = renderHook(
+      () => ({ row: useUndoDismissal(predictionId), toast: useUndoDismissal(predictionId) }),
+      { wrapper },
+    );
+    act(() => {
+      result.current.row.mutate({ dismissalId: 'dis_1', itemId });
+      result.current.row.mutate({ dismissalId: 'dis_1', itemId });
+      result.current.toast.mutate({ dismissalId: 'dis_1', itemId });
+    });
+    await waitFor(() => expect(result.current.row.isError).toBe(true));
+    expect(deletes).toBe(1);
+    expect(dismissedOf()).toEqual({ dismissalId: 'dis_1', reason: 'test_only' });
+
+    // Once it has failed, trying again is a new request.
+    act(() => result.current.row.mutate({ dismissalId: 'dis_1', itemId }));
+    await waitFor(() => expect(deletes).toBe(2));
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+  });
 });

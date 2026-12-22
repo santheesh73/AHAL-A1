@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PENDING_DISMISSAL_ID, useDismissItem } from '@/features/predictions/hooks/useDismissItem';
 import { useUndoDismissal } from '@/features/predictions/hooks/useUndoDismissal';
 import { ANALYTICS } from '@/lib/analytics';
-import { DISMISSAL_REASON_LABEL } from '@/lib/labels';
+import { DISMISSAL_REASON_LABEL, labelFor } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 
 type Item = PredictionReportData['items'][number];
@@ -45,7 +45,7 @@ export function ItemDismissal({ predictionId, item }: { predictionId: string; it
     <>
       {dismissed ? (
         <span className="flex flex-wrap items-center gap-2 text-xs">
-          Marked wrong · {DISMISSAL_REASON_LABEL[dismissed.reason]}
+          Marked wrong · {labelFor(DISMISSAL_REASON_LABEL, dismissed.reason)}
           <Button
             ref={undoButton}
             type="button"

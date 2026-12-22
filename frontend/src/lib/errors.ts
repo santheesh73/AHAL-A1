@@ -49,7 +49,7 @@ export class ApiError extends Error {
   readonly requestId: string | null;
   readonly errors: FieldError[] | undefined;
   readonly existingDismissalId: string | undefined;
-  /** Seconds from `Retry-After` (429), when sent. */
+  /** Seconds from `Retry-After` (429, 503), when sent. */
   readonly retryAfter: number | null;
 
   constructor(init: {

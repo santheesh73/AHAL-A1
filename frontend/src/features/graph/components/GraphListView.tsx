@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { EDGE_KIND_LABEL, ITEM_KIND_LABEL } from '@/lib/labels';
+import { EDGE_KIND_LABEL, ITEM_KIND_LABEL, labelFor } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +52,7 @@ export function GraphListView({
       const p = byId.get(e.source);
       if (!p || !byId.has(e.target)) continue;
       const how = [
-        EDGE_KIND_LABEL[e.edgeKind],
+        labelFor(EDGE_KIND_LABEL, e.edgeKind),
         e.resolution === 'UNRESOLVED' && 'UNRESOLVED',
       ].filter(Boolean);
       m.set(e.target, [...(m.get(e.target) ?? []), `${p.label} (${how.join(', ')})`]);
@@ -64,7 +64,7 @@ export function GraphListView({
     // Every node stays listed, as on the canvas; search marks matches instead of filtering.
     const list = graph.nodes;
     if (!sort) return list;
-    const value = (n: Node) => (sort.key === 'kind' ? ITEM_KIND_LABEL[n.kind] : n[sort.key]);
+    const value = (n: Node) => (sort.key === 'kind' ? labelFor(ITEM_KIND_LABEL, n.kind) : n[sort.key]);
     return [...list].sort((a, b) => {
       const va = value(a);
       const vb = value(b);
@@ -173,7 +173,7 @@ export function GraphListView({
                   </span>
                 )}
               </TableCell>
-              <TableCell>{ITEM_KIND_LABEL[n.kind]}</TableCell>
+              <TableCell>{labelFor(ITEM_KIND_LABEL, n.kind)}</TableCell>
               <TableCell className="tabular-nums">{n.depth}</TableCell>
               <TableCell>
                 <SourceTag source={n.source} />

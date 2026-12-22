@@ -8,7 +8,7 @@ import { SourceTag } from '@/components/common/SourceTag';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ItemDismissal } from '@/features/predictions/components/ItemDismissal';
-import { ITEM_KIND_LABEL } from '@/lib/labels';
+import { ITEM_KIND_LABEL, labelFor } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +64,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
                       </button>
                       <div className="min-w-0">
                         <p className="text-xs">
-                          <span className="text-muted-foreground">{ITEM_KIND_LABEL[item.kind]} · </span>
+                          <span className="text-muted-foreground">{labelFor(ITEM_KIND_LABEL, item.kind)} · </span>
                           <span className="font-medium break-all">{item.ref.symbol.split('#').pop()}</span>
                         </p>
                         <FileLink target={item.ref} className="break-all" />

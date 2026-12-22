@@ -2,7 +2,7 @@ import { CircleAlert } from 'lucide-react';
 
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { BACKFILL_STATUS_LABEL } from '@/lib/labels';
+import { BACKFILL_STATUS_LABEL, labelFor } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 
 /** "Ready" / progress bar with "Indexing history…" / "Failed" with the error in a tooltip (S2). */
@@ -28,7 +28,7 @@ export function BackfillProgress({ backfill }: { backfill: Schemas['Repo']['back
     <div className="flex min-w-40 items-center gap-2">
       <Progress value={percent} aria-label={`Indexing history, ${percent}%`} className="h-2 w-24" />
       <span className="text-muted-foreground text-xs whitespace-nowrap">
-        {BACKFILL_STATUS_LABEL[backfill.status]} {percent}%
+        {labelFor(BACKFILL_STATUS_LABEL, backfill.status)} {percent}%
       </span>
     </div>
   );

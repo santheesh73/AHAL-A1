@@ -7,7 +7,7 @@ import { SourceTag } from '@/components/common/SourceTag';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ItemDismissal } from '@/features/predictions/components/ItemDismissal';
-import { ITEM_KIND_LABEL } from '@/lib/labels';
+import { ITEM_KIND_LABEL, labelFor } from '@/lib/labels';
 import type { PredictionReportData, Schemas } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -55,7 +55,7 @@ export function NodeDetails({
       <FileLink target={node.ref} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Kind</dt>
-        <dd>{ITEM_KIND_LABEL[node.kind]}</dd>
+        <dd>{labelFor(ITEM_KIND_LABEL, node.kind)}</dd>
         <dt className="text-muted-foreground">Depth</dt>
         <dd className="tabular-nums">{node.depth}</dd>
         <dt className="text-muted-foreground">Source</dt>

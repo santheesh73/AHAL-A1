@@ -20,6 +20,14 @@ import type {
  * enum, so a value added to the contract fails typecheck here until it has a label.
  */
 
+/**
+ * The label for a value the API sent, or the value itself when it is newer than this build: adding an
+ * enum value is a non-breaking contract change (Contract.md §1), so it must not crash or go blank.
+ */
+export function labelFor<K extends string>(labels: Readonly<Record<K, string>>, value: K): string {
+  return Object.hasOwn(labels, value) ? labels[value] : value;
+}
+
 export const RISK_TERM_LABEL: Record<RiskTermName, string> = {
   fan_in: 'Dependents',
   depth: 'Propagation depth',

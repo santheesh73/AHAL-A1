@@ -2,7 +2,7 @@ import { CopyButton } from '@/components/common/CopyButton';
 import { Badge } from '@/components/ui/badge';
 import { ANALYTICS } from '@/lib/analytics';
 import { formatCount, formatMinutes } from '@/lib/format';
-import { NARROWED_FROM_LABEL, TEST_VIA_LABEL } from '@/lib/labels';
+import { NARROWED_FROM_LABEL, TEST_VIA_LABEL, labelFor } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 
 const oneDecimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -47,7 +47,7 @@ export function TestsPanel({ tests }: { tests: PredictionReportData['tests'] }) 
         {tests.selected.map((t) => (
           <li key={t.testId} className="flex flex-wrap items-center gap-2 py-2">
             <span className="min-w-0 font-mono text-xs break-all">{t.name ?? t.file}</span>
-            <Badge variant="outline">{TEST_VIA_LABEL[t.via]}</Badge>
+            <Badge variant="outline">{labelFor(TEST_VIA_LABEL, t.via)}</Badge>
           </li>
         ))}
       </ul>

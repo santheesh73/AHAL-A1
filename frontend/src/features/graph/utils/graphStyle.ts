@@ -59,7 +59,8 @@ export function toElements(graph: Graph): ElementDefinition[] {
       data: {
         id: n.id,
         label: n.label,
-        shape: SHAPE_BY_KIND[n.kind],
+        // A kind newer than this build gets the plain shape.
+        shape: Object.hasOwn(SHAPE_BY_KIND, n.kind) ? SHAPE_BY_KIND[n.kind] : 'ellipse',
         size: nodeSize(n.riskContribution),
       },
       classes: nodeClasses(n),

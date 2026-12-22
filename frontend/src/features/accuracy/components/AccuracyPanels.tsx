@@ -20,7 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { formatWeek } from '@/features/overview/components/riskTrend';
 import { ANALYTICS } from '@/lib/analytics';
 import { formatCount, formatRate } from '@/lib/format';
-import { BASELINE_METHOD_LABEL } from '@/lib/labels';
+import { BASELINE_METHOD_LABEL, labelFor } from '@/lib/labels';
 import type { AccuracyData, BacktestData } from '@/lib/types';
 
 // Recharts loads only on this page, in one chunk for all four charts.
@@ -145,7 +145,7 @@ export function RecallBaselines({ methods }: { methods: BacktestData['methods'] 
                     className={m.method === 'ahal' ? 'font-semibold' : undefined}
                   >
                     <TableHead scope="row" className="text-foreground">
-                      {BASELINE_METHOD_LABEL[m.method]}
+                      {labelFor(BASELINE_METHOD_LABEL, m.method)}
                     </TableHead>
                     <TableCell className={num}>{formatRate(m.recallAt10)}</TableCell>
                     <TableCell className={num}>{formatRate(m.recallAt25)}</TableCell>
@@ -203,7 +203,7 @@ export function RecallBudget({ curves }: { curves: BacktestData['recallCurve'] }
                     className={c.method === 'ahal' ? 'font-semibold' : undefined}
                   >
                     <TableHead scope="row" className="text-foreground">
-                      {BASELINE_METHOD_LABEL[c.method]}
+                      {labelFor(BASELINE_METHOD_LABEL, c.method)}
                     </TableHead>
                     {ks.map((k) => (
                       <TableCell key={k} className={num}>

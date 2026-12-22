@@ -1,7 +1,7 @@
 import type { ImpactSource } from '@ahal/contracts';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { COPY, SOURCE_LABEL } from '@/lib/labels';
+import { COPY, SOURCE_LABEL, labelFor } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 const TONE: Record<ImpactSource, string> = {
@@ -23,7 +23,7 @@ export function SourceTag({ source, className }: { source: ImpactSource; classNa
             className,
           )}
         >
-          {SOURCE_LABEL[source]}
+          {labelFor(SOURCE_LABEL, source)}
         </button>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">{COPY.sourceTooltip}</TooltipContent>

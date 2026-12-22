@@ -554,3 +554,13 @@ All milestones F0–F6 are done. Next: staging deploy (infra), the mock Playwrig
 - **Lockfile:** nothing to change here; `main` already has the repaired `pnpm-lock.yaml`, and this branch now contains `main`.
 - **Open:** `commentUrl` is never set by the worker (request filed in `docs/agents/api-requests.md`), so S6 can still say "No comment posted (low risk)" when a comment exists.
 - **Known limit:** two windows side by side do not trigger the visibility check. The change is noticed at the next `/me` fetch or write.
+
+## API contract audit: Medium findings (2026-12-22)
+- **412 on settings (E16):** Reload loads the new settings and puts the user's unsaved changes back on top. If someone else changed the same field, a note says what they saved. The next save sends only the user's own fields with the new ETag. **Deviation:** `docs/frontend-spec.md` §8 S9 still says "your edits are discarded"; the audit brief asked to reload without losing input.
+- **Double Undo (E13):** a second undo of the same dismissal (double click, or the row and the toast) is ignored while the first runs.
+- **`Retry-After` on 503:** queries wait for it, up to 10 s. A longer wait shows the error with Retry instead of a long skeleton.
+- **Unknown enum values:** labels fall back to the raw value, and an unknown analysis status gets a neutral icon instead of crashing the page.
+- **Unknown settings fields (E15):** the form checks only what Save would send, so a new field or mode no longer blocks saving.
+- **Failed refetch over cached data:** 403/404 removes the cached data and shows the status page (or the error, in a section). Other errors keep the data and show a small notice with Retry.
+- **Waiting for the API** (`docs/agents/api-requests.md`): sign-in failures as a redirect, `Retry-After` on 503, `calibrated` on E09 history entries.
+- **Unchanged by design:** E10 and E11 are cached for good (spec §5.3), so lost access shows there only after a reload.

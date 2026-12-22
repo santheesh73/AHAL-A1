@@ -19,7 +19,7 @@ function RepoLayout() {
   const { repoId } = Route.useParams();
   const repo = useRepo(repoId);
   return (
-    <QueryView query={repo} skeleton={<PageSkeleton />}>
+    <QueryView query={repo} skeleton={<PageSkeleton />} refreshNotice={false}>
       {(data) => (
         <RepoFrame repo={data}>
           <Outlet />

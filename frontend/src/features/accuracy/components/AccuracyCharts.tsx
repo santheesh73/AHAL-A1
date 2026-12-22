@@ -15,7 +15,7 @@ import {
 
 import { formatWeek } from '@/features/overview/components/riskTrend';
 import { formatRate } from '@/lib/format';
-import { BASELINE_METHOD_LABEL } from '@/lib/labels';
+import { BASELINE_METHOD_LABEL, labelFor } from '@/lib/labels';
 import type { BacktestData, BaselineMethodData } from '@/lib/types';
 
 // Recharts for S8, one lazy chunk. Each chart is one labelled image; its table is the accessible
@@ -67,7 +67,7 @@ export function BaselinesChart({
   methods: BacktestData['methods'];
   label: string;
 }) {
-  const data = methods.map((m) => ({ ...m, name: BASELINE_METHOD_LABEL[m.method] }));
+  const data = methods.map((m) => ({ ...m, name: labelFor(BASELINE_METHOD_LABEL, m.method) }));
   return (
     <Frame label={label} className="h-96">
       <BarChart
@@ -159,7 +159,7 @@ export function BudgetChart({
           <Line
             key={c.method}
             dataKey={c.method}
-            name={BASELINE_METHOD_LABEL[c.method]}
+            name={labelFor(BASELINE_METHOD_LABEL, c.method)}
             stroke={c.method === 'ahal' ? AHAL : BASELINE}
             strokeWidth={c.method === 'ahal' ? 3 : 1.5}
             strokeDasharray={DASH[c.method]}

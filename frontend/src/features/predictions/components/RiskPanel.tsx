@@ -1,7 +1,7 @@
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { ScoreMeter } from '@/components/common/ScoreMeter';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { RISK_TERM_LABEL } from '@/lib/labels';
+import { RISK_TERM_LABEL, labelFor } from '@/lib/labels';
 import type { PredictionReportData } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -28,7 +28,7 @@ export function RiskPanel({ risk }: { risk: PredictionReportData['risk'] }) {
             return (
               <li key={t.name} className={cn('space-y-1', t.contribution === 0 && 'text-muted-foreground')}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-medium">{RISK_TERM_LABEL[t.name]}</span>
+                  <span className="font-medium">{labelFor(RISK_TERM_LABEL, t.name)}</span>
                   <span className="tabular-nums">{t.contribution} pts</span>
                 </div>
                 <div aria-hidden="true" className="bg-muted h-1.5 overflow-hidden rounded-full">

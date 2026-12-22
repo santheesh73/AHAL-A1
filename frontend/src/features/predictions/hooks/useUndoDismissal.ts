@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 
@@ -14,14 +15,19 @@ export interface UndoDismissalVars {
   itemId: string;
 }
 
+const UNDO_KEY = ['undo-dismissal'] as const;
+
 /**
  * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; on any other error the dismissal is restored; `410` toasts
  * "Undo window has passed" (via notifyApiError).
+ * A second undo of the same dismissal while one is running (double click, or the row and the toast) is
+ * ignored: it would save the already cleared state and "restore" that on error.
  */
 export function useUndoDismissal(predictionId: string) {
   const queryClient = useQueryClient();
   const key = queryKeys.prediction(predictionId);
-  return useMutation({
+  const mutation = useMutation({
+    mutationKey: UNDO_KEY,
     mutationFn: ({ dismissalId }: UndoDismissalVars) =>
       call(() =>
         api.DELETE('/dismissals/{dismissalId}', {
@@ -49,4 +55,18 @@ export function useUndoDismissal(predictionId: string) {
       notifyApiError(error);
     },
   });
+
+  const { mutate } = mutation;
+  const undo = useCallback(
+    (vars: UndoDismissalVars) => {
+      const running = queryClient.isMutating({
+        mutationKey: UNDO_KEY,
+        predicate: (m) =>
+          (m.state.variables as UndoDismissalVars | undefined)?.dismissalId === vars.dismissalId,
+      });
+      if (running === 0) mutate(vars);
+    },
+    [queryClient, mutate],
+  );
+  return { ...mutation, mutate: undo };
 }
