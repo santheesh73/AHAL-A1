@@ -4,8 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addRepos, registerInstallation, withTenant } from '@ahal/db';
 
-import { webOriginOf } from '../src/plugins/security.js';
 import { sha256Hex } from '../src/auth/crypto.js';
+import { webOriginOf } from '../src/plugins/security.js';
 import { cookiesOf, startLiveHarness, type LiveHarness } from './live-harness.js';
 
 const HOUR = 3600_000;
