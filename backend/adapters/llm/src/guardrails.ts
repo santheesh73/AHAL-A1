@@ -149,6 +149,19 @@ interface Token {
   introduces: boolean;
 }
 
+/**
+ * `raw` without the punctuation around it; a leading `@` and a trailing `)` stay (they mark a mention and a call). A
+ * loop, because a regular expression anchored at the end takes quadratic time on a long run of punctuation.
+ */
+function trimPunctuation(raw: string): string {
+  const chars = [...raw];
+  let start = 0;
+  let end = chars.length;
+  while (start < end && !/[\p{L}\p{N}@]/u.test(chars[start]!)) start++;
+  while (end > start && !/[\p{L}\p{N})]/u.test(chars[end - 1]!)) end--;
+  return chars.slice(start, end).join('');
+}
+
 /** Words and names in order. Backticked text is one name; prose is split at punctuation and hyphens. */
 function tokenize(sentence: string): Token[] {
   const out: Token[] = [];
@@ -159,9 +172,7 @@ function tokenize(sentence: string): Token[] {
     }
     const raw = m[0];
     const introduces = /[:=]$/.test(raw);
-    const word = raw
-      .replace(/^[^\p{L}\p{N}@]+|[^\p{L}\p{N})]+$/gu, '')
-      .replace(/^(\p{L}+)\)$/u, '$1');
+    const word = trimPunctuation(raw).replace(/^(\p{L}+)\)$/u, '$1');
     if (word === '') {
       const last = out.at(-1);
       if (last && introduces) last.introduces = true;

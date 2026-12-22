@@ -197,6 +197,13 @@ describe('output guardrail', () => {
         expect({ s, kind: sentencePolicy(s, band) }).toEqual({ s, kind: null });
   });
 
+  it('stays fast on long runs of punctuation', () => {
+    const start = performance.now();
+    for (const run of ['(', '.', '`', ':', '@(', 'a('])
+      sentencePolicy(`The score ${run.repeat(100_000)}a changed.`, 'medium');
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
   it('drops claims about everything or nothing, and wrong scores', () => {
     const kept = [
       'The risk is below medium.',
