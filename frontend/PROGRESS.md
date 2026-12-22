@@ -538,8 +538,8 @@ Fixes found by measuring:
 - **All-null weekly trend** (S3 and S8): reads "No weeks with enough data yet." instead of empty axes. The table still lists the weeks.
 
 ## Known gaps
-- **CI:** no staging deploy; the live and perf runs are local only. CI jobs for `e2e:live` and `e2e:perf` are not wired (root `.github/` is outside this boundary).
+- **CI:** `.github/workflows/frontend-e2e.yml` runs the live e2e (pull requests, main, nightly) and the performance budgets (nightly, on demand). The mock Playwright suite is not in CI yet (requested since F0), and there is no staging deploy.
 - **Weekly CI-minutes series:** waits for the API request.
 
 ## Next
-All milestones F0–F6 are done. Next: staging deploy and CI wiring (infra), and the open API requests.
+All milestones F0–F6 are done. Next: staging deploy (infra), the mock Playwright suite in CI, and the open API requests.

@@ -1,0 +1,70 @@
+name: frontend-e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '43 2 * * *' # daily 02:43 UTC
+  workflow_dispatch:
+
+concurrency:
+  # Per event, so a push to main never cancels the nightly run.
+  group: frontend-e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: frontend e2e (real API, seeded mock world)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ahal/web exec playwright install --with-deps chromium
+      # Postgres + Redis (infra/docker-compose.yml), the seed, the fake GitHub sign-in and the API.
+      # It keeps running for the next steps; the runner stops it when the job ends.
+      - name: Start the live stack
+        env:
+          AHAL_LIVE_DIR: ${{ runner.temp }}/ahal-live
+          AHAL_LIVE_READY_FILE: ${{ runner.temp }}/ahal-live-ready
+        run: |
+          frontend/scripts/live-stack.sh > "$RUNNER_TEMP/live-stack.log" 2>&1 &
+          stack=$!
+          for _ in $(seq 1 180); do
+            if [ -f "$AHAL_LIVE_READY_FILE" ]; then exit 0; fi
+            kill -0 "$stack" 2>/dev/null || break
+            sleep 1
+          done
+          echo 'The live stack did not come up'
+          exit 1
+      - run: pnpm --filter @ahal/web e2e:live
+      - name: Live stack logs
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/live-stack.log" "$RUNNER_TEMP"/ahal-live/*.log
+
+  # Budgets of docs/frontend-spec.md §12 on a throttled production build. Timings depend on the runner's
+  # CPU, so this runs nightly and on demand, and never blocks a pull request.
+  perf:
+    name: frontend performance budgets
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ahal/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @ahal/web e2e:perf
