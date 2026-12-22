@@ -29,7 +29,7 @@ export interface LiveHarness {
   /** Logs in through E01 → E02 as this fake GitHub user; returns the session cookie and the CSRF token (E04). */
   login(login: string, returnTo?: string): Promise<Session>;
   /** Another API instance on the same database, GitHub and clock, with its own memory (permission cache). */
-  otherInstance(): Promise<FastifyInstance>;
+  otherInstance(env?: Record<string, string>): Promise<FastifyInstance>;
   close(): Promise<void>;
 }
 
@@ -58,13 +58,14 @@ export async function startLiveHarness(
     now: () => clock.now.getTime(),
   });
   const cache = memoryPermissionCache(() => clock.now.getTime());
-  const instance = (permissions: typeof cache) =>
+  const instance = (permissions: typeof cache, env: Record<string, string> = {}) =>
     buildTestApp({
       env: {
         GITHUB_CLIENT_ID: CLIENT.id,
         GITHUB_CLIENT_SECRET: CLIENT.secret,
         GITHUB_OAUTH_URL: github.url,
         GITHUB_API_URL: github.url,
+        ...env,
       },
       dashboard: {
         db,
@@ -110,8 +111,11 @@ export async function startLiveHarness(
       clock.now = new Date(clock.now.getTime() + ms);
     },
     login,
-    async otherInstance() {
-      const other = await instance(memoryPermissionCache(() => clock.now.getTime()));
+    async otherInstance(env) {
+      const other = await instance(
+        memoryPermissionCache(() => clock.now.getTime()),
+        env,
+      );
       others.push(other);
       return other;
     },

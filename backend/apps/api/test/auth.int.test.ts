@@ -263,6 +263,22 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     );
   });
 
+  it('a forged X-Forwarded-For buys no fresh sign-in bucket behind one proxy, and clients do not share one', async () => {
+    // TRUST_PROXY=1: the proxy appends the real client; what the client itself sent stands before it.
+    const app = await h.otherInstance({ TRUST_PROXY: '1' });
+    const login = (xff: string) =>
+      app.inject({
+        url: '/api/v1/auth/github/login?returnTo=/repos',
+        remoteAddress: '10.0.0.1',
+        headers: { 'x-forwarded-for': xff },
+      });
+    const codes: number[] = [];
+    for (let i = 0; i < 21; i++)
+      codes.push((await login(`203.0.113.${i}, 198.51.100.30`)).statusCode);
+    expect(codes).toEqual([...Array<number>(20).fill(302), 429]);
+    expect((await login('198.51.100.31')).statusCode).toBe(302);
+  });
+
   it('counts refused writes: the 61st in a minute is 429, reads go on', async () => {
     const s = await h.login('octocat');
     const headers = { cookie: s.cookie, 'x-csrf-token': 'wrong' };
