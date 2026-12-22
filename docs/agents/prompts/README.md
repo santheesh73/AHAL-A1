@@ -1,6 +1,6 @@
 # Milestone prompts
 
-Each Claude Code (backend) or Antigravity (frontend) session starts from a scoped prompt stored here, so a
+Each Claude Code session, backend or frontend, starts from a scoped prompt stored here, so a
 session can be re-run or resumed from the repo alone.
 
 ## Naming
@@ -21,4 +21,4 @@ Milestone IDs come from `docs/implementation-plan.md` §7 (B0–B10) and §8 (F0
 
 - Prompts are versioned like code: change them by PR; never edit a prompt after its session ran — add a
   follow-up prompt instead.
-- Kick off a session with: "Read docs/agents/prompts/<file> and execute it. Start in plan mode."
+- Kick off a session with (frontend: `FRONTEND-KICKOFF-CC.md`): "Read docs/agents/prompts/<file> and execute it. Start in plan mode."

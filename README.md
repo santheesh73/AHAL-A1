@@ -33,13 +33,13 @@ with `API_SERVE_MOCKS=true` to serve the contract mocks instead.
 | `pnpm contracts:build` | Regenerate `openapi.yaml` and generated types, validate every mock |
 | `pnpm depcruise` | Architecture rules (pure core, LLM isolation, contract leaf) |
 | `pnpm calibration:test` | pytest + ruff for `backend/calibration` |
-| `pnpm fe:dev` | Frontend on mocks (once Antigravity scaffolds it in F0) |
+| `pnpm fe:dev` | Frontend on mocks (once a Claude Code frontend session scaffolds it in F0) |
 
 ## Repo map
 
 | Folder | Owner | Contents |
 | --- | --- | --- |
-| `frontend/` | Antigravity | React dashboard (`@ahal/web`, scaffolded in F0) |
+| `frontend/` | Claude Code (frontend sessions) | React dashboard (`@ahal/web`, scaffolded in F0) |
 | `backend/apps/` | Claude Code | `api` (Fastify), `worker` (BullMQ), `cli` (`ahal`) |
 | `backend/core/` | Claude Code | Pure engine: `parser`, `graph`, `impact`, `risk`, `fixtures/` |
 | `backend/adapters/` | Claude Code | `db`, `github`, `history`, `indexer`, `outcomes`, `llm` — the only I/O code |

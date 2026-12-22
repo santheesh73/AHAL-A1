@@ -1,4 +1,7 @@
-# AHAL frontend — Antigravity instructions
+# AHAL frontend — Claude Code (frontend sessions) instructions
+
+> frontend/CLAUDE.md and frontend/AGENTS.md hold the same text; change both together.
+> Session kickoff: docs/agents/prompts/FRONTEND-KICKOFF-CC.md.
 
 ## Scope
 Work only inside frontend/. Never edit shared/contracts, backend/ or any other folder.
@@ -24,6 +27,8 @@ Develop against MSW mocks from shared/contracts/mocks (VITE_API_MODE=mock) until
 ## Commands
 pnpm fe:dev
 pnpm --filter @ahal/web test | e2e | gen:api | lint | typecheck
+frontend/scripts/live-stack.sh, then pnpm --filter @ahal/web e2e:live   (F5: real API on the seeded mock world)
+pnpm --filter @ahal/web e2e:perf   (F6: spec §12 budgets on a throttled production build; PERF_API=live uses the live stack, PERF_CPU=2 a stress run)
 
 ## Done when
 Screen matches docs/frontend-spec.md, all mock states render, tests pass, axe reports no violations.
