@@ -18,6 +18,7 @@ import {
   llmTokensThisMonth,
   createDb,
   disableRepos,
+  forgetCommentId,
   installationIdFor,
   isSuspended,
   loadPrediction,
@@ -136,7 +137,9 @@ describe('GitHub App store against Postgres 16', () => {
       await tx.query('UPDATE pull_requests SET html_url = $2 WHERE id = $1', [PR.id, url]);
       expect(await pullRequestCommentUrl(tx, PR.id, REPO.fullName)).toBe(`${url}${link}`);
       await tx.query('UPDATE pull_requests SET html_url = NULL WHERE id = $1', [PR.id]);
-      await setCommentId(tx, PR.id, null);
+      await forgetCommentId(tx, PR.id, 5); // not the stored one: a newer comment is kept
+      expect(await commentIdOf(tx, PR.id)).toBe(9_007_199_254);
+      await forgetCommentId(tx, PR.id, 9_007_199_254);
       expect(await commentIdOf(tx, PR.id)).toBeNull();
       expect(await pullRequestCommentUrl(tx, PR.id, REPO.fullName)).toBeNull();
     });

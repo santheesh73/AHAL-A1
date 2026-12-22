@@ -20,6 +20,7 @@ import {
   activeWeights,
   analysisOf,
   commentIdOf,
+  forgetCommentId,
   computeMsThisMonth,
   addLlmTokens,
   llmTokensThisMonth,
@@ -575,23 +576,26 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
         comment = await withRedisLock(deps.redis, `ahal:lock:comment:${prId}`, async () => {
           if (!(await isLatest())) return 'none';
           const commentId = await withTenant(db, tenant, (tx) => commentIdOf(tx, prId));
-          const posted = await github.upsertComment({
-            installationId,
-            owner,
-            repo: name,
-            prNumber,
-            body: above ? renderComment(report, { dashboardUrl }) : renderNowLow(report),
-            commentId,
-            createIfMissing: above,
-          });
-          if (!posted) {
-            // Deleted on GitHub and not wanted again: E10 would link to a comment that is gone.
-            if (commentId !== null)
-              await withTenant(db, tenant, (tx) => setCommentId(tx, prId, null));
-            return 'none';
+          const upsert = (stored: number | null, createIfMissing: boolean) =>
+            github.upsertComment({
+              installationId,
+              owner,
+              repo: name,
+              prNumber,
+              body: above ? renderComment(report, { dashboardUrl }) : renderNowLow(report),
+              commentId: stored,
+              createIfMissing,
+            });
+          let posted = await upsert(commentId, above && commentId === null);
+          if (!posted && commentId !== null) {
+            // Deleted on GitHub. Forgotten before a new one is tried, so E10 never links to it if that fails.
+            await withTenant(db, tenant, (tx) => forgetCommentId(tx, prId, commentId));
+            if (above) posted = await upsert(null, true);
           }
-          if (posted.commentId !== commentId)
-            await withTenant(db, tenant, (tx) => setCommentId(tx, prId, posted.commentId));
+          if (!posted) return 'none';
+          const { commentId: current } = posted;
+          if (current !== commentId)
+            await withTenant(db, tenant, (tx) => setCommentId(tx, prId, current));
           return above ? 'created_or_updated' : 'now_low';
         });
       } catch (e) {

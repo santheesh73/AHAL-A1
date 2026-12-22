@@ -3887,6 +3887,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -3958,6 +3963,11 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:

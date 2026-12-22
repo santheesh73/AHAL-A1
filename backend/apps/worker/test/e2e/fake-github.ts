@@ -83,6 +83,8 @@ export interface FakeGitHub {
   calls: RecordedCall[];
   checkRuns: FakeCheckRun[];
   comments: FakeComment[];
+  /** New comments get 403, as on a locked conversation. */
+  refuseNewComments: boolean;
   /** PR heads served by `GET /repos/{o}/{r}/pulls/{n}` (default: open, unknown head → 404). */
   pulls: Map<number, { headSha: string; open: boolean }>;
   /** A comment written by a person (not the App), e.g. one that pastes AHAL's marker. */
@@ -152,6 +154,7 @@ export async function startFakeGitHub(options: {
   const calls: RecordedCall[] = [];
   const checkRuns: FakeCheckRun[] = [];
   const comments: FakeComment[] = [];
+  let refuseNewComments = false;
   const waiters: { sha: string; resolve: (c: FakeCheckRun) => void }[] = [];
   let nextId = 1000;
   let tokenSeq = 0;
@@ -282,6 +285,8 @@ export async function startFakeGitHub(options: {
         );
       }
       if (method === 'POST') {
+        if (refuseNewComments)
+          return void record(send(res, 403, { message: 'Conversation is locked' }));
         const c: FakeComment = {
           id: ++nextId,
           appId: Number(options.appId),
@@ -404,6 +409,12 @@ export async function startFakeGitHub(options: {
     calls,
     checkRuns,
     comments,
+    get refuseNewComments() {
+      return refuseNewComments;
+    },
+    set refuseNewComments(v) {
+      refuseNewComments = v;
+    },
     pulls,
     addUserComment(owner, repo, prNumber, body) {
       const c: FakeComment = {

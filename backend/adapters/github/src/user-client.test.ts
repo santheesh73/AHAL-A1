@@ -14,9 +14,10 @@ function client(handler: (url: string, init: RequestInit) => Response) {
     clientSecret: 'shh',
     oauthUrl: 'http://localhost:9/',
     apiUrl: 'http://localhost:9/api',
-    fetch: ((url: string, init: RequestInit) => {
+    now: () => NOW.getTime(),
+    fetch: (async (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return Promise.resolve(handler(url, init));
+      return await Promise.resolve().then(() => handler(url, init));
     }) as typeof fetch,
   });
   return { c, calls };
@@ -129,6 +130,34 @@ describe('GitHub user client', () => {
     const err = (await c.user('t').catch((e: unknown) => e)) as GitHubApiError;
     expect(err).toBeInstanceOf(GitHubApiError);
     expect(err.status).toBe(401);
+  });
+
+  it('says when a rate limit ends, and treats no answer as an outage', async () => {
+    const resetOf = async (status: number, headers: Record<string, string>) => {
+      const { c } = client(() => json(status, {}, headers));
+      const [api, oauth] = await Promise.all([
+        c.user('t').catch((e: unknown) => e),
+        c.exchangeCode('c', NOW).catch((e: unknown) => e),
+      ]);
+      expect((oauth as GitHubApiError).rateLimitReset).toBe((api as GitHubApiError).rateLimitReset);
+      return (api as GitHubApiError).rateLimitReset;
+    };
+    const s = NOW.getTime() / 1000;
+    const primary = { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(s + 900) };
+    expect(await resetOf(403, primary)).toBe(s + 900);
+    // Secondary limits: `Retry-After`, with quota left (or next to the primary limit's reset).
+    expect(await resetOf(403, { 'x-ratelimit-remaining': '42', 'retry-after': '60' })).toBe(s + 60);
+    expect(await resetOf(429, { ...primary, 'retry-after': '60' })).toBe(s + 60);
+    expect(await resetOf(403, { ...primary, 'x-ratelimit-reset': 'soon' })).toBeNull();
+    expect(await resetOf(403, {})).toBeNull();
+    expect(await resetOf(502, primary)).toBeNull();
+
+    const { c } = client(() => {
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    });
+    const down = await c.user('ghu_secret').catch((e: unknown) => e);
+    expect(down).toBeInstanceOf(GitHubApiError);
+    expect(down).toMatchObject({ status: 0, message: 'GitHub did not answer (ECONNREFUSED)' });
   });
 
   it('never sends the token to a pagination link on another origin', async () => {

@@ -17,7 +17,13 @@ import {
   type MockEnvelope,
   userIdOf,
 } from '@ahal/contracts';
-import { addRepos, registerInstallation, setCommentId, withTenant } from '@ahal/db';
+import {
+  addRepos,
+  forgetCommentId,
+  registerInstallation,
+  setCommentId,
+  withTenant,
+} from '@ahal/db';
 import { insertBacktest, MOCK_WORLD, mockBody, seedMockWorld } from '@ahal/db/mock-world';
 
 import { permissionKey } from '../src/auth/visibility.js';
@@ -242,7 +248,9 @@ describe('E01–E16 live against the mock world', () => {
     expect(conforms('E09', 'default', await get(`/repos/${STOREFRONT}/prs/482`))).toEqual(
       fixture('E09', 'default').body,
     );
-    expect((await get(`/repos/${STOREFRONT}/prs/9999`)).statusCode).toBe(404);
+    // Unknown, and beyond Postgres' integer (then bigint-safe) range.
+    for (const n of ['9999', '99999999999', String(Number.MAX_SAFE_INTEGER)])
+      expect((await get(`/repos/${STOREFRONT}/prs/${n}`)).statusCode, n).toBe(404);
   });
 
   // ── Predictions ───────────────────────────────────────────────────────
@@ -267,16 +275,17 @@ describe('E01–E16 live against the mock world', () => {
     const before = await get(url);
     expect(before.json()).toMatchObject({ commentUrl: null });
     const etag = before.headers.etag as string;
-    const setComment = (id: number | null) =>
-      withTenant(h.db, MOCK_WORLD.installation.id, (tx) => setCommentId(tx, low.prId, id));
-    await setComment(2_718_282_399);
+    const COMMENT = 2_718_282_399;
+    await withTenant(h.db, MOCK_WORLD.installation.id, (tx) => setCommentId(tx, low.prId, COMMENT));
     const after = await get(url, me, { 'if-none-match': etag });
     expect(after.statusCode).toBe(200);
     expect(after.json()).toEqual({
       ...low,
       commentUrl: `https://github.com/team-ragnarok/storefront/pull/${low.prNumber}#issuecomment-2718282399`,
     });
-    await setComment(null);
+    await withTenant(h.db, MOCK_WORLD.installation.id, (tx) =>
+      forgetCommentId(tx, low.prId, COMMENT),
+    );
     expect((await get(url, me, { 'if-none-match': etag })).statusCode).toBe(304);
   });
 

@@ -54,7 +54,7 @@ export const PredictionItemParamsSchema = z.strictObject({
 export const DismissalParamsSchema = z.strictObject({ dismissalId: DismissalIdSchema });
 
 // ── Query ──────────────────────────────────────────────────────────────────
-/** E01: returnTo must be a relative path on the web app (absolute URLs → 400 bad_request). */
+/** E01: returnTo must be a relative path on the web app (absolute URLs → /login?error=bad_request). */
 export const LoginQuerySchema = z.object({
   returnTo: z
     .string()

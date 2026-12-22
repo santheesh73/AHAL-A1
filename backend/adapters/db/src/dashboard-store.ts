@@ -302,7 +302,8 @@ export async function pullRequestByNumber(
   number: number,
 ): Promise<PullRequestSummary | null> {
   const { rows } = await tx.query<PrDbRow>(
-    `${PR_SELECT} WHERE pr.repo_id = $1 AND pr.number = $2`,
+    // bigint: a number beyond Postgres' integer range is an unknown PR, not an error.
+    `${PR_SELECT} WHERE pr.repo_id = $1 AND pr.number = $2::bigint`,
     [repo.id, number],
   );
   return rows[0] ? summaryOf(rows[0], repo.fullName) : null;

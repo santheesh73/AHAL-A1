@@ -55,15 +55,18 @@ export class HttpProblem extends Error {
   }
 }
 
-/** GitHub failed a call this request needs. When its rate limit is the cause, retrying before the reset is no use. */
+/**
+ * GitHub failed a call this request needs. When its rate limit is the cause, retrying before the reset is
+ * no use (GitHub's windows are an hour at most).
+ */
 export const githubUnavailable = (e: GitHubApiError, now: Date): HttpProblem =>
   new HttpProblem(
     'unavailable',
     'GitHub is unavailable; retry shortly.',
     {},
-    e.rateLimitReset === null
-      ? undefined
-      : Math.max(1, Math.ceil(e.rateLimitReset - now.getTime() / 1000)),
+    e.rateLimitReset !== null && Number.isFinite(e.rateLimitReset)
+      ? Math.min(3600, Math.max(1, Math.ceil(e.rateLimitReset - now.getTime() / 1000)))
+      : undefined,
   );
 
 export function problemBody(

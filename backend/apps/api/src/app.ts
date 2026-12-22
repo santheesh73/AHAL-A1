@@ -9,7 +9,7 @@ import { resolveRequestId, type Logger, type Metrics, createMetrics } from '@aha
 
 import { createAuth } from './auth/session.js';
 import { loadServedMocks } from './mocks.js';
-import { registerErrorHandling } from './plugins/errors.js';
+import { handleBadPath, registerErrorHandling } from './plugins/errors.js';
 import { registerSecurity } from './plugins/security.js';
 import { registerActionsRoutes, type ActionsDeps } from './routes/actions.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
@@ -61,6 +61,7 @@ export async function buildApp({
     // Trust exactly TRUST_PROXY reverse-proxy hops for request.ip (0 = none): keeps /metrics' private-network rule unspoofable.
     trustProxy: (_address: string, hop: number) => hop < config.TRUST_PROXY,
     return503OnClosing: true,
+    frameworkErrors: handleBadPath,
     forceCloseConnections: 'idle',
   });
   app.setValidatorCompiler(validatorCompiler);

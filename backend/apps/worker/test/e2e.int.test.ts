@@ -353,6 +353,18 @@ describe('GitHub App end to end (local)', () => {
     await rerun();
     const fresh = commentsOf(PR).find((c) => c.appId !== null)!;
     expect(await link()).toMatch(new RegExp(`#issuecomment-${fresh.id}$`));
+    // Deleted again, and GitHub refuses the new one (a locked conversation): no link to the deleted comment.
+    h.gh.comments.splice(h.gh.comments.indexOf(fresh), 1);
+    h.gh.refuseNewComments = true;
+    try {
+      await rerun();
+    } finally {
+      h.gh.refuseNewComments = false;
+    }
+    expect(await link()).toBeNull();
+    await rerun();
+    const last = commentsOf(PR).find((c) => c.appId !== null)!;
+    expect(await link()).toMatch(new RegExp(`#issuecomment-${last.id}$`));
   });
 
   it('Acknowledge works once, and only on an action_required check', async () => {

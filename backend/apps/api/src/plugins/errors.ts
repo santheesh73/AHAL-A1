@@ -1,6 +1,6 @@
 // Error and not-found handlers: everything leaves as problem+json, except failed sign-ins (E01/E02), which redirect to
 // the login page; stack traces never leak.
-import type { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   isResponseSerializationError,
@@ -79,6 +79,19 @@ function outcomeOf(error: FastifyError, request: FastifyRequest): Outcome {
   if (status >= 400 && status < 500) return { code: 'bad_request', detail: error.message };
   request.log.error({ err: error }, 'unhandled error');
   return INTERNAL;
+}
+
+/**
+ * Paths Fastify refuses before routing (a broken %-escape, a parameter over 100 characters): no resource has one, so
+ * they read like any unknown path.
+ */
+export function handleBadPath(
+  _error: FastifyError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): void {
+  reply.header('X-Request-Id', request.id);
+  void sendProblem(reply, NOT_FOUND.code, NOT_FOUND.detail);
 }
 
 export function registerErrorHandling(

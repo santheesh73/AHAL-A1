@@ -11,6 +11,8 @@ export interface GitHubUserClientOptions {
   /** REST base URL; default https://api.github.com. */
   apiUrl?: string;
   fetch?: typeof fetch;
+  /** Milliseconds, as Date.now. */
+  now?: () => number;
 }
 
 /** A user access token as GitHub returns it, with expiries as absolute times (null: the token does not expire). */
@@ -78,7 +80,31 @@ const after = (now: Date, seconds: unknown): Date | null =>
 export function createGitHubUserClient(options: GitHubUserClientOptions): GitHubUserClient {
   const oauthUrl = (options.oauthUrl ?? 'https://github.com').replace(/\/$/, '');
   const apiUrl = (options.apiUrl ?? 'https://api.github.com').replace(/\/$/, '');
-  const doFetch = options.fetch ?? fetch;
+  const now = options.now ?? Date.now;
+  /** No answer at all (DNS, refused connection, reset) is a GitHub outage too: status 0. */
+  const doFetch = async (url: string, init: RequestInit): Promise<Response> => {
+    try {
+      return await (options.fetch ?? fetch)(url, init);
+    } catch (e) {
+      const cause = (e as { cause?: { code?: unknown } }).cause?.code;
+      throw new GitHubApiError(
+        `GitHub did not answer (${typeof cause === 'string' ? cause : 'network error'})`,
+        0,
+        null,
+      );
+    }
+  };
+  /** Unix seconds when GitHub's rate limit ends: `Retry-After` (secondary limits) first, as GitHub documents. */
+  const rateLimitReset = (res: Response): number | null => {
+    if (res.status !== 403 && res.status !== 429) return null;
+    const seconds = (name: string) => {
+      const value = res.headers.get(name);
+      return value !== null && /^\d+$/.test(value) ? Number(value) : null;
+    };
+    const retryAfter = seconds('retry-after');
+    if (retryAfter !== null) return Math.floor(now() / 1000) + retryAfter;
+    return seconds('x-ratelimit-remaining') === 0 ? seconds('x-ratelimit-reset') : null;
+  };
 
   async function token(body: Record<string, string>, now: Date): Promise<UserTokens> {
     const res = await doFetch(`${oauthUrl}/login/oauth/access_token`, {
@@ -91,7 +117,11 @@ export function createGitHubUserClient(options: GitHubUserClientOptions): GitHub
       }),
     });
     if (!res.ok)
-      throw new GitHubApiError(`OAuth token request failed: ${res.status}`, res.status, null);
+      throw new GitHubApiError(
+        `OAuth token request failed: ${res.status}`,
+        res.status,
+        rateLimitReset(res),
+      );
     // GitHub answers 200 with an `error` field for a bad code or refresh token.
     const json = (await res.json()) as Record<string, unknown>;
     if (typeof json.error === 'string') throw new OAuthGrantError(json.error);
@@ -122,15 +152,11 @@ export function createGitHubUserClient(options: GitHubUserClientOptions): GitHub
       },
     });
     if (!res.ok) {
-      const reset =
-        res.headers.get('x-ratelimit-remaining') === '0'
-          ? res.headers.get('x-ratelimit-reset')
-          : null;
       const path = new URL(url, apiUrl).pathname;
       throw new GitHubApiError(
         `GitHub GET ${path} failed: ${res.status}`,
         res.status,
-        reset ? Number(reset) : null,
+        rateLimitReset(res),
       );
     }
     return { body: await res.json(), next: nextLink(res.headers.get('link')) };

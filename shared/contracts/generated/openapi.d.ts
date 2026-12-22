@@ -2667,6 +2667,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2722,6 +2724,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {

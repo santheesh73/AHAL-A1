@@ -101,7 +101,7 @@ All errors follow RFC 9457 (Problem Details).
 | 429 | `rate_limited` | Rate limit exceeded; see `Retry-After` |
 | 500 | `internal` | Unexpected server error |
 | 501 | `not_implemented` | Temporary; returned by routes not yet implemented (until their milestone). `detail` names the milestone, e.g. `Planned for milestone B7`. |
-| 503 | `unavailable` | Dependency down or maintenance. Always sent with `Retry-After` (seconds); while GitHub rate-limits AHAL, the time until that limit resets |
+| 503 | `unavailable` | Dependency down or maintenance. Sent with `Retry-After` (seconds); while GitHub rate-limits AHAL, the time until that limit resets |
 
 The web app must show `detail` to users only for `4xx` responses; for `5xx`, it shows a generic message with the `requestId`.
 
@@ -332,7 +332,7 @@ Called by GitHub. Exchanges `code`, creates or updates the user, sets `ahal_sess
 **Responses**
 - `302` → `Location: {WEB_ORIGIN}{returnTo}`
 - `302` → `Location: {WEB_ORIGIN}/login?error=access_denied` if the user cancelled on GitHub
-- `302` → `Location: {WEB_ORIGIN}/login?error=<code>` on any other failure: `invalid_oauth_state` (state missing or mismatched), `bad_request` (GitHub refused the login, or bad query parameters), `unavailable` (GitHub is down), `rate_limited` or `internal`
+- `302` → `Location: {WEB_ORIGIN}/login?error=<code>` on any other failure: `invalid_oauth_state` (state missing or mismatched), `bad_request` (GitHub refused the login, or bad query parameters), `unavailable` (GitHub is down or rate-limits AHAL), `rate_limited` or `internal`
 
 ### E03 · `POST /auth/logout`
 
@@ -529,7 +529,7 @@ While `backfill.status` is not `completed`, counts may be partial; the UI shows 
 
 ### E10 · `GET /predictions/{predictionId}`
 
-The full report. This is what the PR comment summarises; the prediction page renders it in full. Predictions are **immutable**: the same ID always returns the same report, except `items[].dismissed`, which reflects the caller's own dismissals, and `commentUrl`, which is set once the PR comment is posted (shortly after the report is ready). The `ETag` therefore changes after the caller's E12 or E13 and when the comment appears; revalidate with `If-None-Match` (`304` while nothing changed).
+The full report. This is what the PR comment summarises; the prediction page renders it in full. Predictions are **immutable**: the same ID always returns the same report, except `items[].dismissed`, which reflects the caller's own dismissals, and `commentUrl`, which is set once the PR comment is posted (shortly after the report is ready). The `ETag` therefore changes after the caller's E12 or E13 and when the comment link changes; revalidate with `If-None-Match` (`304` while nothing changed).
 
 **200** `PredictionReport`
 

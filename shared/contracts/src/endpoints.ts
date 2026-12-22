@@ -504,9 +504,12 @@ export const endpoints = [
         'bad_request — missing X-GitHub-Event / X-GitHub-Delivery or a body that is not JSON',
       ),
       401: problem('invalid_signature'),
-      503: problem(
-        "unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand",
-      ),
+      503: {
+        ...problem(
+          "unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand",
+        ),
+        headers: RETRY_AFTER,
+      },
     },
     mockStates: [],
     milestone: 'B6',
@@ -540,6 +543,7 @@ export const endpoints = [
       503: json(
         'A dependency is down; the failing check is marked "fail".',
         ReadinessResponseSchema,
+        RETRY_AFTER,
       ),
     },
     mockStates: [],

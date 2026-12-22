@@ -67,6 +67,15 @@ describe('problem+json error handling', () => {
     }
   });
 
+  it('answers a path no ID can have (broken escape, over-long) with the same problem', async () => {
+    for (const id of ['%zz', `repo_${'0'.repeat(200)}`]) {
+      const res = await app.inject({ method: 'GET', url: `/api/v1/repos/${id}` });
+      expect(res.statusCode, id).toBe(404);
+      expect(ProblemDetailsSchema.parse(res.json())).toMatchObject({ code: 'not_found' });
+      expect(res.headers['x-request-id']).toBeDefined();
+    }
+  });
+
   it('sends a failed sign-in back to the login page with our code only (Contract.md §6)', async () => {
     for (const [url, code] of [
       ['/api/v1/auth/github/login?returnTo=https://evil.example', 'bad_request'],
