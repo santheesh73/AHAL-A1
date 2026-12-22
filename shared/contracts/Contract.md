@@ -1,6 +1,6 @@
 # AHAL AI — API Contract (v1)
 
-> **Status:** Draft v1.6.0 · 2026-12-19
+> **Status:** Draft v1.6.1 · 2026-12-22
 > **Location:** `shared/contracts/Contract.md`
 > **Owner:** Claude Code (`backend/`). **Consumer:** Antigravity (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.
@@ -43,7 +43,7 @@
 | Pagination | Cursor-based. Query `cursor` (opaque) and `limit` (default `25`, max `100`). Response `{ "data": [...], "nextCursor": string \| null }`. |
 | Request ID | Every response carries `X-Request-Id`. Clients may send their own `X-Request-Id` (UUID) to correlate logs. |
 | Caching | `GET` responses send `ETag` and `Cache-Control: private, no-cache`; clients may send `If-None-Match` and receive `304` with no body. Responses depend on the caller (permissions, dismissals), so they are never shared between sessions. |
-| Rate limits | 600 requests/min per user session. Headers `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`. Exceeding returns `429`. |
+| Rate limits | 600 requests/min per user session. Tighter: each `POST`, `PATCH` and `DELETE` endpoint 60/min per session, and each sign-in endpoint (E01, E02) 20/min per IP. Headers `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`. Exceeding returns `429`. |
 | CORS | Allowed origin is the web app origin only; `credentials: include` is required. |
 | Versioning | Path-versioned (`/api/v1`). Additive changes (new optional fields, new endpoints, new enum values marked in the changelog) are non-breaking. Clients must ignore unknown fields. |
 
@@ -56,7 +56,7 @@
 | Item | Value |
 | --- | --- |
 | Session cookie | `ahal_session` · `HttpOnly` · `Secure` · `SameSite=Lax` · 14-day sliding expiry |
-| CSRF | Every `POST`, `PATCH` and `DELETE` must send header `X-CSRF-Token` equal to `csrfToken` from `GET /me`. Missing or wrong → `403 csrf_failed`. |
+| CSRF | Every `POST`, `PATCH` and `DELETE` must send header `X-CSRF-Token` equal to `csrfToken` from `GET /me`. Missing or wrong → `403 csrf_failed`. So does an `Origin` header that is not the web app's origin (browsers send it by themselves). |
 | Authorisation | A user can see a repo only if the AHAL App is installed on it **and** the user has at least read access to it on GitHub. Permissions are cached for 5 minutes. |
 | Admin actions | `PATCH /repos/{repoId}/settings` requires GitHub `admin` or `maintain` permission on the repo. |
 | Unauthenticated | Every endpoint except `/auth/*` and the system endpoints returns `401 unauthenticated` without a valid session. A session also ends (→ `401`) when the user revokes the App's authorisation on GitHub or GitHub refuses to refresh the user's token. |
@@ -1086,3 +1086,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.5 | 2026-12-09 | Wording only, no schema change: `tests.estMinutesSaved` (E10) and E07 `ciMinutesSaved` are now populated from ingested CI test durations (B8) and their null rules are documented |
 | 1.5.1 | 2026-12-19 | Documentation only, no schema or meaning change: E01–E16 and S01–S04 re-verified live (local) by the API-contract walkthrough (`docs/progress/API-CONTRACT.md`); local sign-in can also use `SEED_USER_GITHUB_LOGIN` (dev only, §15) |
 | 1.6.0 | 2026-12-19 | Additive: S05 `POST /actions/coverage` and S06 `GET /actions/selected-tests` for AHAL's GitHub Actions (B11), authenticated by GitHub Actions OIDC (§2); ID prefix `cov_`. No new error code: over-cap bodies use `bad_request` and `validation_failed`, so the shared error `code` enum is unchanged. No change to E01–E16 or S01–S04 |
+| 1.6.1 | 2026-12-22 | Wording only, no schema change: tighter rate limits on writes and sign-in (§1), and a write whose `Origin` is not the web app's gets the existing `403 csrf_failed` (§2) |
