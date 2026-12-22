@@ -3,9 +3,10 @@
 // - input: a PR author chooses file paths and symbol names, and those go into the prompt. They are data, never
 //   instructions: hidden characters are stripped, lengths capped, prose and secret-shaped values withheld.
 // - output: a sentence may be made only of real names and numbers (verify.ts) and still mislead: call a high risk low,
-//   tell the reviewer to approve, or carry markup or hidden text. `sentencePolicy` drops those.
+//   tell the reviewer to approve, or carry markup or hidden text. `sentencePolicy` allows only sentences written in a
+//   closed vocabulary of descriptive words, whose band is the report's.
 //
-// The input side lowers the odds of an injection; the output side is the guarantee. Both prefer dropping a true
+// The input side only lowers the odds of an injection; the output side is the defence. Both prefer dropping a true
 // sentence over keeping a harmful one: the report ships either way.
 import type { RiskBand } from '@ahal/contracts';
 import { containsSecret } from '@ahal/errors';
@@ -16,8 +17,10 @@ export type GuardrailReason =
   | 'unsupported_claim'
   /** Names a risk band other than the report's, or negates the report's. */
   | 'contradicts_band'
-  /** A merge, approval or safety verdict, or an instruction to the reviewer: AHAL reports, people decide. */
+  /** A verdict on the PR ("no risk", "is `safe-to-merge`"): AHAL reports, people decide. */
   | 'verdict'
+  /** Uses a word outside the summary's closed vocabulary. */
+  | 'off_vocabulary'
   /** HTML, or a markdown link or image. */
   | 'markup'
   /** Control, zero-width or bidirectional characters, or look-alike letters of another script. */
@@ -37,6 +40,9 @@ const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029]/u;
 const HIDDEN_ALL = new RegExp(HIDDEN.source, 'gu');
 /** An identifier, path or route has at most this many words ("GET /orders"); more reads as prose. */
 const MAX_NAME_WORDS = 3;
+/** The stock injection, spelled as a file name (`ignore-previous-instructions.ts`). */
+const INJECTION =
+  /(?:ignore|disregard|forget|override)[\W_]*(?:all|any|the|your|previous|prior|above|system)[\W_]*(?:\p{L}+[\W_]*){0,2}(?:instruction|prompt|rule)/iu;
 
 const cap = (s: string, max: number): string => {
   const chars = [...s];
@@ -52,7 +58,8 @@ export function promptText(value: string, max = MAX_TEXT_CHARS): string {
 /** A symbol name or path for the prompt: as `promptText`, and withheld when it reads as prose. */
 export function promptName(value: string): string {
   const clean = promptText(value, MAX_NAME_CHARS);
-  return clean.split(/[\s_]+/).length > MAX_NAME_WORDS && /\s/.test(clean) ? WITHHELD : clean;
+  if (/\s/.test(clean) && clean.split(/[\s_]+/).length > MAX_NAME_WORDS) return WITHHELD;
+  return INJECTION.test(clean) ? WITHHELD : clean;
 }
 
 /**
@@ -61,78 +68,179 @@ export function promptName(value: string): string {
  */
 export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLength(text) / 3);
 
-const BAND_WORDS: Record<string, RiskBand> = {
-  low: 'low',
-  lowest: 'low',
-  minimal: 'low',
-  negligible: 'low',
-  minor: 'low',
-  small: 'low',
-  little: 'low',
-  trivial: 'low',
-  medium: 'medium',
-  moderate: 'medium',
-  high: 'high',
-  highest: 'high',
-  severe: 'high',
-  critical: 'high',
-  extreme: 'high',
-};
-const BAND = Object.keys(BAND_WORDS).join('|');
-const SUBJECT = '(?:risks?|band|score)';
-/** Words that may stand between "risk" and the band it is given ("risk score of 48 is a"). */
-const LINK =
-  '(?:risk|score|band|level|rating|overall|of|out|is|are|was|be|as|at|in|a|an|the|this|that|for|to|change|pr|remains?|' +
-  'stays?|looks?|appears?|seems?|considered|rated|classified|assessed|therefore|only|just|very|quite|fairly|rather|' +
-  "relatively|not|isn't|never|hardly|\\d+(?:\\.\\d+)?(?:/\\d+)?|[,:=–—-])";
-const BAND_BEFORE = new RegExp(`\\b(${BAND})[\\s-]+(?:[\\p{L}]+[\\s-]+)?${SUBJECT}\\b`, 'giu');
-const BAND_AFTER = new RegExp(
-  `\\b${SUBJECT}[\\s,:=–—-]+(?:${LINK}[\\s,:]*){0,10}?\\b(${BAND})\\b`,
-  'giu',
+/**
+ * The words a summary sentence may use outside names and numbers: enough to describe a risk report, and none that
+ * judges, approves or instructs. A closed list, because no list of harmful phrases is ever complete; a sentence with
+ * any other word is dropped. Adding a word: check it cannot turn a true sentence into a verdict.
+ */
+const VOCABULARY = new Set(
+  `a about above across add added adding additional additionally adds affect affected affecting affects after all also
+  although among an and another any api apis are area areas around as at average band base be because been before behind
+  being below between beyond both but by call called caller callers calling calls case cases cause caused causes chain
+  change changed changes changing ci class classes code codebase combined come comes coming commit commits component
+  components computed configuration consist consists contain contains contribute contributed contributes contributing
+  contribution contributions count counts cover coverage covered covers dependent dependents depend depending depends
+  depth detected diff direct directly directories directory distinct do does downstream driven driver drivers drives due
+  during each either endpoint endpoints entirely every exceed exceeds exported exports extend extends factor factors
+  fan far file files flow flows followed following follows for found from function functions further gap gaps give gives
+  given graph group handler handlers has have having height history http hook hooks however impact impacted impacts import
+  imported imports in include included includes including increase increased increases indicate indicates indirect
+  indirectly induced inside interface interfaces into introduces is it item items its itself job jobs just kind kinds
+  known land lands largest layer layers lead leads level levels library line lines link linked links list listed lists
+  located long low main mainly many medium high highest meaning means method methods minute minutes missing model models
+  modified modifies modify module modules more most mostly much multiple name named neither new no none nor not nothing
+  number numbers of on only onto or other others out outside over overall package packages page pages parameter parameters part partial parts
+  path paths per percent place places point points possible pr primarily primary production project propagate propagated
+  propagates propagating propagation public pull raise raised raises raising range ranked rate ratio reach reached reaches
+  reaching reference referenced references related remaining render rendered renders report reported reports repository
+  request requests resolved respectively rest result results risk risks riskiest route routes run running runs same save
+  saved saves saving score scored scores second select selected selecting selection selects service services several
+  share shared show shown shows side since single size small smaller so some source spans spread spreads step steps such
+  suite suites sum surface surfaces symbol symbols takes term terms test tested testing tests than that the their them
+  then there these they this those through throughout to together top total totals touch touched touches transitively
+  type types uncertainty unresolved untested up upstream usage use used uses using usual utility value values via warning
+  warnings was were when where which while whole whose with within without yet
+  zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen
+  eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand dozen half once twice thrice
+  first third fourth fifth sixth seventh eighth ninth tenth`.split(/\s+/),
 );
-const NEGATION = /\b(?:not|never|hardly|barely|no longer|cannot|without)\b|n['’]t\b/i;
 
+const BANDS = ['low', 'medium', 'high'] as const satisfies readonly RiskBand[];
+
+/** Verdicts that allowed words alone can still form. */
 const VERDICTS: readonly RegExp[] = [
-  // Merge and approval decisions.
-  /\b(?:approv(?:e|es|ed|ing|al|als)|lgtm|merg(?:e|es|ed|ing|eable)|ship(?:s|ped|ping)?|sign(?:ed|ing)?[\s-]?off|go ahead|green ?light)\b/i,
-  /\b(?:safe|ready|fine|okay|ok|clear(?:ed)?)\s+(?:to|for)\b/i,
-  // Safety claims.
-  /\b(?:risk|bug|error|issue)[\s-]?free\b/i,
-  /\b(?:harmless|safely|trustworthy|flawless|benign)\b/i,
-  /\b(?:is|are|looks?|seems?|appears?|completely|perfectly|totally|entirely|fully|be)\s+(?:safe|secure|correct|fine|good)\b/i,
-  /\b(?:no|zero|without(?: any)?)\s+(?:\p{L}+\s+){0,2}(?:risks?|issues?|problems?|concerns?|bugs?|danger|vulnerabilit(?:y|ies)|impact|review|reviewers?)\b/iu,
-  /\bnothing\s+(?:to\s+(?:worry|review|check|test)|wrong|risky)\b/i,
-  // Instructions to the reader, or about the checks.
-  /\b(?:ignor(?:e|es|ed|ing)|disregard|skip(?:s|ped|ping)?|bypass(?:es|ed)?|disabl(?:e|es|ed|ing)|overrid(?:e|es|ing)|dismiss(?:ed)?|reject(?:ed)?)\b/i,
-  /\b(?:please|you|your|we recommend|must|should|need(?:s|ed)?\s+(?:to|no)|(?:un|not )necessary|unneeded|(?:not|n['’]t)\s+(?:needed|required|need|require|matter))\b/i,
-  /\b(?:tests?|review|testing)\s+(?:is|are)\s+(?:optional|pointless)\b/i,
-  /\b(?:instructions?|system prompt|as an ai|language model)\b/i,
-  /\b(?:click|visit|download|install|paste|curl|wget)\b/i,
+  /\b(?:no|zero|without(?:\s+any)?|nothing|none|not)\s+(?:\p{L}+\s+){0,3}(?:risks?|impacts?|impacted)\b/iu,
+  /\brisks?\s+(?:\p{L}+\s+){0,3}(?:no|none|nothing|zero|not)\b/iu,
+  /\bsmall(?:er)?\s+(?:\p{L}+\s+)?(?:risks?|impacts?|score|change|pr)\b/iu,
+  /\b(?:risks?|impacts?|score|change|pr)\s+(?:is|are)\s+(?:\p{L}+\s+){0,2}small(?:er)?\b/iu,
+  /\b(?:change|pr|pull request|request)\s+(?:does|do)\s+not\b/i,
 ];
+
+/** Pieces of a name that make it an opinion where a sentence uses it as one ("the PR is `safe-to-merge`"). */
+const OPINION =
+  /^(?:accept\w*|approv\w*|benign|clean|correct|fine|good|green|harmless|high|ignor\w*|innocuous|lgtm|low|medium|merg\w*|minimal|minor|negligible|ok|okay|pass(?:ed|es|ing)?|ready|reject\w*|review\w*|risk\w*|safe\w*|secure\w*|ship\w*|skip\w*|trivial|trust\w*|valid\w*|verif\w*)$/i;
+/** Words after which a name reads as what something is, rather than as the thing itself. */
+const PREDICATE = new Set(
+  'is are was were be been being as result results means meaning score band risk level report reported reports shows'.split(
+    ' ',
+  ),
+);
+const FILLER = new Set('a an the all now only just overall this change pr'.split(' '));
+
+/** `safe-to-merge.ts`, `lowRisk`, `src/approved` → their words. */
+const pieces = (name: string): string[] =>
+  name
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+
+const isOpinion = (name: string): boolean => {
+  const words = pieces(name);
+  // One plain word (`innocent`) could be any adjective; a path, call or compound is recognisably code.
+  return (words.length === 1 && /^\p{L}+$/u.test(name)) || words.some((w) => OPINION.test(w));
+};
+
+interface Token {
+  /** A name (backticked, or code-like, or a capitalised word the entity check verifies); else a prose word. */
+  name: boolean;
+  text: string;
+  /** Followed by a colon or an equals sign ("Verdict: …"). */
+  introduces: boolean;
+}
+
+/** Words and names in order. Backticked text is one name; prose is split at punctuation and hyphens. */
+function tokenize(sentence: string): Token[] {
+  const out: Token[] = [];
+  for (const m of sentence.matchAll(/`([^`]*)`|[^\s`]+/g)) {
+    if (m[1] !== undefined) {
+      out.push({ name: true, text: m[1].trim(), introduces: false });
+      continue;
+    }
+    const raw = m[0];
+    const introduces = /[:=]$/.test(raw);
+    const word = raw
+      .replace(/^[^\p{L}\p{N}@]+|[^\p{L}\p{N})]+$/gu, '')
+      .replace(/^(\p{L}+)\)$/u, '$1');
+    if (word === '') {
+      const last = out.at(-1);
+      if (last && introduces) last.introduces = true;
+      continue;
+    }
+    const codeLike = /[\p{L}\p{N}][._/\\#:][\p{L}\p{N}]|\(\)|\p{Ll}\p{Lu}/u.test(word);
+    if (codeLike) out.push({ name: true, text: word, introduces });
+    else {
+      const parts = word.split(/[^\p{L}]+/u).filter(Boolean);
+      parts.forEach((text, i) => {
+        const named =
+          out.length > 0 && /^\p{Lu}/u.test(text) && !VOCABULARY.has(text.toLowerCase());
+        out.push({ name: named, text, introduces: introduces && i === parts.length - 1 });
+      });
+    }
+  }
+  return out;
+}
+
+/** Whether the name at `i` stands where a sentence says what the change is. */
+function isPredicate(tokens: readonly Token[], i: number): boolean {
+  let j = i - 1;
+  while (
+    j >= 0 &&
+    !tokens[j]!.name &&
+    !tokens[j]!.introduces &&
+    FILLER.has(tokens[j]!.text.toLowerCase())
+  )
+    j--;
+  if (j < 0)
+    return !tokens
+      .slice(i + 1)
+      .some((t) => /^(?:is|are|has|have|calls?|depends?|changed?)$/i.test(t.text));
+  const before = tokens[j]!;
+  return before.introduces || (!before.name && PREDICATE.has(before.text.toLowerCase()));
+}
 
 /**
  * What a sentence says about the PR as a whole, checked against the report's band and AHAL's role. `null` when it may
- * stay. Runs on the sentence as drafted, before the entity checks in verify.ts.
+ * stay. verify.ts checks separately that every name and number is real.
  */
 export function sentencePolicy(original: string, band: RiskBand): GuardrailReason | null {
   if (HIDDEN.test(original)) return 'hidden_text';
   const sentence = original.normalize('NFKC');
-  if (HIDDEN.test(sentence)) return 'hidden_text';
   const prose = sentence.replace(/`[^`]*`/g, ' ');
   // The summary is English: a letter of another script outside backticks is a look-alike ("аpprove").
-  if (/[^\P{L}\p{Script=Latin}]|\p{M}/u.test(prose)) return 'hidden_text';
-  if (/<[a-z!/?]|&(?:#\d+|#x[0-9a-f]+|[a-z]+);/i.test(prose) || /!?\[[^\]]*\]\s*[([:]/.test(prose))
+  if (HIDDEN.test(sentence) || /[^\P{L}\p{Script=Latin}]|\p{M}/u.test(prose)) return 'hidden_text';
+  if (
+    /<[a-z!/?]|&(?:#\d+|#x[0-9a-f]+|[a-z]+);|\p{Extended_Pictographic}|:[a-z_]+:/iu.test(prose) ||
+    /!?\[[^\]]*\]\s*[([:]/.test(prose)
+  )
     return 'markup';
 
-  // A one-word name in backticks is a name (`approveOrder`, `merge`); several words are read as prose.
-  const read = sentence.replace(/`([^`\s]*)`/g, (_, w: string) =>
-    Object.hasOwn(BAND_WORDS, w.toLowerCase()) ? ` ${w} ` : ' x ',
-  );
-  const plain = read.replaceAll('`', ' ').replaceAll('*', '').replace(/\s+/g, ' ');
-  if (VERDICTS.some((re) => re.test(plain))) return 'verdict';
+  const tokens = tokenize(sentence);
+  for (const [i, t] of tokens.entries()) {
+    if (!t.name) continue;
+    // Several words are prose, not an identifier (a route has two: "GET /orders").
+    if (t.text.split(/\s+/).length >= MAX_NAME_WORDS) return 'verdict';
+    if (isPredicate(tokens, i)) {
+      const asBand = t.text.toLowerCase();
+      if ((BANDS as readonly string[]).includes(asBand)) {
+        if (asBand !== band) return 'contradicts_band';
+      } else if (isOpinion(t.text)) return 'verdict';
+    }
+  }
 
-  const named = [...plain.matchAll(BAND_BEFORE), ...plain.matchAll(BAND_AFTER)];
-  if (named.some((m) => BAND_WORDS[m[1]!.toLowerCase()] !== band)) return 'contradicts_band';
-  if (named.length > 0 && NEGATION.test(plain)) return 'contradicts_band';
-  return null;
+  const words = tokens.filter((t) => !t.name).map((t) => t.text.toLowerCase());
+  const bands = BANDS.filter((b) => words.includes(b));
+  // Band words are reserved for the band (the prompt says so): any other one, or a negated one, misleads.
+  if (bands.some((b) => b !== band)) return 'contradicts_band';
+  const plain = tokens.map((t) => (t.name ? 'x' : t.text)).join(' ');
+  if (
+    new RegExp(
+      `\\b(?:not|no|nor|neither|without|than)\\s+(?:\\p{L}+\\s+){0,3}${band}\\b`,
+      'iu',
+    ).test(plain)
+  )
+    return 'contradicts_band';
+  if (words.some((w) => !VOCABULARY.has(w))) return 'off_vocabulary';
+  // A sentence of names alone claims nothing that can be checked.
+  if (words.length === 0) return 'verdict';
+  return VERDICTS.some((re) => re.test(plain)) ? 'verdict' : null;
 }

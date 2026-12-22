@@ -1,7 +1,7 @@
 // The Groq provider (B10, ADR 0020): Groq's OpenAI-compatible chat completions endpoint over plain HTTPS. No SDK and
 // no new dependency. The key is sent only in the Authorization header and never appears in errors or logs (they
 // name the status, not the request).
-import type { LlmProvider, LlmRequest, LlmResponse } from './types.js';
+import { LlmCallError, type LlmProvider, type LlmRequest, type LlmResponse } from './types.js';
 
 export interface GroqOptions {
   apiKey: string;
@@ -12,13 +12,14 @@ export interface GroqOptions {
   fetch?: typeof fetch;
 }
 
-export class GroqError extends Error {
+export class GroqError extends LlmCallError {
   override readonly name = 'GroqError';
   constructor(
     message: string,
     readonly status: number | null,
+    charge: LlmCallError['charge'] = 'prompt',
   ) {
-    super(message);
+    super(message, charge);
   }
 }
 
@@ -85,12 +86,16 @@ export function groqProvider(options: GroqOptions): LlmProvider {
       if (!res.ok) {
         await res.body?.cancel().catch(() => undefined);
         // 429 (rate limit) and 5xx count as provider failures for the breaker, like any non-2xx.
-        throw new GroqError(`groq: HTTP ${res.status}`, res.status);
+        throw new GroqError(
+          `groq: HTTP ${res.status}`,
+          res.status,
+          res.status < 500 ? 'none' : 'prompt',
+        );
       }
       const raw = await readCapped(res, MAX_RESPONSE_BYTES).catch(() => {
-        throw new GroqError('groq: response was cut off', res.status);
+        throw new GroqError('groq: response was cut off', res.status, 'full');
       });
-      if (raw === null) throw new GroqError('groq: response too large', res.status);
+      if (raw === null) throw new GroqError('groq: response too large', res.status, 'full');
       let body: ChatCompletion;
       try {
         body = JSON.parse(raw) as ChatCompletion;
@@ -98,8 +103,15 @@ export function groqProvider(options: GroqOptions): LlmProvider {
         throw new GroqError('groq: response is not JSON', res.status);
       }
       const content = body.choices?.[0]?.message?.content;
-      if (typeof content !== 'string' || content.trim() === '')
-        throw new GroqError('groq: response has no message content', res.status);
+      if (typeof content !== 'string' || content.trim() === '') {
+        // A model can spend its whole output on reasoning and answer nothing: that is still billed.
+        const spent = tokens(body.usage?.prompt_tokens) + tokens(body.usage?.completion_tokens);
+        throw new GroqError(
+          'groq: response has no message content',
+          res.status,
+          spent > 0 ? { tokens: spent } : 'prompt',
+        );
+      }
       return {
         text: content,
         inputTokens: tokens(body.usage?.prompt_tokens),

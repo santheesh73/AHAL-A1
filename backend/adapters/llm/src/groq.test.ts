@@ -85,6 +85,23 @@ describe('groqProvider', () => {
     await expect(provider().complete(request)).rejects.toThrow(/no message content/);
   });
 
+  it('knows what a failed call cost', async () => {
+    const budget = { enabled: true, tokensPerMonth: 10_000, tokensThisMonth: 0 };
+    const cost = async () =>
+      (await createLlmGate({ provider: provider() }).summarize(request, budget)).tokens;
+    handler = json(401, {});
+    expect(await cost()).toBe(0);
+    handler = json(503, {});
+    expect(await cost()).toBe(5);
+    handler = json(200, {
+      choices: [{ message: { content: '' } }],
+      usage: { prompt_tokens: 900, completion_tokens: 400 },
+    });
+    expect(await cost()).toBe(1300);
+    handler = json(200, 'x'.repeat(MAX_RESPONSE_BYTES));
+    expect(await cost()).toBe(405);
+  });
+
   it('refuses a body over the size cap and a redirect', async () => {
     handler = json(200, { choices: [{ message: { content: 'x'.repeat(MAX_RESPONSE_BYTES) } }] });
     await expect(provider().complete(request)).rejects.toThrow(/too large/);
@@ -117,7 +134,7 @@ describe('groqProvider', () => {
       expect(await gate.summarize(request, budget, () => null)).toMatchObject({
         result: 'error',
         summary: null,
-        tokens: 5, // charged for its prompt: the provider may have processed it
+        tokens: 405, // prompt and full output: the provider may have produced both
       });
     expect(breaker.state).toBe('open');
     expect((await gate.summarize(request, budget)).result).toBe('provider_down');

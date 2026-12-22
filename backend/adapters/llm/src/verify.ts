@@ -13,8 +13,8 @@
 // - commit SHAs: a prefix of the base or head SHA; URLs, @mentions and #123 references: never (the summary is
 //   rendered into the PR comment, where they would link or notify).
 //
-// Before that, guardrails.ts drops sentences that contradict the risk band, give a verdict or an instruction, or carry
-// markup or hidden text (ADR 0022). What remains unchecked is a claim about a real entity ("has no tests" when it has
+// Then guardrails.ts drops sentences that contradict the risk band, use a word outside a closed descriptive vocabulary,
+// or carry markup or hidden text (ADR 0022). What remains unchecked is a claim about a real entity ("has no tests" when it has
 // one): the prompt carries the facts and the sentence count is capped (ADR 0020).
 import type {
   GraphResponse,
@@ -65,7 +65,7 @@ const STARTERS = new Set(
     'The This That These Those It Its A An Most Some All Both Each Every No None Only Also However Because Since ' +
     'While With Without In On At For From To Of By If When Here There We You Overall Risk Impact Change Changes ' +
     'Changed Test Tests Testing Selecting Running Score Depth History Uncertainty Size Public Fan Callers Nothing ' +
-    'One Two Three Several Many Few Half First Second Third Together Otherwise Note'
+    'One Two Three Several Many Few Half First Second Third Together Otherwise Note Low Medium High Pull Selected Additionally Most These Every'
   ).split(' '),
 );
 
@@ -340,10 +340,10 @@ function refuse(
     return { reason: 'more than three sentences', kind: 'extra_sentence' };
   if (sentence.length > MAX_SENTENCE_CHARS)
     return { reason: 'sentence too long', kind: 'too_long' };
-  const policy = sentencePolicy(sentence, report.risk.band);
-  if (policy) return { reason: `policy: ${policy}`, kind: policy };
   const reason = unsupportedClaim(sentence, allowed);
-  return reason ? { reason, kind: 'unsupported_claim' } : null;
+  if (reason) return { reason, kind: 'unsupported_claim' };
+  const policy = sentencePolicy(sentence, report.risk.band);
+  return policy ? { reason: `policy: ${policy}`, kind: policy } : null;
 }
 
 /**
