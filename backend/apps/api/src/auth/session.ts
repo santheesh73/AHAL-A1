@@ -56,6 +56,8 @@ export interface AuthDeps {
   cache: PermissionCache;
   cipher: TokenCipher;
   now: () => Date;
+  /** The web app's origin: writes from another origin are refused, and OAuth redirects go to `{webOrigin}{returnTo}`. */
+  webOrigin: string;
   /**
    * Dev only (`SEED_USER_GITHUB_LOGIN`, refused in production): the user with this GitHub login (case-insensitive)
    * also sees this installation's repositories as admin, without GitHub confirming access.
@@ -82,7 +84,7 @@ export const sealTokens = (cipher: TokenCipher, t: UserTokens): StoredTokens => 
 export interface Auth {
   /** The request's session, or 401. Slides the expiry. */
   authenticate(request: FastifyRequest, reply: FastifyReply): Promise<AuthContext>;
-  /** `X-CSRF-Token` must equal the session's token (constant-time), else 403 csrf_failed. */
+  /** A write's `Origin`, when sent, must be the web app's, and `X-CSRF-Token` must equal the session's token (constant-time), else 403 csrf_failed. */
   requireCsrf(request: FastifyRequest, ctx: AuthContext): void;
   /** The session cookie's ID hash, if the cookie is present and correctly signed. */
   sessionHash(request: FastifyRequest): string | null;
@@ -222,6 +224,10 @@ export function createAuth(deps: AuthDeps): Auth {
     },
 
     requireCsrf(request, ctx) {
+      // Browsers send Origin on every cross-origin write; `null` (sandboxed frames) is foreign too.
+      const origin = request.headers.origin;
+      if (origin !== undefined && origin !== deps.webOrigin)
+        throw new HttpProblem('csrf_failed', 'Request from an origin that is not allowed.');
       const header = request.headers['x-csrf-token'];
       const token = Array.isArray(header) ? header[0] : header;
       if (!token || !safeEqual(token, ctx.session.csrfToken))

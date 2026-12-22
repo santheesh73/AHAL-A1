@@ -13,6 +13,9 @@ import { HttpProblem } from '../problem.js';
 
 export const SESSION_COOKIE = 'ahal_session';
 export const RATE_LIMIT_PER_MINUTE = 600;
+/** Tighter per-route limits (ADR 0022): sign-in per IP (each callback costs GitHub calls), writes per session. */
+export const LOGIN_RATE_LIMIT = { max: 20, timeWindow: '1 minute' } as const;
+export const WRITE_RATE_LIMIT = { max: 60, timeWindow: '1 minute' } as const;
 
 export async function registerSecurity(app: FastifyInstance, config: ApiConfig): Promise<void> {
   await app.register(cors, {
@@ -31,6 +34,10 @@ export async function registerSecurity(app: FastifyInstance, config: ApiConfig):
   });
   await app.register(cookie, { secret: config.SESSION_SECRET });
   await app.register(helmet, { global: true });
+  // Nothing is cached unless the route says so (dashboard GETs: `private, no-cache`, Contract.md §1).
+  app.addHook('onSend', async (_request, reply) => {
+    if (!reply.hasHeader('cache-control')) reply.header('Cache-Control', 'no-store');
+  });
   await app.register(rateLimit, {
     global: true,
     max: RATE_LIMIT_PER_MINUTE,

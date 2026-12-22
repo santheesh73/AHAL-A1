@@ -206,6 +206,38 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     ).toBe(401);
   });
 
+  it('refuses a write from another origin even with a valid CSRF token (ADR 0022)', async () => {
+    const s = await h.login('octocat');
+    const logout = (origin: string) =>
+      h.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/logout',
+        headers: { cookie: s.cookie, 'x-csrf-token': s.csrf, origin },
+      });
+    for (const origin of ['https://evil.example', 'null', 'http://localhost:5173.evil.example']) {
+      const res = await logout(origin);
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ code: 'csrf_failed' });
+    }
+    const ok = await logout('http://localhost:5173');
+    expect(ok.statusCode).toBe(204);
+    expect(ok.headers['cache-control']).toBe('no-store');
+  });
+
+  it('counts refused writes: the 61st in a minute is 429, reads go on', async () => {
+    const s = await h.login('octocat');
+    const headers = { cookie: s.cookie, 'x-csrf-token': 'wrong' };
+    const write = () => h.app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers });
+    for (let i = 0; i < 60; i++) expect((await write()).statusCode).toBe(403);
+    const res = await write();
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toMatchObject({ code: 'rate_limited' });
+    expect(res.headers['retry-after']).toBeDefined();
+    const me = await h.app.inject({ url: '/api/v1/me', headers: { cookie: s.cookie } });
+    expect(me.statusCode).toBe(200);
+    expect(me.headers['cache-control']).toBe('private, no-cache');
+  });
+
   it('slides the 14-day expiry (written at most hourly) and expires idle sessions', async () => {
     const s = await h.login('octocat');
     const me = () => h.app.inject({ url: '/api/v1/me', headers: { cookie: s.cookie } });
