@@ -41,6 +41,10 @@ export interface FakeGitHubOAuth {
   calls: string[];
   /** When set, the installation listings answer this status (a GitHub outage). */
   failListings: number | null;
+  /** With `failListings`: the failure is a rate limit that resets at this Unix time (seconds). */
+  rateLimitReset: number | null;
+  /** When set, GET /user answers this status. */
+  failUser: number | null;
   close(): Promise<void>;
 }
 
@@ -86,6 +90,8 @@ export async function startFakeGitHubOAuth(options: {
     tokenTtlS: 8 * 3600,
     calls: [],
     failListings: null,
+    rateLimitReset: null,
+    failUser: null,
     issueCode(login) {
       const code = token('code');
       codes.set(code, login);
@@ -162,6 +168,8 @@ export async function startFakeGitHubOAuth(options: {
 
       const user = userOf(req);
       if (!user) return send(res, 401, { message: 'Bad credentials' });
+      if (url.pathname === '/user' && fake.failUser !== null)
+        return send(res, fake.failUser, { message: 'Server Error' });
       if (url.pathname === '/user')
         return send(res, 200, {
           id: user.id,
@@ -173,7 +181,17 @@ export async function startFakeGitHubOAuth(options: {
         i.repos.some((r) => r.access[user.login] !== undefined),
       );
       if (fake.failListings !== null && url.pathname.startsWith('/user/installations'))
-        return send(res, fake.failListings, { message: 'Server Error' });
+        return send(
+          res,
+          fake.failListings,
+          { message: 'Server Error' },
+          fake.rateLimitReset === null
+            ? {}
+            : {
+                'x-ratelimit-remaining': '0',
+                'x-ratelimit-reset': String(fake.rateLimitReset),
+              },
+        );
       if (url.pathname === '/user/installations')
         return send(res, 200, {
           total_count: visible.length,

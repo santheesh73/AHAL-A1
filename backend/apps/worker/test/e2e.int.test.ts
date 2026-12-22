@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pullRequestIdOf } from '@ahal/contracts';
-import { activeWeights, publishCalibration, withTenant } from '@ahal/db';
+import { activeWeights, publishCalibration, pullRequestCommentUrl, withTenant } from '@ahal/db';
 import { createLlmGate, estimateTokens } from '@ahal/llm';
 import { createDeadLetterQueue, DeadLetterSchema } from '@ahal/queues';
 
@@ -317,6 +317,54 @@ describe('GitHub App end to end (local)', () => {
       ]),
     );
     expect(after.rows).toEqual(before.rows);
+  });
+
+  it('the dashboard links to the comment GitHub has, and to none once it is deleted (E10 commentUrl)', async () => {
+    const h5 = r.heads[4]!;
+    const link = () =>
+      withTenant(h.db, h.tenant, (tx) =>
+        pullRequestCommentUrl(tx, pullRequestIdOf(repo.githubRepoId, PR), repo.fullName),
+      );
+    const comment = commentsOf(PR).find((c) => c.appId !== null)!;
+    // The exact address GitHub gives for it (`html_url`).
+    expect(await link()).toBe(
+      `https://github.test/acme/widgets/pull/${PR}#issuecomment-${comment.id}`,
+    );
+    const rerun = async () => {
+      const check = h.gh.checkRuns.filter((c) => c.headSha === h5).at(-1)!;
+      const payload = checkRunPayload(repo, {
+        action: 'rerequested',
+        checkRunId: check.id,
+        headSha: h5,
+        prNumber: PR,
+        baseSha: r.base,
+      });
+      expect(await h.deliver('check_run', payload)).toBe(202);
+      await h.drain('analyze-pr', WAIT);
+    };
+    // Someone deletes it on GitHub and the PR is now below the threshold, so none is posted again.
+    h.gh.comments.splice(h.gh.comments.indexOf(comment), 1);
+    await h.setSettings({ commentThreshold: 100 });
+    await rerun();
+    expect(commentsOf(PR).filter((c) => c.appId !== null)).toHaveLength(0);
+    expect(await link()).toBeNull();
+    // Above it again: a new comment, a new link.
+    await h.setSettings({ commentThreshold: 0 });
+    await rerun();
+    const fresh = commentsOf(PR).find((c) => c.appId !== null)!;
+    expect(await link()).toMatch(new RegExp(`#issuecomment-${fresh.id}$`));
+    // Deleted again, and GitHub refuses the new one (a locked conversation): no link to the deleted comment.
+    h.gh.comments.splice(h.gh.comments.indexOf(fresh), 1);
+    h.gh.refuseNewComments = true;
+    try {
+      await rerun();
+    } finally {
+      h.gh.refuseNewComments = false;
+    }
+    expect(await link()).toBeNull();
+    await rerun();
+    const last = commentsOf(PR).find((c) => c.appId !== null)!;
+    expect(await link()).toMatch(new RegExp(`#issuecomment-${last.id}$`));
   });
 
   it('Acknowledge works once, and only on an action_required check', async () => {

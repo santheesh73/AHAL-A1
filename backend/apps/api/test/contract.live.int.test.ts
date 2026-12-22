@@ -17,7 +17,13 @@ import {
   type MockEnvelope,
   userIdOf,
 } from '@ahal/contracts';
-import { addRepos, registerInstallation, withTenant } from '@ahal/db';
+import {
+  addRepos,
+  forgetCommentId,
+  registerInstallation,
+  setCommentId,
+  withTenant,
+} from '@ahal/db';
 import { insertBacktest, MOCK_WORLD, mockBody, seedMockWorld } from '@ahal/db/mock-world';
 
 import { permissionKey } from '../src/auth/visibility.js';
@@ -242,7 +248,9 @@ describe('E01–E16 live against the mock world', () => {
     expect(conforms('E09', 'default', await get(`/repos/${STOREFRONT}/prs/482`))).toEqual(
       fixture('E09', 'default').body,
     );
-    expect((await get(`/repos/${STOREFRONT}/prs/9999`)).statusCode).toBe(404);
+    // Unknown, and beyond Postgres' integer (then bigint-safe) range.
+    for (const n of ['9999', '99999999999', String(Number.MAX_SAFE_INTEGER)])
+      expect((await get(`/repos/${STOREFRONT}/prs/${n}`)).statusCode, n).toBe(404);
   });
 
   // ── Predictions ───────────────────────────────────────────────────────
@@ -259,6 +267,26 @@ describe('E01–E16 live against the mock world', () => {
   ])('E10 %s', async (state) => {
     const expected = fixture('E10', state).body as { id: string };
     expect(conforms('E10', state, await get(`/predictions/${expected.id}`))).toEqual(expected);
+  });
+
+  it('E10 shows the PR comment once it is posted, and its ETag changes with it', async () => {
+    const low = fixture('E10', 'low').body as { id: string; prId: string; prNumber: number };
+    const url = `/predictions/${low.id}`;
+    const before = await get(url);
+    expect(before.json()).toMatchObject({ commentUrl: null });
+    const etag = before.headers.etag as string;
+    const COMMENT = 2_718_282_399;
+    await withTenant(h.db, MOCK_WORLD.installation.id, (tx) => setCommentId(tx, low.prId, COMMENT));
+    const after = await get(url, me, { 'if-none-match': etag });
+    expect(after.statusCode).toBe(200);
+    expect(after.json()).toEqual({
+      ...low,
+      commentUrl: `https://github.com/team-ragnarok/storefront/pull/${low.prNumber}#issuecomment-2718282399`,
+    });
+    await withTenant(h.db, MOCK_WORLD.installation.id, (tx) =>
+      forgetCommentId(tx, low.prId, COMMENT),
+    );
+    expect((await get(url, me, { 'if-none-match': etag })).statusCode).toBe(304);
   });
 
   it('E11 small, large, truncated', async () => {
@@ -537,6 +565,23 @@ describe('E01–E16 live against the mock world', () => {
       if (['E03', 'E04', 'E05'].includes(e.id)) continue; // not scoped to one repository
       const denied = await call({ cookie: outsider.cookie, 'x-csrf-token': outsider.csrf });
       expect(denied.statusCode, `${e.id} without access`).toBe(404);
+      // A malformed ID: the same answer as an unknown one, after the same session and CSRF checks.
+      if (e.path.includes('{')) {
+        const malformed = url.replace(/(repo|pred|dis)_\w+/, 'abc');
+        const ask = (headers: Record<string, string>) =>
+          h.app.inject({
+            method: e.method,
+            url: malformed,
+            headers,
+            ...(payload ? { payload } : {}),
+          });
+        expect((await ask({})).statusCode, `${e.id} malformed, no session`).toBe(401);
+        const res = await ask({ cookie: outsider.cookie, 'x-csrf-token': outsider.csrf });
+        expect(res.statusCode, `${e.id} malformed`).toBe(404);
+        expect(res.json<{ detail: string }>().detail).toBe(
+          denied.json<{ detail: string }>().detail,
+        );
+      }
       expect(denied.json(), e.id).toMatchObject({ code: 'not_found' });
     }
     // The outsider's own world is fine; the mock world is invisible.
@@ -561,8 +606,7 @@ describe('E01–E16 live against the mock world', () => {
   it('rate-limits to 600 requests a minute', async () => {
     let last = 0;
     for (let i = 0; i < 601; i++)
-      last = (await h.app.inject({ url: '/api/v1/auth/github/login', remoteAddress: '10.9.9.9' }))
-        .statusCode;
+      last = (await h.app.inject({ url: '/api/v1/me', remoteAddress: '10.9.9.9' })).statusCode;
     expect(last).toBe(429);
   });
 

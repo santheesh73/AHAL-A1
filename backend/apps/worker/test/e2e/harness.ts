@@ -273,6 +273,9 @@ export function pullRequestPayload(
     number: input.number,
     pull_request: {
       number: input.number,
+      title: `Change ${input.number}`,
+      html_url: `https://github.test/${repo.fullName}/pull/${input.number}`,
+      user: { login: 'e2e-dev' },
       state: input.action === 'closed' ? 'closed' : 'open',
       draft: false,
       updated_at: input.updatedAt,

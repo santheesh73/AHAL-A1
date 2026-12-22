@@ -90,7 +90,10 @@ export interface EndpointDef {
     /** Documented in OpenAPI; checked by the handler/auth layer, not by route validation. */
     headers?: z.ZodType;
   };
-  /** How request validation failures are reported (default 422 validation_failed). */
+  /**
+   * How query and body validation failures are reported (default 422 validation_failed). A malformed path parameter
+   * is always 404 not_found: no such resource can exist.
+   */
   invalidRequest?: { status: 400 | 422; code: ErrorCode };
   responses: Record<number, ResponseDef>;
   /** Fixture states in mocks/<id>/<state>.json (Contract.md §15). */
@@ -121,9 +124,16 @@ const json = (
   ...(headers ? { headers } : {}),
 });
 
+const RETRY_AFTER = {
+  'Retry-After': { description: 'Seconds to wait before retrying.', required: true },
+};
+
 const ETAG = { ETag: { description: 'Entity tag for conditional requests.', required: true } };
 
-/** Errors every dashboard endpoint can return, merged by `dashboard()`. */
+/**
+ * Errors every dashboard endpoint can return, merged by `dashboard()`. Sign-in (E01/E02, the endpoints without a
+ * session) is a full-page navigation: its failures redirect to the login page instead of answering JSON.
+ */
 function standardErrors(auth: AuthMode, method: HttpMethod): Record<number, ResponseDef> {
   const errors: Record<number, ResponseDef> = {};
   if (method === 'GET' && auth !== 'none')
@@ -131,8 +141,14 @@ function standardErrors(auth: AuthMode, method: HttpMethod): Record<number, Resp
   if (auth !== 'none') errors[401] = problem('unauthenticated — no or expired session');
   if (auth === 'session+csrf' || auth === 'admin')
     errors[403] = problem('csrf_failed or forbidden');
-  errors[429] = problem('rate_limited — see Retry-After');
-  errors[500] = problem('internal — unexpected server error');
+  if (auth !== 'none') {
+    errors[429] = { ...problem('rate_limited — see Retry-After'), headers: RETRY_AFTER };
+    errors[500] = problem('internal — unexpected server error');
+    errors[503] = {
+      ...problem('unavailable — GitHub is down or rate-limits us; see Retry-After'),
+      headers: RETRY_AFTER,
+    };
+  }
   errors[501] = problem('not_implemented — temporary, until the endpoint’s milestone');
   return errors;
 }
@@ -175,13 +191,15 @@ export const endpoints = [
     responses: {
       302: {
         description:
-          'Redirect to GitHub’s OAuth consent page; sets a short-lived ahal_oauth_state cookie.',
+          'Redirect to GitHub’s OAuth consent page; sets a short-lived ahal_oauth_state cookie. On failure: redirect to {WEB_ORIGIN}/login?error=<code> (bad_request, rate_limited, internal).',
         headers: {
-          Location: { description: 'https://github.com/login/oauth/authorize?…', required: true },
-          'Set-Cookie': { description: 'ahal_oauth_state', required: true },
+          Location: {
+            description: 'https://github.com/login/oauth/authorize?…, or the login page.',
+            required: true,
+          },
+          'Set-Cookie': { description: 'ahal_oauth_state (on success)' },
         },
       },
-      400: problem('bad_request — returnTo is not a relative path'),
     },
     mockStates: ['default'],
     milestone: 'B7',
@@ -199,13 +217,12 @@ export const endpoints = [
     responses: {
       302: {
         description:
-          'Redirect to {WEB_ORIGIN}{returnTo}, or {WEB_ORIGIN}/login?error=access_denied if cancelled.',
+          'Redirect to {WEB_ORIGIN}{returnTo}. On failure: redirect to {WEB_ORIGIN}/login?error=<code> (access_denied if the user cancelled on GitHub, else invalid_oauth_state, bad_request, unavailable, rate_limited or internal).',
         headers: {
           Location: { description: 'Web app URL.', required: true },
           'Set-Cookie': { description: 'ahal_session (on success)' },
         },
       },
-      400: problem('invalid_oauth_state — state missing or mismatched'),
     },
     mockStates: ['default'],
     milestone: 'B7',
@@ -311,7 +328,6 @@ export const endpoints = [
     responses: {
       200: json('The PR and its predictions, newest first (max 50).', PullRequestDetailSchema),
       404: problem('not_found'),
-      422: problem('validation_failed'),
     },
     mockStates: ['default'],
     milestone: 'B7',
@@ -324,7 +340,8 @@ export const endpoints = [
     auth: 'session',
     operationId: 'getPrediction',
     summary: 'Full prediction report',
-    description: 'Predictions are immutable: the same ID always returns the same report.',
+    description:
+      'Predictions are immutable: the same ID always returns the same report, except commentUrl (set once the PR comment is posted) and items[].dismissed (the caller’s own dismissals).',
     tags: ['predictions'],
     request: { params: PredictionParamsSchema },
     responses: {
@@ -487,9 +504,12 @@ export const endpoints = [
         'bad_request — missing X-GitHub-Event / X-GitHub-Delivery or a body that is not JSON',
       ),
       401: problem('invalid_signature'),
-      503: problem(
-        "unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand",
-      ),
+      503: {
+        ...problem(
+          "unavailable — the queue is down; the delivery is redelivered by AHAL's sweep or by hand",
+        ),
+        headers: RETRY_AFTER,
+      },
     },
     mockStates: [],
     milestone: 'B6',
@@ -523,6 +543,7 @@ export const endpoints = [
       503: json(
         'A dependency is down; the failing check is marked "fail".',
         ReadinessResponseSchema,
+        RETRY_AFTER,
       ),
     },
     mockStates: [],

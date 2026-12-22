@@ -268,10 +268,20 @@ describe('dashboard and session stores against Postgres 16', () => {
           headSha: report.headSha,
           score: report.risk.score,
           band: report.risk.band,
+          calibrated: report.risk.calibrated,
           status: report.status,
           createdAt: report.createdAt,
         },
       ]);
+      await tx.query(
+        `UPDATE predictions SET report = jsonb_set(report, '{risk,calibrated}', to_jsonb(NOT $2::boolean))
+         WHERE id = $1`,
+        [report.id, report.risk.calibrated],
+      );
+      expect((await predictionHistory(tx, report.prId))[0]!.calibrated).toBe(
+        !report.risk.calibrated,
+      );
+      await tx.query('UPDATE predictions SET report = $2 WHERE id = $1', [report.id, report]);
     });
     expect(await locateObject(client, report.id)).toEqual({
       installationId: INST.id,

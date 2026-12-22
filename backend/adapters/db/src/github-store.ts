@@ -362,6 +362,18 @@ export async function setCommentId(tx: TenantTx, prId: string, commentId: number
   await tx.query('UPDATE pull_requests SET comment_id = $2 WHERE id = $1', [prId, commentId]);
 }
 
+/** The comment is gone from GitHub, so E10 must not link to it. A newer comment stored meanwhile is kept. */
+export async function forgetCommentId(
+  tx: TenantTx,
+  prId: string,
+  commentId: number,
+): Promise<void> {
+  await tx.query('UPDATE pull_requests SET comment_id = NULL WHERE id = $1 AND comment_id = $2', [
+    prId,
+    commentId,
+  ]);
+}
+
 type AnalysisState =
   Exclude<AnalysisStatus, 'completed' | 'partial' | 'over_budget'> | 'superseded';
 

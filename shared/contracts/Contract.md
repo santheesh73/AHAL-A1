@@ -1,6 +1,6 @@
 # AHAL AI — API Contract (v1)
 
-> **Status:** Draft v1.6.1 · 2026-12-22
+> **Status:** Draft v1.7.0 · 2026-12-22
 > **Location:** `shared/contracts/Contract.md`
 > **Owner:** Claude Code (`backend/`). **Consumer:** Claude Code frontend sessions (`frontend/`).
 > **Source of truth:** Zod schemas in `shared/contracts/src/schemas`. This document describes them; `openapi.yaml` is generated from them. If this file and the schemas disagree, the schemas win and this file must be updated in the same PR.
@@ -61,7 +61,7 @@
 | Admin actions | `PATCH /repos/{repoId}/settings` requires GitHub `admin` or `maintain` permission on the repo. |
 | Unauthenticated | Every endpoint except `/auth/*` and the system endpoints returns `401 unauthenticated` without a valid session. A session also ends (→ `401`) when the user revokes the App's authorisation on GitHub or GitHub refuses to refresh the user's token. |
 | GitHub Actions | S05 and S06 take no session: `Authorization: Bearer <GitHub Actions OIDC token>` (RS256, issuer `https://token.actions.githubusercontent.com`, audience `ahal`). The token's `repository_id` names the repo, which must be installed and enabled; otherwise `404`. The workflow needs `permissions: id-token: write`. Tokens are never logged. |
-| Check order | Authentication (`401`) and CSRF (`403 csrf_failed`) are checked before request validation (`422`) and authorisation (`404` / `403 forbidden`). |
+| Check order | Authentication (`401`) and CSRF (`403 csrf_failed`) are checked before request validation (`404` for a malformed ID in the path, `422`) and authorisation (`404` / `403 forbidden`). |
 
 ---
 
@@ -86,22 +86,22 @@ All errors follow RFC 9457 (Problem Details).
 
 | HTTP | `code` | When |
 | --- | --- | --- |
-| 400 | `bad_request` | Malformed JSON or query parameters |
-| 400 | `invalid_oauth_state` | OAuth callback `state` missing or mismatched |
+| 400 | `bad_request` | Malformed JSON; on E01 and E02 also bad query parameters (shown on the login page, §6) |
+| 400 | `invalid_oauth_state` | OAuth callback `state` missing or mismatched (shown on the login page, §6) |
 | 401 | `unauthenticated` | No or expired session |
 | 401 | `invalid_signature` | Webhook signature check failed (system endpoint only) |
 | 403 | `forbidden` | User lacks access to the resource |
 | 403 | `csrf_failed` | Missing or wrong `X-CSRF-Token` |
-| 404 | `not_found` | Resource doesn't exist **or** the user can't see it (never reveal existence) |
+| 404 | `not_found` | Resource doesn't exist, its ID in the path is malformed, **or** the user can't see it (never reveal existence) |
 | 409 | `conflict` | State conflict, e.g. duplicate dismissal |
 | 409 | `gate_not_met` | Enabling enforced test selection before the repo passes its gate |
 | 410 | `undo_window_expired` | Dismissal undo after 24 hours |
 | 412 | `precondition_failed` | `If-Match` ETag doesn't match the current settings |
-| 422 | `validation_failed` | Body fails schema validation; `errors[]` lists each field |
+| 422 | `validation_failed` | Body or query parameters fail schema validation; `errors[]` lists each field |
 | 429 | `rate_limited` | Rate limit exceeded; see `Retry-After` |
 | 500 | `internal` | Unexpected server error |
 | 501 | `not_implemented` | Temporary; returned by routes not yet implemented (until their milestone). `detail` names the milestone, e.g. `Planned for milestone B7`. |
-| 503 | `unavailable` | Dependency down or maintenance; see `Retry-After` |
+| 503 | `unavailable` | Dependency down or maintenance. Sent with `Retry-After` (seconds); while GitHub rate-limits AHAL, the time until that limit resets |
 
 The web app must show `detail` to users only for `4xx` responses; for `5xx`, it shows a generic message with the `requestId`.
 
@@ -316,7 +316,9 @@ Redirects the browser to GitHub's OAuth consent page.
 
 **Responses**
 - `302` → `Location: https://github.com/login/oauth/authorize?...` and a short-lived `ahal_oauth_state` cookie.
-- `400 bad_request` if `returnTo` is not a relative path.
+- `302` → `Location: {WEB_ORIGIN}/login?error=<code>` on failure: `bad_request` (`returnTo` is not a relative path), `rate_limited` or `internal`.
+
+Sign-in is a full-page navigation, so E01 and E02 never answer a failure with JSON. The web app reads `error` on `/login`. The one exception is the temporary `501 not_implemented`, when sign-in is not configured on the server.
 
 ### E02 · `GET /auth/github/callback`
 
@@ -330,7 +332,7 @@ Called by GitHub. Exchanges `code`, creates or updates the user, sets `ahal_sess
 **Responses**
 - `302` → `Location: {WEB_ORIGIN}{returnTo}`
 - `302` → `Location: {WEB_ORIGIN}/login?error=access_denied` if the user cancelled on GitHub
-- `400 invalid_oauth_state`
+- `302` → `Location: {WEB_ORIGIN}/login?error=<code>` on any other failure: `invalid_oauth_state` (state missing or mismatched), `bad_request` (GitHub refused the login, or bad query parameters), `unavailable` (GitHub is down or rate-limits AHAL), `rate_limited` or `internal`
 
 ### E03 · `POST /auth/logout`
 
@@ -511,13 +513,13 @@ While `backfill.status` is not `completed`, counts may be partial; the UI shows 
 {
   "pullRequest": { "...": "PullRequestSummary (as above)" },
   "predictions": [
-    { "predictionId": "pred_01JDA1P9Q8", "headSha": "9f2c4e1a…", "score": 72, "band": "high", "status": "completed", "createdAt": "2026-11-29T09:40:41Z" },
-    { "predictionId": "pred_01JDA0Z1X2", "headSha": "1b3d5f7a…", "score": 58, "band": "medium", "status": "completed", "createdAt": "2026-11-28T16:12:09Z" }
+    { "predictionId": "pred_01JDA1P9Q8", "headSha": "9f2c4e1a…", "score": 72, "band": "high", "calibrated": false, "status": "completed", "createdAt": "2026-11-29T09:40:41Z" },
+    { "predictionId": "pred_01JDA0Z1X2", "headSha": "1b3d5f7a…", "score": 58, "band": "medium", "calibrated": false, "status": "completed", "createdAt": "2026-11-28T16:12:09Z" }
   ]
 }
 ```
 
-`predictions` is newest first, one per analysed push, max 50.
+`predictions` is newest first, one per analysed push, max 50. Show `"uncalibrated"` next to a score whenever its `calibrated` is `false`.
 
 **Errors:** `404 not_found`
 
@@ -527,7 +529,7 @@ While `backfill.status` is not `completed`, counts may be partial; the UI shows 
 
 ### E10 · `GET /predictions/{predictionId}`
 
-The full report. This is what the PR comment summarises; the prediction page renders it in full. Predictions are **immutable**: the same ID always returns the same report, except `items[].dismissed`, which reflects the caller's own dismissals. The `ETag` therefore changes after the caller's E12 or E13; revalidate with `If-None-Match` (`304` while nothing changed).
+The full report. This is what the PR comment summarises; the prediction page renders it in full. Predictions are **immutable**: the same ID always returns the same report, except `items[].dismissed`, which reflects the caller's own dismissals, and `commentUrl`, which is set once the PR comment is posted (shortly after the report is ready). The `ETag` therefore changes after the caller's E12 or E13 and when the comment link changes; revalidate with `If-None-Match` (`304` while nothing changed).
 
 **200** `PredictionReport`
 
@@ -556,7 +558,7 @@ type PredictionReport = {
     message: string;
   }[];
   checkRunUrl: string | null;
-  commentUrl: string | null;    // null for low-risk PRs (no comment posted)
+  commentUrl: string | null;    // AHAL's one comment on the PR; null = no comment link (says nothing about the risk)
 };
 ```
 
@@ -648,6 +650,7 @@ type PredictionReport = {
 **Rendering rules the web app must follow**
 - Show `"uncalibrated"` next to the score whenever `risk.calibrated` is `false`.
 - Always show `unresolved.count`, even when it is `0`.
+- Do not read `commentUrl: null` as "low risk": the comment may not be posted yet, or posting failed. A low-risk report can have a link, because the PR has one comment and an earlier push may have been above the threshold.
 - Render `terms` in the order given; never re-sort.
 - Show `summary` only if non-null; never generate text client-side.
 
@@ -1087,3 +1090,4 @@ Shared error fixtures live in `mocks/errors/<status>.json` with the same envelop
 | 1.5.1 | 2026-12-19 | Documentation only, no schema or meaning change: E01–E16 and S01–S04 re-verified live (local) by the API-contract walkthrough (`docs/progress/API-CONTRACT.md`); local sign-in can also use `SEED_USER_GITHUB_LOGIN` (dev only, §15) |
 | 1.6.0 | 2026-12-19 | Additive: S05 `POST /actions/coverage` and S06 `GET /actions/selected-tests` for AHAL's GitHub Actions (B11), authenticated by GitHub Actions OIDC (§2); ID prefix `cov_`. No new error code: over-cap bodies use `bad_request` and `validation_failed`, so the shared error `code` enum is unchanged. No change to E01–E16 or S01–S04 |
 | 1.6.1 | 2026-12-22 | Wording only, no schema change: tighter rate limits on writes and sign-in (§1), and a write whose `Origin` is not the web app's gets the existing `403 csrf_failed` (§2) |
+| 1.7.0 | 2026-12-22 | From the frontend API audit. Added: `calibrated` in E09's `predictions[]`; `commentUrl` (E10) is filled in once the comment is posted, and null no longer means "low risk"; `503 unavailable` is documented on E03–E16 and always sent with `Retry-After`. **Changed:** E01 and E02 redirect every failure to `/login?error=<code>` instead of answering `400`/`429`/`500` JSON; a malformed ID in the path is `404 not_found` on E06–E16 (was `422`) |

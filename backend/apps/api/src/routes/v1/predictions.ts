@@ -18,6 +18,7 @@ import {
   predictionGraph,
   predictionHasItem,
   predictionReport,
+  pullRequestCommentUrl,
   undoDismissal,
   userDismissals,
   withTenant,
@@ -98,9 +99,12 @@ export function predictionHandlers(deps: DashboardDeps): LiveHandlers {
         const report = await predictionReport(tx, predictionId);
         if (!report) throw notFound();
         const mine = await userDismissals(tx, predictionId, ctx.user.id);
-        // The stored report is immutable; `dismissed` is the caller's own state (the ETag covers it).
+        const commentUrl = await pullRequestCommentUrl(tx, report.prId, access.repo.fullName);
+        // The stored report is immutable. The comment is posted after it is saved, and `dismissed` is the caller's own
+        // state; the ETag covers both.
         const body: PredictionReport = {
           ...report,
+          commentUrl: commentUrl ?? report.commentUrl,
           items: report.items.map((i) => ({ ...i, dismissed: mine.get(i.id) ?? null })),
         };
         return body;

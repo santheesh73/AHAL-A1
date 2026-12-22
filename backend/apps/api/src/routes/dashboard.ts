@@ -77,7 +77,8 @@ export function registerDashboardRoutes(
       url: fastifyPath(e),
       schema: routeSchema(e),
       config: { endpoint: e, ...(limit ? { rateLimit: limit } : {}) },
-      // Session and CSRF are checked before the request is validated: 401/403 come before 422 (Contract.md §2). In
+      // Session and CSRF are checked before the request is validated: 401/403 come before 422 and
+      // before the 404 of a malformed ID (Contract.md §2). In
       // preParsing, not onRequest: the rate limiter (onRequest) must count refused requests too.
       ...(authenticated
         ? {

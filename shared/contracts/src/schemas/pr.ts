@@ -88,6 +88,8 @@ export const PredictionHistoryEntrySchema = z
     headSha: GitShaSchema,
     score: ScoreSchema,
     band: RiskBandSchema,
+    /** false: the score was not calibrated when this prediction was made; show "uncalibrated" next to it. */
+    calibrated: z.boolean(),
     status: PredictionStatusSchema,
     createdAt: TimestampSchema,
   })
