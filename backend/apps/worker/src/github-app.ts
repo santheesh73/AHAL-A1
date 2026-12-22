@@ -40,6 +40,8 @@ export interface GithubAppOptions {
   fetch?: typeof fetch;
   /** The outcome tracker's clock (tests advance it past a window's 14 days). */
   outcomesNow?: () => number;
+  /** Told when Postgres closes a connection; the pool replaces it. */
+  onConnectionError?: (error: Error) => void;
   /** The worker's metrics (B9); default a registry of its own. */
   metrics?: WorkerMetrics;
 }
@@ -63,6 +65,7 @@ export function createGithubApp(options: GithubAppOptions): GithubApp {
   const db = createDb(options.databaseUrl, {
     // Retention and history run long statements, so only an abandoned transaction is cut off.
     idleInTransactionTimeoutMs: 5 * 60_000,
+    ...(options.onConnectionError ? { onConnectionError: options.onConnectionError } : {}),
   });
   const client = createGitHubAppClient({
     appId: options.appId,

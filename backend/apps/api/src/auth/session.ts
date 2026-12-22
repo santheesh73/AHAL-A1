@@ -22,7 +22,7 @@ import {
   type UserTokens,
 } from '@ahal/github';
 
-import { SESSION_COOKIE } from '../plugins/security.js';
+import { SESSION_COOKIE, webOriginOf } from '../plugins/security.js';
 import { HttpProblem } from '../problem.js';
 import { safeEqual, sha256Hex, type TokenCipher } from './crypto.js';
 import {
@@ -93,6 +93,7 @@ export interface Auth {
 }
 
 export function createAuth(deps: AuthDeps): Auth {
+  const allowedOrigin = webOriginOf(deps.webOrigin);
   /** One refresh at a time per session in this process (GitHub refresh tokens are single-use). */
   const refreshing = new Map<string, Promise<string>>();
 
@@ -226,7 +227,7 @@ export function createAuth(deps: AuthDeps): Auth {
     requireCsrf(request, ctx) {
       // Browsers send Origin on every cross-origin write; `null` (sandboxed frames) is foreign too.
       const origin = request.headers.origin;
-      if (origin !== undefined && origin !== deps.webOrigin)
+      if (origin !== undefined && origin !== allowedOrigin)
         throw new HttpProblem('csrf_failed', 'Request from an origin that is not allowed.');
       const header = request.headers['x-csrf-token'];
       const token = Array.isArray(header) ? header[0] : header;

@@ -38,6 +38,7 @@ const telemetry = await initTelemetry({
 const db = createDb(config.DATABASE_URL, {
   statementTimeoutMs: 15_000,
   idleInTransactionTimeoutMs: 15_000,
+  onConnectionError: (e) => logger.warn({ err: e.message }, 'postgres closed a connection'),
 });
 // One Redis connection for the readiness probe, webhook dedupe and the job queues: fail fast while Redis is down (the
 // webhook answers 503 and GitHub's redelivery is handled later), reconnect automatically when it returns.

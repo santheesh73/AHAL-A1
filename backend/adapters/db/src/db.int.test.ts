@@ -45,15 +45,18 @@ describe('@ahal/db against Postgres 16', () => {
   });
 
   it('ends an abandoned transaction without ending the process, and the pool recovers', async () => {
+    const seen: string[] = [];
     const limited = createDb(container.getConnectionUri(), {
       max: 1,
       idleInTransactionTimeoutMs: 100,
+      onConnectionError: (e) => seen.push(e.message),
     });
     try {
       const c = await limited.pool.connect();
       await c.query('BEGIN');
       await new Promise((r) => setTimeout(r, 500));
       await expect(c.query('SELECT 1')).rejects.toThrow();
+      expect(seen.join()).toMatch(/idle-in-transaction/);
       c.release(true);
       await expect(limited.ping()).resolves.toBeUndefined();
     } finally {

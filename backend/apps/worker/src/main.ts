@@ -62,6 +62,7 @@ const githubApp =
         apiUrl: config.GITHUB_API_URL,
         connection,
         metrics,
+        onConnectionError: (e) => logger.warn({ err: e.message }, 'postgres closed a connection'),
         analyze: {
           deadlineMs: config.ANALYSIS_DEADLINE_MS,
           maxSourceBytes: config.ANALYSIS_MAX_SOURCE_BYTES,

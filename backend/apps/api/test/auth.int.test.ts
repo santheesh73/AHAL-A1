@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addRepos, registerInstallation, withTenant } from '@ahal/db';
 
+import { webOriginOf } from '../src/plugins/security.js';
 import { sha256Hex } from '../src/auth/crypto.js';
 import { cookiesOf, startLiveHarness, type LiveHarness } from './live-harness.js';
 
@@ -222,6 +223,44 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     const ok = await logout('http://localhost:5173');
     expect(ok.statusCode).toBe(204);
     expect(ok.headers['cache-control']).toBe('no-store');
+  });
+
+  it('compares origins the way browsers send them, whatever WEB_ORIGIN looks like', () => {
+    for (const configured of ['https://App.example.com/', 'https://app.example.com:443/ahal'])
+      expect(webOriginOf(configured)).toBe('https://app.example.com');
+  });
+
+  it('no signed cookie buys a fresh sign-in bucket', async () => {
+    const start = (cookie?: string) =>
+      h.app.inject({
+        url: '/api/v1/auth/github/login?returnTo=/repos',
+        remoteAddress: '198.51.100.20',
+        headers: cookie ? { cookie } : {},
+      });
+    const codes: number[] = [];
+    let cookie: string | undefined;
+    for (let i = 0; i < 21; i++) {
+      const res = await start(cookie);
+      codes.push(res.statusCode);
+      const state = /ahal_oauth_state=([^;]+)/.exec(String(res.headers['set-cookie']))?.[1];
+      if (state) cookie = `ahal_session=${state}`;
+    }
+    expect(codes).toEqual([...Array<number>(20).fill(302), 429]);
+    // Nor a fresh global bucket: the state value is not a session ID.
+    const me = () =>
+      h.app.inject({
+        url: '/api/v1/me',
+        remoteAddress: '198.51.100.20',
+        headers: { cookie: cookie! },
+      });
+    const [a, b] = [await me(), await me()];
+    expect(Number(b.headers['ratelimit-remaining'])).toBe(
+      Number(a.headers['ratelimit-remaining']) - 1,
+    );
+    const noCookie = await h.app.inject({ url: '/api/v1/me', remoteAddress: '198.51.100.20' });
+    expect(Number(noCookie.headers['ratelimit-remaining'])).toBe(
+      Number(b.headers['ratelimit-remaining']) - 1,
+    );
   });
 
   it('counts refused writes: the 61st in a minute is 429, reads go on', async () => {

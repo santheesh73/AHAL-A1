@@ -29,6 +29,8 @@ export interface DbOptions {
   statementTimeoutMs?: number;
   /** Postgres ends a session whose open transaction sits idle longer, releasing its locks (default: no limit). */
   idleInTransactionTimeoutMs?: number;
+  /** Told when Postgres closes a connection (a limit, a restart); the pool replaces it. */
+  onConnectionError?: (error: Error) => void;
 }
 
 export function createDb(databaseUrl: string, options: DbOptions = {}): DbClient {
@@ -44,8 +46,10 @@ export function createDb(databaseUrl: string, options: DbOptions = {}): DbClient
   // A connection Postgres closes (the idle-in-transaction limit, a restart) emits `error` on the pool when idle and on
   // the client when checked out; without a listener either ends the process. The pool replaces the connection, and the
   // query that was using it still rejects.
+  const onError = options.onConnectionError ?? (() => undefined);
+  // An idle client's error reaches the pool too: report each error once, from the client.
   pool.on('error', () => undefined);
-  pool.on('connect', (client) => client.on('error', () => undefined));
+  pool.on('connect', (client) => client.on('error', onError));
   const db = drizzle(pool, { schema });
   return {
     db,
