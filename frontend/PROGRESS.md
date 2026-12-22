@@ -449,10 +449,10 @@ Branch `claude/nifty-cray-86ht1u`. Commits:
 
 Gates: lint, typecheck clean; Vitest **264** (43 files); `pnpm depcruise` clean; build clean.
 E2E:
-- mock: **@@MOCK@@**;
-- live (`live-stack.sh`): **178 passed** before the review fixes, **@@LIVE@@** after;
+- mock: **437 passed** (`pnpm e2e`, 3 workers; 260 skipped = screenshots opt-in + `@live-only`);
+- live (`live-stack.sh`): **178 passed** before the review fixes, **178 passed** after;
 - perf: 3 passed (mock), 2 passed + 1 skipped (live; the graph check needs mocks);
-- screenshots `e2e/screenshots/F6/`: **@@SHOTS@@**.
+- screenshots `e2e/screenshots/F6/`: **16** (Get started, trends tables, trends 500, 500-node list; light/dark × 1280/375; reviewed — the 375 px step wrap was fixed).
 
 ## Performance (spec §12)
 `pnpm --filter @ahal/web e2e:perf`:
