@@ -13,8 +13,9 @@
 // - commit SHAs: a prefix of the base or head SHA; URLs, @mentions and #123 references: never (the summary is
 //   rendered into the PR comment, where they would link or notify).
 //
-// It cannot check what a sentence says about a real entity ("has no tests" when it has one): the prompt carries the
-// facts and the sentence count is capped; the entity check is the guarantee (ADR 0020).
+// Before that, guardrails.ts drops sentences that contradict the risk band, give a verdict or an instruction, or carry
+// markup or hidden text (ADR 0022). What remains unchecked is a claim about a real entity ("has no tests" when it has
+// one): the prompt carries the facts and the sentence count is capped (ADR 0020).
 import type {
   GraphResponse,
   PredictionReport,
@@ -22,10 +23,12 @@ import type {
   SymbolRef,
 } from '@ahal/contracts';
 
+import { MAX_DRAFT_CHARS, sentencePolicy, type GuardrailReason } from './guardrails.js';
+
 export interface VerificationResult {
   /** null when no sentence survived verification. */
   summary: PredictionSummary | null;
-  dropped: { sentence: string; reason: string }[];
+  dropped: { sentence: string; reason: string; kind: GuardrailReason }[];
 }
 
 /** At most this many sentences are kept (the prompt asks for three). */
@@ -291,7 +294,6 @@ function checkWord(w: string, first: boolean, allowed: Allowed): string | null {
 
 /** The first claim in a sentence that the report and graph do not support, or null. */
 function unsupportedClaim(original: string, allowed: Allowed): string | null {
-  if (original.length > MAX_SENTENCE_CHARS) return 'sentence too long';
   // Full-width digits and letters become ASCII, so "９７７" is checked as 977.
   const sentence = original.normalize('NFKC');
   if (/https?:\/\/|www\./i.test(sentence)) return 'contains a URL';
@@ -327,8 +329,25 @@ function unsupportedClaim(original: string, allowed: Allowed): string | null {
   return null;
 }
 
+/** Why a sentence is dropped, or null when it is kept. */
+function refuse(
+  sentence: string,
+  keptSoFar: number,
+  report: PredictionReport,
+  allowed: Allowed,
+): { reason: string; kind: GuardrailReason } | null {
+  if (keptSoFar >= MAX_SUMMARY_SENTENCES)
+    return { reason: 'more than three sentences', kind: 'extra_sentence' };
+  if (sentence.length > MAX_SENTENCE_CHARS)
+    return { reason: 'sentence too long', kind: 'too_long' };
+  const policy = sentencePolicy(sentence, report.risk.band);
+  if (policy) return { reason: `policy: ${policy}`, kind: policy };
+  const reason = unsupportedClaim(sentence, allowed);
+  return reason ? { reason, kind: 'unsupported_claim' } : null;
+}
+
 /**
- * Keeps only sentences whose every symbol, file and number is present in the report or graph (hard rule 3), at most
+ * Keeps only sentences that pass the guardrail policy and whose every symbol, file and number is present in the report or graph (hard rule 3), at most
  * three. Must drop 100 % of seeded fake symbols, paths and numbers (B10 done-when; see verify.test.ts).
  */
 export function verifySummaryAgainstGraph(
@@ -336,15 +355,17 @@ export function verifySummaryAgainstGraph(
   report: PredictionReport,
   graph: GraphResponse,
 ): VerificationResult {
+  if (draft.length > MAX_DRAFT_CHARS)
+    return {
+      summary: null,
+      dropped: [{ sentence: '', reason: 'draft too long', kind: 'too_long' }],
+    };
   const allowed = allowedSets(report, graph);
   const kept: string[] = [];
   const dropped: VerificationResult['dropped'] = [];
   for (const sentence of splitSentences(draft)) {
-    const reason =
-      kept.length >= MAX_SUMMARY_SENTENCES
-        ? 'more than three sentences'
-        : unsupportedClaim(sentence, allowed);
-    if (reason) dropped.push({ sentence, reason });
+    const why = refuse(sentence, kept.length, report, allowed);
+    if (why) dropped.push({ sentence, ...why });
     else kept.push(sentence);
   }
   return {

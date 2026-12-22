@@ -27,6 +27,23 @@ interface ChatCompletion {
   usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
 }
 
+/** A completion is at most a few KB (`max_tokens`); a body past this is not one. */
+export const MAX_RESPONSE_BYTES = 64 * 1024;
+
+/** The body as text, or null (and the connection dropped) once it exceeds `maxBytes`. */
+async function readCapped(res: Response, maxBytes: number): Promise<string | null> {
+  if (!res.body) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  // Leaving the loop early cancels the stream.
+  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > maxBytes) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 const tokens = (v: unknown): number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
 
@@ -42,6 +59,8 @@ export function groqProvider(options: GroqOptions): LlmProvider {
       try {
         res = await doFetch(url, {
           method: 'POST',
+          // The key and the report facts go to the configured host only.
+          redirect: 'error',
           headers: {
             authorization: `Bearer ${options.apiKey}`,
             'content-type': 'application/json',
@@ -68,9 +87,13 @@ export function groqProvider(options: GroqOptions): LlmProvider {
         // 429 (rate limit) and 5xx count as provider failures for the breaker, like any non-2xx.
         throw new GroqError(`groq: HTTP ${res.status}`, res.status);
       }
+      const raw = await readCapped(res, MAX_RESPONSE_BYTES).catch(() => {
+        throw new GroqError('groq: response was cut off', res.status);
+      });
+      if (raw === null) throw new GroqError('groq: response too large', res.status);
       let body: ChatCompletion;
       try {
-        body = (await res.json()) as ChatCompletion;
+        body = JSON.parse(raw) as ChatCompletion;
       } catch {
         throw new GroqError('groq: response is not JSON', res.status);
       }

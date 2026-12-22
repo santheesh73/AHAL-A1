@@ -101,6 +101,31 @@ describe('LLM gate', () => {
     expect(breaker.state).toBe('closed');
   });
 
+  it('charges an estimate when usage is missing, and the prompt of a failed call', async () => {
+    const big = { system: '', prompt: 'x'.repeat(300), maxTokens: 10 };
+    const silent = provider(() =>
+      Promise.resolve({ text: 'y'.repeat(30), inputTokens: 0, outputTokens: 0 }),
+    );
+    expect((await createLlmGate({ provider: silent }).summarize(big, budget)).tokens).toBe(110);
+    const failing = provider(() => Promise.reject(new Error('down')));
+    expect(await createLlmGate({ provider: failing }).summarize(big, budget)).toEqual({
+      result: 'error',
+      summary: null,
+      tokens: 100,
+    });
+  });
+
+  it('counts the prompt in the budget check before calling', async () => {
+    const complete = vi.fn();
+    const gate = createLlmGate({ provider: provider(complete) });
+    const big = { system: '', prompt: 'x'.repeat(300), maxTokens: 10 };
+    expect(
+      (await gate.summarize(big, { ...budget, tokensPerMonth: 1_000, tokensThisMonth: 900 }))
+        .result,
+    ).toBe('over_budget');
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it('a per-call verifier overrides the default; without either nothing is kept', async () => {
     const answer = provider(() =>
       Promise.resolve({ text: 'draft', inputTokens: 1, outputTokens: 1 }),
