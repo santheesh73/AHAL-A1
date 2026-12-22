@@ -21,6 +21,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ahal/errors": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/exporter-trace-otlp-http": "0.301.2",
     "@opentelemetry/sdk-node": "0.301.2",
