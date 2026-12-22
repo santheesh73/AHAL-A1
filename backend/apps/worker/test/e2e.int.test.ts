@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pullRequestIdOf } from '@ahal/contracts';
 import { activeWeights, publishCalibration, withTenant } from '@ahal/db';
-import { createLlmGate } from '@ahal/llm';
+import { createLlmGate, estimateTokens } from '@ahal/llm';
 import { createDeadLetterQueue, DeadLetterSchema } from '@ahal/queues';
 
 import {
@@ -491,11 +491,18 @@ describe('GitHub App end to end (local)', () => {
     }
   });
 
-  it('LLM provider down: the report still ships without a summary, nothing is charged', async () => {
+  it('LLM provider down: the report still ships without a summary, only the prompt is charged', async () => {
     const deps = h.githubApp.app.analyzePr;
     await h.setSettings({ llmSummary: true, budget: { llmTokensPerMonth: 10_000 } });
+    let promptTokens = 0;
     deps.llm = createLlmGate({
-      provider: { name: 'down', complete: () => Promise.reject(new Error('503 from provider')) },
+      provider: {
+        name: 'down',
+        complete: (req) => {
+          promptTokens = estimateTokens(req.system) + estimateTokens(req.prompt);
+          return Promise.reject(new Error('503 from provider'));
+        },
+      },
       verify: () => null,
     });
     try {
@@ -510,10 +517,13 @@ describe('GitHub App end to end (local)', () => {
       const usage = await withTenant(h.db, h.tenant, (tx) =>
         tx.query<{ llm: string }>('SELECT coalesce(sum(llm_tokens), 0) AS llm FROM repo_usage'),
       );
-      expect(Number(usage.rows[0]!.llm)).toBe(0);
+      // The provider may have processed the prompt before failing (ADR 0022); no output is charged.
+      expect(Number(usage.rows[0]!.llm)).toBe(promptTokens);
+      expect(promptTokens).toBeGreaterThan(0);
     } finally {
       delete deps.llm;
       await h.setSettings({});
+      await withTenant(h.db, h.tenant, (tx) => tx.query('DELETE FROM repo_usage'));
     }
   });
 
@@ -555,6 +565,9 @@ describe('GitHub App end to end (local)', () => {
         tx.query<{ llm: string }>('SELECT coalesce(sum(llm_tokens), 0) AS llm FROM repo_usage'),
       );
       expect(Number(usage.rows[0]!.llm)).toBe(100);
+      expect(await h.githubApp.metrics.registry.metrics()).toMatch(
+        /ahal_llm_guardrail_total\{reason="unsupported_claim"[^}]*\} 1/,
+      );
       // Computed facts only: no file contents in what was sent.
       expect(prompts).toHaveLength(1);
       expect(prompts[0]).not.toContain('export function');
