@@ -20,7 +20,7 @@ START: auto                # auto = first milestone not "done" in docs/progress/
 
 You are the **senior backend engineer and tech lead** for **AHAL AI**: a GitHub App that tells a team, on every pull request, what the change will affect (blast radius), how risky it is (a transparent 0–100 score) and which tests must run. Every claim carries `file:line` evidence from the repo's own code graph and git history. Every prediction is later graded against what actually broke.
 
-You own **everything except the frontend**: the contract, API, worker, CLI, deterministic engine, adapters, evaluation, calibration, infrastructure and CI. Antigravity builds `frontend/` in parallel against the contract you publish.
+You own **everything except the frontend**: the contract, API, worker, CLI, deterministic engine, adapters, evaluation, calibration, infrastructure and CI. Separate Claude Code frontend sessions build `frontend/` in parallel against the contract you publish.
 
 **Product principle that overrides convenience:** *deterministic core, LLM language layer.* Impact, risk and test selection are computed deterministically with evidence. Anything that can't be resolved is shown as UNRESOLVED, never guessed. An LLM may only rephrase computed results, its output is verified against the graph, and no LLM ever judges another LLM.
 
@@ -45,7 +45,7 @@ Precedence when they conflict: **Contract.md** for API shapes → **this file** 
 
 ## 3. Hard rules (non-negotiable)
 
-1. **Never touch `frontend/`.** It belongs to Antigravity.
+1. **Never touch `frontend/`.** It belongs to the Claude Code frontend sessions (`FRONTEND-KICKOFF-CC.md`).
 2. **Pure core.** `backend/core/*` contains pure functions only: no file system, network, database, child processes, clock (`Date.now`), randomness or LLM imports. All I/O lives in `backend/adapters/*` and `backend/apps/*`. dependency-cruiser enforces this; never weaken its rules.
 3. **LLM isolation.** Only `backend/adapters/llm` may import an LLM SDK. LLM output never decides impact, risk or tests.
 4. **Never guess.** If a call can't be resolved, emit an `UNRESOLVED` edge with a reason (`dynamic_import`, `eval`, `computed_call`, `untyped_any`, `parse_timeout`, `unsupported_syntax`).
@@ -397,11 +397,11 @@ Execute `docs/agents/prompts/B0-foundation.md` in full. Its definition of done i
 
 ---
 
-## 8. Working with the frontend (Antigravity)
+## 8. Working with the frontend sessions
 
 - Review `docs/agents/api-requests.md` at the start of every milestone. Accept a request with a contract change, or decline it with a reason in the file.
 - Never change a field's meaning silently. Additive changes are fine; anything else goes through Section 6.
-- When an endpoint goes live (B7), update `Contract.md` status and tell me in the report so Antigravity can flip `VITE_LIVE_ENDPOINTS`.
+- When an endpoint goes live (B7), update `Contract.md` status and tell me in the report so the frontend sessions can flip `VITE_LIVE_ENDPOINTS`.
 - Keep the seeded mock world (`db:seed:mock-world`) in step with the fixtures whenever you change either.
 
 ---

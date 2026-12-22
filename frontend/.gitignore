@@ -1,0 +1,8 @@
+dist/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.local
+e2e/live/.auth/
+e2e/live/.stack.env

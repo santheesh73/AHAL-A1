@@ -1,6 +1,6 @@
 # ADR 0007 — Top-level folders split by owner
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by [ADR 0021](0021-frontend-owned-by-claude-code.md) (frontend owner is now Claude Code frontend sessions)
 - **Date:** 2026-11-29
 - **Milestone:** B0
 

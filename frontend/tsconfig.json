@@ -1,0 +1,20 @@
+{
+  "extends": "@ahal/tsconfig/react.json",
+  "compilerOptions": {
+    "customConditions": ["@ahal/source"],
+    "types": ["vite/client", "@testing-library/jest-dom/vitest"],
+    "paths": { "@/*": ["./src/*"] },
+    "noEmit": true,
+    "sourceMap": false
+  },
+  "include": [
+    "src",
+    "e2e",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "playwright.live.config.ts",
+    "playwright.perf.config.ts",
+    "eslint.config.js"
+  ]
+}

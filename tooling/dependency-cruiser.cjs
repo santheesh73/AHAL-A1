@@ -158,6 +158,8 @@ module.exports = {
       ],
     },
     tsPreCompilationDeps: true,
+    // Only for frontend/'s `@/` import alias (docs/frontend-spec.md §4); that tsconfig declares no other paths.
+    tsConfig: { fileName: 'frontend/tsconfig.json' },
     combinedDependencies: false,
     preserveSymlinks: false,
     enhancedResolveOptions: {
