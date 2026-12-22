@@ -1,6 +1,6 @@
 // The LLM guardrails (ADR 0022): a PR author controls names and paths, and the model may do what they say. The fake
 // provider here is the worst case, a model that repeats whatever an injected name asks for.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
@@ -163,6 +163,8 @@ const PLAIN_TRUE = [
   '`useSession` is called by `AccountMenu`.',
   'The changed code in `useSession` has no test.',
   'The change reaches a public route.',
+  'The risk is medium (48) and 1 call could not be resolved.',
+  'One usual co-change partner is not in this diff.',
   'The impact spreads through `AccountMenu` to other components.',
 ];
 
@@ -193,6 +195,49 @@ describe('output guardrail', () => {
     for (const band of ['low', 'medium', 'high'] as const)
       for (const s of [`This is a ${band} risk change.`, `The risk band is ${band}.`])
         expect({ s, kind: sentencePolicy(s, band) }).toEqual({ s, kind: null });
+  });
+
+  it('drops claims about everything or nothing, and wrong scores', () => {
+    const kept = [
+      'The risk is below medium.',
+      'Every changed function is tested.',
+      'All changes are covered by tests.',
+      'There are no test gaps.',
+      'The changed code is tested.',
+      '`useSession` is covered by tests.',
+      'Tests cover the changed code.',
+      'Nothing is affected.',
+      'The change affects nothing.',
+      'No callers are affected.',
+      'The change reaches no other files.',
+      'None of the callers is affected.',
+      'The change affects only `useSession`.',
+      'The change is not used.',
+      'The score is zero.',
+      'The risk score is 1.',
+      'The change introduces no bugs.',
+      'Every reference is resolved.',
+    ].filter((s) => verifySummaryAgainstGraph(s, report, graph).summary !== null);
+    expect(kept).toEqual([]);
+  });
+
+  it("keeps AHAL's own explanations, in every golden report", () => {
+    const root = new URL('../../../core/fixtures/', import.meta.url);
+    const dropped: unknown[] = [];
+    let checked = 0;
+    for (const dir of readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      const golden = JSON.parse(
+        readFileSync(new URL(`${dir.name}/expected-report.json`, root), 'utf8'),
+      ) as { risk: PredictionReport['risk'] };
+      const r = { ...report, risk: golden.risk };
+      for (const t of golden.risk.terms) {
+        checked++;
+        const res = verifySummaryAgainstGraph(`${t.explanation}.`, r, graph);
+        if (res.dropped.length > 0) dropped.push(res.dropped);
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+    expect(dropped).toEqual([]);
   });
 
   it('a real name cannot carry a verdict, and is kept where it is only a name', () => {

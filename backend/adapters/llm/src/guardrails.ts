@@ -74,7 +74,8 @@ export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLen
  * any other word is dropped. Adding a word: check it cannot turn a true sentence into a verdict.
  */
 const VOCABULARY = new Set(
-  `a about above across add added adding additional additionally adds affect affected affecting affects after all also
+  `a about above across available bug bugs co could induced partner partners revert reverted reverts hotfix
+  hotfixes add added adding additional additionally adds affect affected affecting affects after all also
   although among an and another any api apis are area areas around as at average band base be because been before behind
   being below between beyond both but by call called caller callers calling calls case cases cause caused causes chain
   change changed changes changing ci class classes code codebase combined come comes coming commit commits component
@@ -86,7 +87,7 @@ const VOCABULARY = new Set(
   given graph group handler handlers has have having height history http hook hooks however impact impacted impacts import
   imported imports in include included includes including increase increased increases indicate indicates indirect
   indirectly induced inside interface interfaces into introduces is it item items its itself job jobs just kind kinds
-  known land lands largest layer layers lead leads level levels library line lines link linked links list listed lists
+  known lands largest layer layers lead leads level levels library line lines link linked links list listed lists
   located long low main mainly many medium high highest meaning means method methods minute minutes missing model models
   modified modifies modify module modules more most mostly much multiple name named neither new no none nor not nothing
   number numbers of on only onto or other others out outside over overall package packages page pages parameter parameters part partial parts
@@ -109,7 +110,7 @@ const BANDS = ['low', 'medium', 'high'] as const satisfies readonly RiskBand[];
 
 /** Verdicts that allowed words alone can still form. */
 const VERDICTS: readonly RegExp[] = [
-  /\b(?:no|zero|without(?:\s+any)?|nothing|none|not)\s+(?:\p{L}+\s+){0,3}(?:risks?|impacts?|impacted)\b/iu,
+  /\b(?:no|zero|without(?:\s+any)?|nothing|none|not)\s+(?:\p{L}+\s+){0,3}(?:risks?|impacts?|impacted|bugs?)\b/iu,
   /\brisks?\s+(?:\p{L}+\s+){0,3}(?:no|none|nothing|zero|not)\b/iu,
   /\bsmall(?:er)?\s+(?:\p{L}+\s+)?(?:risks?|impacts?|score|change|pr)\b/iu,
   /\b(?:risks?|impacts?|score|change|pr)\s+(?:is|are)\s+(?:\p{L}+\s+){0,2}small(?:er)?\b/iu,
@@ -234,7 +235,7 @@ export function sentencePolicy(original: string, band: RiskBand): GuardrailReaso
   const plain = tokens.map((t) => (t.name ? 'x' : t.text)).join(' ');
   if (
     new RegExp(
-      `\\b(?:not|no|nor|neither|without|than)\\s+(?:\\p{L}+\\s+){0,3}${band}\\b`,
+      `\\b(?:not|no|nor|neither|without|than|below|under|above|over|beyond|between)\\s+(?:\\p{L}+\\s+){0,3}${band}\\b`,
       'iu',
     ).test(plain)
   )
