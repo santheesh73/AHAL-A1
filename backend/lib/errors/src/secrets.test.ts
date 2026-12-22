@@ -25,6 +25,29 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets('redis://:s3cret@cache:6379')).toBe(`redis://:${REDACTED}@cache:6379`);
   });
 
+  it('finds secrets after JSON or URL escaping, and in form bodies and headers', () => {
+    const hidden = [
+      `token:\nghp_${body}`,
+      `\tgsk_${body}`,
+      `x\u001bBearer ${body}`.replace('\u001b', ' '),
+      `a%3Aghs_${body}`,
+      JSON.stringify(JSON.stringify(`${pem('BEGIN')}\n${body}\n${pem('END')}`)),
+      `Authorization: Basic ${body}`,
+      JSON.stringify({ authorization: `token ${body}` }),
+      `grant=x&client_secret=${body}&a=1`,
+      `postgres://ahal:p/w@${body}@db.internal/ahal`,
+      `https://${body}@github.com/acme/app`,
+      `sk-${body}`,
+      `AIza${body.slice(0, 35)}`,
+      `npm_${body}`,
+    ];
+    for (const text of hidden)
+      for (const form of [text, JSON.stringify(text)]) {
+        expect(scrubSecrets(form)).not.toContain(body.slice(0, 35));
+        expect(scrubSecrets(form)).toContain(REDACTED);
+      }
+  });
+
   it('leaves ordinary text alone', () => {
     for (const text of [
       'GET https://api.github.com:443/repos/acme/app',
@@ -32,6 +55,8 @@ describe('scrubSecrets', () => {
       'src/gsk_helper.ts depends on verifyToken',
       'https://example.com/a:b/c@d',
       'inst_01JD8Y3A1B2C bearer of news',
+      'scheme: Bearer authentication-required',
+      'risk-score task-force',
     ])
       expect(scrubSecrets(text)).toBe(text);
   });

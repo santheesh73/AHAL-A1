@@ -85,7 +85,8 @@ describe('logger value scrubbing (ADR 0022)', () => {
     });
     const log = createLogger({ name: 'test', destination });
     for (const [name, value] of Object.entries(secrets)) {
-      log.warn(`failed with ${value} for ${name}`);
+      log.warn(`failed with ${value} for ${name}\n${value}\t${value}`);
+      log.warn({ raw: JSON.stringify({ key: value }) }, name);
       log.error({ err: new Error(`outer ${value}`, { cause: new Error(`inner ${value}`) }) }, name);
       log.info({ a: { b: { c: `"${value}"` } } }, name);
     }
@@ -94,7 +95,7 @@ describe('logger value scrubbing (ADR 0022)', () => {
     expect(out).not.toContain(body);
     expect(out).not.toContain('hunter2pw');
     expect(out).toContain('postgres://ahal:[redacted]@db.internal:5432/ahal');
-    expect(lines).toHaveLength(16);
+    expect(lines).toHaveLength(21);
     for (const line of lines) expect(() => JSON.parse(line) as unknown).not.toThrow();
   });
 });
