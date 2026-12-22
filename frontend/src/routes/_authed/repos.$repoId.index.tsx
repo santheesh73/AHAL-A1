@@ -10,7 +10,9 @@ import { QueryView } from '@/components/common/QueryView';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { accuracyQueryOptions } from '@/features/accuracy/hooks/useAccuracy';
 import { OverviewCards } from '@/features/overview/components/OverviewCards';
+import { OverviewTrends } from '@/features/overview/components/OverviewTrends';
 import { RiskTrend } from '@/features/overview/components/RiskTrend';
 import { UnresolvedRate } from '@/features/overview/components/UnresolvedRate';
 import { overviewQueryOptions, useOverview } from '@/features/overview/hooks/useOverview';
@@ -22,6 +24,7 @@ export const Route = createFileRoute('/_authed/repos/$repoId/')({
   loaderDeps: ({ search }) => ({ window: search.window }),
   loader: ({ context, params, deps }) => {
     void context.queryClient.prefetchQuery(overviewQueryOptions(params.repoId, deps.window));
+    void context.queryClient.prefetchQuery(accuracyQueryOptions(params.repoId));
   },
   component: OverviewPage,
 });
@@ -69,12 +72,14 @@ function OverviewPage() {
                 }
               />
               <UnresolvedRate rate={data.unresolvedRate} />
+              <OverviewTrends repoId={repoId} />
             </div>
           ) : (
             <div className="space-y-6">
               <OverviewCards overview={data} repoId={repoId} />
               <UnresolvedRate rate={data.unresolvedRate} />
               <RiskTrend rows={data.riskTrend} />
+              <OverviewTrends repoId={repoId} />
               <p className="text-sm">
                 <Link
                   to="/repos/$repoId/prs"

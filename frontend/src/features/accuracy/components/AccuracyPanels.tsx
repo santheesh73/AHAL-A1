@@ -280,21 +280,25 @@ function WeeklyTable({
   );
 }
 
-function Trend({
+/** One weekly rate: a line chart with a table alternative. Shared with the S3 overview. */
+export function Trend({
   title,
   rows,
   name,
   extra,
+  headingLevel = 4,
 }: {
   title: string;
   rows: { weekStart: string; rate: number | null; shownItems?: number }[];
   name: string;
   extra?: string;
+  headingLevel?: 3 | 4;
 }) {
+  const Heading = headingLevel === 3 ? 'h3' : 'h4';
   if (rows.length === 0) {
     return (
       <section aria-label={title} className="space-y-1">
-        <h4 className="text-sm font-semibold">{title}</h4>
+        <Heading className="text-sm font-semibold">{title}</Heading>
         <p className="text-muted-foreground text-sm">No weeks of data yet.</p>
       </section>
     );
@@ -306,7 +310,7 @@ function Trend({
   return (
     <ChartWithTable
       title={title}
-      headingLevel={4}
+      headingLevel={headingLevel}
       chart={
         <Suspense fallback={chartFallback('h-48')}>
           <WeeklyRateChart rows={rows} label={label} name={name} />
