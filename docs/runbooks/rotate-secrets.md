@@ -3,6 +3,16 @@
 All secrets live in the platform's secret store (`fly secrets`), never in git or logs. Rotate on a schedule (90 days)
 and at once after a suspected leak. Each rotation restarts the machines of the app it changes.
 
+## A scan or push protection found a key
+
+CI's `secret scan (gitleaks)` job, `pnpm security:secrets` and GitHub push protection look for credentials.
+1. Treat a real key as leaked, even on a branch or in a later-deleted file: the repository is public. **Rotate it first**
+   (sections below), then clean up. Rewriting history does not undo a leak.
+2. Remove it from the code and read it from the environment. The scan covers history, so it keeps failing on the old
+   commit: add that finding's fingerprint to `.gitleaksignore` with the comment `revoked <date>`.
+3. A false positive: add its fingerprint with the reason. Never exclude a whole path or rule.
+4. Check the provider's access log for use of the key since the commit's date.
+
 ## GitHub App private key (`GITHUB_APP_PRIVATE_KEY_PATH`, worker)
 
 1. GitHub → the App's settings → *Private keys* → **Generate a private key** (GitHub allows several at once).

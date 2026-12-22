@@ -32,6 +32,20 @@ Severity follows CVSS-style buckets: critical, high, medium, low, info.
 | F-6 | moderate (dev only) | `pnpm audit` (all deps) reports 5 moderate advisories, all in dev-only tooling: `drizzle-kit` → `esbuild` 0.18.20 (dev-server CORS), `testcontainers` → `archiver` → `glob` 10.5.0 / `minimatch` 9.0.9. | **Accepted** — never installed in images (`pnpm deploy --prod`), never run against untrusted input or exposed on a network. Revisit when upstreams release. |
 | F-7 | info | Deletion confirmation e-mail is not sent (no e-mail service). | **Accepted (owner decision)** — `DeletionNotifier` logs `deletion_confirmation`; an e-mail service is an owner decision (paid service). |
 
+### Findings of 2026-12-22 (security layers and guardrails, [ADR 0022](./adr/0022-guardrails.md))
+
+| ID | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| F-15 | medium | The LLM verifier checked names and numbers only. A sentence naming nothing false could still call a high risk "low", say "safe to merge" or tell the reviewer to skip tests, and a PR author can steer the model through file and symbol names. | **Fixed** — input and output guardrails (`adapters/llm/src/guardrails.ts`); a closed vocabulary for summary sentences; adversarial tests with a model that obeys the injection. |
+| F-16 | medium | LLM budget bypass: an answer without `usage`, and every failed or timed-out call, cost 0 tokens; the check before a call ignored the prompt. The response body was unbounded and redirects were followed. | **Fixed** — estimates for missing usage, failed calls charged what they may have cost, prompt counted, 64 KB cap, `redirect: 'error'`. Tests. |
+| F-17 | medium | On live dashboard routes the session check ran before the rate limiter, so refused requests (401, 403) were never counted. A signed sign-in state sent as the session cookie also bought a fresh bucket per request. | **Fixed** — authentication moved to `preParsing`, still before body parsing and validation. Sign-in is keyed by IP, and only a session ID's shape selects a session bucket. Tests. |
+| F-18 | medium | Log redaction worked by field name only: a token or connection URL inside an error message was logged. | **Fixed** — every finished log line is scrubbed by value. Tests, including nested causes. |
+| F-19 | medium (availability) | A database connection closed by Postgres while idle or checked out emitted an unhandled `error`, which ends the process. No statement or idle-transaction limit. | **Fixed** — listeners in `createDb`; API 15 s / 15 s, worker 5 min idle in transaction. Int tests. |
+| F-20 | medium (CI) | Script injection: `boundary.yml` spliced the PR's branch name, and `bench.yml` an input, into a shell script. Impact limited: read-only token, no secrets. | **Fixed** — passed through `env`; zizmor lints workflows in CI. |
+| F-21 | low | No second check behind the CSRF token, no tighter limit on sign-in or writes, no default cache policy. | **Fixed** — `Origin` check, 20/min per IP on sign-in, 60/min per session on each write endpoint, `no-store` by default. |
+| F-22 | low | Stored GitHub tokens were decrypted without requiring the full 16-byte GCM tag. | **Fixed** — `authTagLength: 16`. Test. |
+| F-23 | medium (process) | The repository is public, with secret scanning, push protection and `main` protection off. | **Open, owner** — this environment may not change repository settings; steps in [`progress/SECURITY.md`](./progress/SECURITY.md). CI scans the whole history meanwhile: no real key found. |
+
 ## Checklist
 
 Each item: **pass** (evidence), **fixed** (finding), or **accepted** (reason).
@@ -65,6 +79,7 @@ Repo visibility is re-checked against GitHub per session (permission cache, B7).
   (`ANALYSIS_DEADLINE_MS`, checked before and between stages; SCIP gets the remaining time), compute budget per
   repo per month.
 - **Rate limit:** 600 requests/minute per signed session (hashed) or per IP; forged cookies fall back to the IP bucket.
+  Sign-in 20/minute per IP, each write endpoint 60/minute per session. Counted per API instance, in memory.
 
 ### SSRF — pass
 
