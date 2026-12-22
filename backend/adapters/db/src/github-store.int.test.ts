@@ -22,6 +22,7 @@ import {
   isSuspended,
   loadPrediction,
   migrate,
+  pullRequestCommentUrl,
   registerInstallation,
   repoState,
   savePrediction,
@@ -126,6 +127,18 @@ describe('GitHub App store against Postgres 16', () => {
       expect(await commentIdOf(tx, PR.id)).toBeNull();
       await setCommentId(tx, PR.id, 9_007_199_254);
       expect(await commentIdOf(tx, PR.id)).toBe(9_007_199_254);
+      const link = '#issuecomment-9007199254';
+      // GitHub's own PR address when the webhook carried it, else the repository's current name.
+      expect(await pullRequestCommentUrl(tx, PR.id, REPO.fullName)).toBe(
+        `https://github.com/${REPO.fullName}/pull/${PR.number}${link}`,
+      );
+      const url = 'https://github.example/team-ragnarok/storefront/pull/482';
+      await tx.query('UPDATE pull_requests SET html_url = $2 WHERE id = $1', [PR.id, url]);
+      expect(await pullRequestCommentUrl(tx, PR.id, REPO.fullName)).toBe(`${url}${link}`);
+      await tx.query('UPDATE pull_requests SET html_url = NULL WHERE id = $1', [PR.id]);
+      await setCommentId(tx, PR.id, null);
+      expect(await commentIdOf(tx, PR.id)).toBeNull();
+      expect(await pullRequestCommentUrl(tx, PR.id, REPO.fullName)).toBeNull();
     });
   });
 

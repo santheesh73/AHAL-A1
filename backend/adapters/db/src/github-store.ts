@@ -358,7 +358,12 @@ export async function commentIdOf(tx: TenantTx, prId: string): Promise<number | 
   return v === null || v === undefined ? null : Number(v);
 }
 
-export async function setCommentId(tx: TenantTx, prId: string, commentId: number): Promise<void> {
+/** null: the comment is gone from GitHub (E10 must not link to it). */
+export async function setCommentId(
+  tx: TenantTx,
+  prId: string,
+  commentId: number | null,
+): Promise<void> {
   await tx.query('UPDATE pull_requests SET comment_id = $2 WHERE id = $1', [prId, commentId]);
 }
 

@@ -584,7 +584,12 @@ export const analyzePrProcessor = (deps: AnalyzePrDeps) => (logger: Logger) => {
             commentId,
             createIfMissing: above,
           });
-          if (!posted) return 'none';
+          if (!posted) {
+            // Deleted on GitHub and not wanted again: E10 would link to a comment that is gone.
+            if (commentId !== null)
+              await withTenant(db, tenant, (tx) => setCommentId(tx, prId, null));
+            return 'none';
+          }
           if (posted.commentId !== commentId)
             await withTenant(db, tenant, (tx) => setCommentId(tx, prId, posted.commentId));
           return above ? 'created_or_updated' : 'now_low';
