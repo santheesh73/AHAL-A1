@@ -20,6 +20,9 @@ behind the redirect. The request metric now records the failure's own status.
 sign-in sets no cookie. A PR therefore needs the `breaking-contract` label. The web app needs no change for it: the login
 page already shows "Sign-in failed. Try again." for any `error`.
 
+`contracts.yml` now also runs when a label is added. Before, the label could not turn a failed check green without another
+push.
+
 ## Left for a frontend session
 
 - A1: replace the "No comment posted (low risk)" text (`ReportHeader.tsx`, `docs/frontend-spec.md`). Null means "no

@@ -2,6 +2,8 @@ name: contracts
 
 on:
   pull_request:
+    # `labeled`: adding `breaking-contract` to an open PR re-runs the check; a plain re-run keeps the old labels.
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'shared/contracts/**'
 
