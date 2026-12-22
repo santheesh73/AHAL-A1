@@ -443,7 +443,7 @@ Branch `claude/nifty-cray-86ht1u`. Commits:
 | Copy review vs §11 | `lib/copy.test.ts` parses §11 (label table, Uncalibrated tooltip, UNRESOLVED explanation, STATIC/HISTORY/BOTH tooltip, tier tooltips) and compares it with `lib/labels.ts` word for word. Every quoted §11 string was found in source. The templated ones were checked by hand. No copy needed changing |
 | WCAG 2.1 AA audit | Table below. Axe 0 violations on every route state × light/dark × 1280/1024/375 |
 | Initial JS ≤ 250 KB gzip | **206.3 KB** (python gzip -9 over the scripts in `dist/index.html`; F5 205.6 KB; react-virtual +0.7 KB). Cytoscape, Recharts and every route stay lazy |
-| LCP ≤ 2 s on the repo list; CLS ≤ 0.1; INP ≤ 200 ms | Measurements below. Green on mocks and live |
+| LCP ≤ 2 s on the repo list; CLS ≤ 0.1; INP ≤ 200 ms | Measurements below. Met on the live API at CPU ×1 and ×2 and on mocks at ×1. **Missed on mocks at ×2** (repo-list LCP 2068 ms, MSW latency included) |
 | Long tables virtualised above 200 rows | `components/common/useVirtualRows.tsx` (`@tanstack/react-virtual` 3.15.4, window scroller, real `<table>` with `aria-hidden` spacer rows). `aria-rowcount` / `aria-rowindex` give the full count. The focused row and the row whose details are open stay rendered (by id, so a poll or re-sort keeps focus). Used in the graph List view and the PR list (after Load more). Vitest (5 + PR list) and e2e: 500 nodes → < 120 rows rendered, Tab past the window, scroll to row 499, close the details of row 480 → focus back on its row |
 | §16 defaults | Below, each decided by default |
 
@@ -488,7 +488,7 @@ Fixes found by measuring:
 
 | Check | Result |
 | --- | --- |
-| Axe (wcag2a/aa, 21a/aa) every route state × light/dark × 1280/1024/375 | 0 violations. Fixed: settings form overflow at 375 (grid `minmax(0,1fr)`, fieldset `min-w-0`); wide tables at 375 become a focusable "… (scrolls sideways)" region only while they overflow (scrollable-region-focusable). Every app table now has a name |
+| Axe (wcag2a/aa, 21a/aa) every route state × light/dark × 1280/1024/375 | 0 violations. Fixed: settings form overflow at 375 (grid `minmax(0,1fr)`, fieldset `min-w-0`); wide tables at 375 become a focusable "… (scrolls sideways)" region only while they overflow (scrollable-region-focusable). Every app table has a name (`aria-label` or `<caption>`; the PR, affected and repository tables gained one), so the region is named after it |
 | Reflow at 320 px (1.4.10), 8 pages | No page-level horizontal scroll |
 | Keyboard sweep, 7 pages | Skip link first. Every stop shows an indicator that focus adds: focused vs unfocused computed outline, painted box-shadow and visible border must differ, after transitions finish. Checked by removing a ring on purpose, which fails. No stop repeats (no traps). Tab panels gained a focus ring |
 | Keyboard scrolling of wide tables at 375 | Arrow keys scroll the focused region |
@@ -532,6 +532,8 @@ Fixes found by measuring:
 - **Overview load:** the overview body now waits for the card's two reads (E08 first page, E15) unless the card was already dismissed or completed.
 
 ## Known gaps
+- **Tall rows on phones:** in the 500-node List view at 375 px, rows of nodes with many parents are about twice the 53 px estimate (the Parents column wraps inside the sideways-scrolling table). The virtualiser measures each row, so the scroll position corrects while scrolling. Same layout as F3; the small graph renders as before.
+- **All-null trend series:** a weekly trend whose weeks are all null (E14 `no-backtest` dismissal rate) draws empty axes rather than "No weeks of data yet." That is the F5 `Trend` component's behaviour, shared with S8; the table view reads "—" per week.
 - **CI:** no staging deploy; the live and perf runs are local only. CI jobs for `e2e:live` and `e2e:perf` are not wired (root `.github/` is outside this boundary).
 - **Weekly CI-minutes series:** waits for the API request.
 
