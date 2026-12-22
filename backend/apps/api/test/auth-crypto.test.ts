@@ -20,8 +20,10 @@ describe('session crypto', () => {
     expect(a).toMatch(/^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
     expect(cipher.decrypt(a)).toBe('ghu_secret');
     const [v, iv, tag, ct] = a.split('.');
-    const flipped = `${v}.${iv}.${tag}.${ct!.slice(0, -2)}${ct!.endsWith('A') ? 'B' : 'A'}${ct!.slice(-1)}`;
+    const flipped = `${v}.${iv}.${tag}.${ct!.slice(0, -2)}${ct!.at(-2) === 'A' ? 'B' : 'A'}${ct!.slice(-1)}`;
     expect(() => cipher.decrypt(flipped)).toThrow();
+    const shortTag = Buffer.from(tag!, 'base64url').subarray(0, 4).toString('base64url');
+    expect(() => cipher.decrypt(`${v}.${iv}.${shortTag}.${ct}`)).toThrow();
     expect(() => createTokenCipher('y'.repeat(32)).decrypt(a)).toThrow();
     expect(() => cipher.decrypt('v0.a.b.c')).toThrow(/format/);
   });

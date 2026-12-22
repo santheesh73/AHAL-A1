@@ -53,7 +53,9 @@ export function createTokenCipher(secret: string): TokenCipher {
     decrypt(sealed) {
       const [v, iv, tag, ct] = sealed.split('.');
       if (v !== VERSION || !iv || !tag || ct === undefined) throw new Error('unknown token format');
-      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
+      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'), {
+        authTagLength: 16, // a truncated tag is easier to forge
+      });
       decipher.setAuthTag(Buffer.from(tag, 'base64url'));
       return Buffer.concat([
         decipher.update(Buffer.from(ct, 'base64url')),
