@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { AnalysisStatusChip } from '@/components/common/AnalysisStatusChip';
 import { RelativeTime } from '@/components/common/RelativeTime';
@@ -31,7 +31,8 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
   const [wasInFlight, setWasInFlight] = useState(false);
   if (inFlight > 0 && !wasInFlight) setWasInFlight(true);
   // After many "Load more" clicks: only rows near the viewport are rendered (spec §12).
-  const v = useVirtualRows({ count: prs.length, columns: 8, estimateSize: 61 });
+  const keys = useMemo(() => prs.map((pr) => pr.id), [prs]);
+  const v = useVirtualRows({ keys, columns: 8, estimateSize: 61 });
   return (
     <>
       <p className="sr-only" aria-live="polite" role="status">
@@ -41,7 +42,7 @@ export function PrTable({ repoId, prs }: { repoId: string; prs: Pr[] }) {
             ? 'All analyses finished'
             : ''}
       </p>
-      <Table {...v.tableProps}>
+      <Table aria-label="Pull requests" {...v.tableProps}>
         <TableHeader>
           <TableRow {...v.headerRowProps}>
             <TableHead>Pull request</TableHead>

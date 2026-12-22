@@ -1,5 +1,13 @@
 import { defaultRangeExtractor, useWindowVirtualizer, type Range } from '@tanstack/react-virtual';
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from 'react';
 
 /** Spec §12: tables longer than this render only the rows near the viewport. */
 export const VIRTUALIZE_ABOVE = 200;
@@ -20,19 +28,25 @@ export interface VirtualRowProps {
  * full count through `aria-rowcount` / `aria-rowindex`. Find-in-page only sees rendered rows.
  */
 export function useVirtualRows({
-  count,
+  keys,
   columns,
+  pinned = null,
   estimateSize = 49,
   threshold = VIRTUALIZE_ABOVE,
 }: {
-  count: number;
+  /** One stable key per row (an id), in display order. Sizes and focus follow keys, not indexes. */
+  keys: readonly string[];
   columns: number;
+  /** A row kept rendered wherever the user scrolls (e.g. the row whose details are open). */
+  pinned?: string | null;
   estimateSize?: number;
   threshold?: number;
 }) {
+  const count = keys.length;
   const enabled = count > threshold;
   const bodyRef = useRef<HTMLTableSectionElement | null>(null);
-  const focused = useRef<number | null>(null);
+  // The focused row's key: it stays rendered, so focus is never lost while scrolling or re-sorting.
+  const focused = useRef<string | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
 
   // Where the table body starts on the page; it moves when content above it changes size.
@@ -47,15 +61,19 @@ export function useVirtualRows({
     return () => ro.disconnect();
   }, [enabled]);
 
-  const rangeExtractor = useCallback((range: Range) => {
-    const indexes = defaultRangeExtractor(range);
-    const f = focused.current;
-    if (f !== null && f < range.count && !indexes.includes(f)) {
-      indexes.push(f);
-      indexes.sort((a, b) => a - b);
-    }
-    return indexes;
-  }, []);
+  const indexOf = useMemo(() => new Map(keys.map((k, i) => [k, i])), [keys]);
+  const getItemKey = useCallback((i: number) => keys[i] ?? i, [keys]);
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      for (const key of [focused.current, pinned]) {
+        const i = key === null ? undefined : indexOf.get(key);
+        if (i !== undefined && !indexes.includes(i)) indexes.push(i);
+      }
+      return indexes.sort((a, b) => a - b);
+    },
+    [indexOf, pinned],
+  );
 
   const virtualizer = useWindowVirtualizer({
     count,
@@ -63,14 +81,18 @@ export function useVirtualRows({
     overscan: 10,
     scrollMargin,
     enabled,
+    getItemKey,
     rangeExtractor,
   });
 
-  const onFocus = useCallback((e: FocusEvent<HTMLTableSectionElement>) => {
-    const row = (e.target as HTMLElement).closest('tr[data-index]');
-    const i = row ? Number(row.getAttribute('data-index')) : NaN;
-    focused.current = Number.isNaN(i) ? null : i;
-  }, []);
+  const onFocus = useCallback(
+    (e: FocusEvent<HTMLTableSectionElement>) => {
+      const row = (e.target as HTMLElement).closest('tr[data-index]');
+      const i = row ? Number(row.getAttribute('data-index')) : NaN;
+      focused.current = Number.isNaN(i) ? null : (keys[i] ?? null);
+    },
+    [keys],
+  );
   const onBlur = useCallback((e: FocusEvent<HTMLTableSectionElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget)) focused.current = null;
   }, []);

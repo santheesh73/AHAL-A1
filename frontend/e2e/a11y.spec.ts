@@ -116,9 +116,35 @@ test.describe('keyboard · focus is visible and never trapped', () => {
           // Dev-only overlays (Mock panel, Query devtools) are not part of the app.
           if (el.closest('[data-dev-only], .tsqd-parent-container'))
             return { id: 'dev-only', ring: true };
-          const s = getComputedStyle(el);
-          const ring =
-            (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';
+          // The indicator must be something focus adds: compare with the same element unfocused
+          // (buttons and inputs carry a shadow at rest, so "has a box-shadow" alone proves nothing).
+          // Only what paints: shadows with a visible colour and a non-zero size.
+          const paintedShadows = (v: string) =>
+            v === 'none'
+              ? ''
+              : v
+                  .split(/,(?![^(]*\))/)
+                  .map((sh) => sh.trim())
+                  .filter((sh) => {
+                    const alpha = /rgba?\(([^)]*)\)/.exec(sh)?.[1]?.split(',')[3];
+                    const visible = alpha === undefined || parseFloat(alpha) > 0;
+                    const sizes = sh.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+px/g) ?? [];
+                    return visible && sizes.some((n) => parseFloat(n) !== 0);
+                  })
+                  .join(',');
+          const look = () => {
+            // Read the end state of focus transitions (shadcn animates box-shadow), not frame one.
+            for (const a of el.getAnimations()) a.finish();
+            const s = getComputedStyle(el);
+            const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
+            const border = parseFloat(s.borderTopWidth) > 0 ? s.borderColor : '';
+            return `${outline ? s.outline : ''}|${paintedShadows(s.boxShadow)}|${border}`;
+          };
+          const focusedLook = look();
+          el.blur();
+          const restLook = look();
+          el.focus();
+          const ring = focusedLook !== restLook;
           // A per-element id, so two look-alike controls side by side are told apart.
           el.dataset.focusStop ??= String(document.querySelectorAll('[data-focus-stop]').length);
           const name = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40);

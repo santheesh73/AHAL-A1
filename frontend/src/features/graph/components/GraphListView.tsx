@@ -77,7 +77,25 @@ export function GraphListView({
   }, [graph, sort]);
 
   // 500-node graphs: only rows near the viewport are rendered (spec §12).
-  const v = useVirtualRows({ count: rows.length, columns: COLUMNS.length + 2, estimateSize: 53 });
+  const keys = useMemo(() => rows.map((n) => n.id), [rows]);
+  // The row whose details were opened last stays rendered, so focus can return to it on close.
+  const [lastSelected, setLastSelected] = useState(selected);
+  if (selected && selected !== lastSelected) setLastSelected(selected);
+  const v = useVirtualRows({
+    keys,
+    pinned: selected ?? lastSelected ?? null,
+    columns: COLUMNS.length + 2,
+    estimateSize: 53,
+  });
+  // "+N more" stays open when a virtualised row scrolls out and back in.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleExpanded = (id: string, open: boolean) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const toggleSort = (key: SortKey) =>
     setSort((s) =>
@@ -164,7 +182,11 @@ export function GraphListView({
                 <FileLink target={n.ref} />
               </TableCell>
               <TableCell className="text-muted-foreground max-w-64 text-xs whitespace-normal">
-                <Parents labels={parents.get(n.id) ?? []} />
+                <Parents
+                  labels={parents.get(n.id) ?? []}
+                  open={expanded.has(n.id)}
+                  onToggle={(open) => toggleExpanded(n.id, open)}
+                />
               </TableCell>
             </TableRow>
           );
@@ -177,14 +199,22 @@ export function GraphListView({
 const PARENTS_SHOWN = 3;
 
 /** The first few parents, then a count, so a hub node does not make its row very tall. */
-function Parents({ labels }: { labels: string[] }) {
+function Parents({
+  labels,
+  open,
+  onToggle,
+}: {
+  labels: string[];
+  open: boolean;
+  onToggle: (open: boolean) => void;
+}) {
   if (labels.length === 0) return <>—</>;
   const rest = labels.length - PARENTS_SHOWN;
   return (
     <>
       {labels.slice(0, PARENTS_SHOWN).join(', ')}
       {rest > 0 && (
-        <details className="mt-0.5">
+        <details className="mt-0.5" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
           <summary className="cursor-pointer underline-offset-2 hover:underline">
             +{rest} more
           </summary>

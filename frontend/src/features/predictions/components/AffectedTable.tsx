@@ -28,7 +28,7 @@ export function AffectedTable({ report }: { report: PredictionReportData }) {
 
   return (
     <div className="space-y-3">
-      <Table>
+      <Table aria-label="Affected items">
         <TableHeader>
           <TableRow>
             <TableHead className="w-10 text-right">Rank</TableHead>

@@ -27,7 +27,7 @@ export function RepoTable({ repos }: { repos: Repo[] }) {
           ? `Indexing history for ${formatCount(indexing)} ${indexing === 1 ? 'repository' : 'repositories'}`
           : ''}
       </p>
-      <Table>
+      <Table aria-label="Repositories">
         <TableHeader>
           <TableRow>
             <TableHead>Repository</TableHead>

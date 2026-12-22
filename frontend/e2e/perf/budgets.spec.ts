@@ -127,7 +127,10 @@ test.describe('spec §12 budgets', () => {
   });
 
   test('overview and report pages keep CLS ≤ 0.1', async ({ browser }) => {
-    for (const path of [`/repos/${REPO}`, `/predictions/${PRED}`, `/repos/${REPO}/accuracy`]) {
+    const paths = [`/repos/${REPO}`, `/predictions/${PRED}`, `/repos/${REPO}/accuracy`];
+    // A new repo: the Get started card shows above the overview (MSW state; mocks only).
+    if (MOCK) paths.push(`/repos/${REPO}?mock=E14:no-backtest`);
+    for (const path of paths) {
       const context = await browser.newContext({
         storageState: test.info().project.use.storageState,
       });

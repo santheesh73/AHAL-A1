@@ -503,6 +503,15 @@ test.describe('F6 · long tables are virtualised (spec §12)', () => {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await expect(table.locator('tbody tr[data-index="499"]')).toBeAttached();
       expect(await rendered()).toBeLessThan(120);
+
+      // Opening a far-down row's details scrolls up to the panel; closing returns focus to that row.
+      const far = table.locator('tbody tr[data-index="480"] button').first();
+      await far.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('[data-node-details] h3')).toBeFocused();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole('button', { name: 'Close node details' }).click();
+      await expect(table.locator('tbody tr[data-index="480"] button').first()).toBeFocused();
     },
   );
 });

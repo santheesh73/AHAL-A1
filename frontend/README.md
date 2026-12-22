@@ -16,3 +16,11 @@ frontend/scripts/live-stack.sh
 Then `VITE_API_MODE=live pnpm --filter @ahal/web dev` and sign in, or `pnpm --filter @ahal/web e2e:live`.
 Live e2e skips `@mock-only` tests (MSW states, Mock panel, screenshots) and adds the `@live-only` spec
 (`e2e/live.spec.ts`: OAuth, CSRF, a real 412). Each live run reseeds the mock world first.
+
+## Performance budgets (spec §12)
+
+`pnpm --filter @ahal/web e2e:perf` builds the app, serves it with `vite preview` and measures it in Chromium,
+throttled to the spec's "cable, mid-range laptop" (5 Mbps down, 1 Mbps up, 28 ms RTT, CPU ×1). Each page is
+loaded cold three times and the median is checked: repo list LCP ≤ 2.0 s, CLS ≤ 0.1, INP ≤ 200 ms; a 500-node
+graph interactive ≤ 3 s. `PERF_API=live` measures against `scripts/live-stack.sh` (the graph check needs mocks
+and is skipped), and `PERF_CPU=2` is a stress run. Mock numbers include MSW's 300–800 ms latency per call.

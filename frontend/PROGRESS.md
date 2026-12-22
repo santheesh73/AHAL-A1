@@ -419,3 +419,121 @@ Gates: lint, typecheck clean; Vitest 243 (39 files); `pnpm depcruise` clean. Ini
 
 ## Next
 MODE one-milestone · START F6 · GIT local-commits
+
+---
+
+# F6 · Polish: trends, onboarding, copy, a11y, performance (spec §11, §12, §16) — report
+
+Branch `claude/nifty-cray-86ht1u`. Commits:
+- overview trends;
+- Get started card;
+- virtualisation;
+- data-analytics;
+- copy review;
+- a11y audit;
+- performance budgets;
+- review fixes + this report.
+
+## Acceptance evidence
+
+| Criterion | Evidence |
+| --- | --- |
+| Trends over time | S3 "Trends over time": weekly dismissal rate (with items shown) and UNRESOLVED rate from E14 `liveTrends`. Chart + "View as table", gaps / "—" for null weeks. An E14 error shows only in that section. `overview.test.tsx`. Weekly CI-minutes-saved series requested (docs/agents/api-requests.md, 2026-12-22); no UI until it exists |
+| Onboarding | "Get started" card on S3. Six steps from data the app already reads: E04 installed, E06 backfill, E14 backtest, E08 completed or partial analysis, E15 `updatedBy`, E14 gate. Each step shows text status (Done / To do / Couldn't check) and a link to the screen that completes it ("Ask a repo admin" for non-admins). Dismiss and all-done are remembered per repo in localStorage; after that the card makes no requests. Focus moves to the Overview heading on dismiss. `onboarding.test.tsx` (8) |
+| Copy review vs §11 | `lib/copy.test.ts` parses §11 (label table, Uncalibrated tooltip, UNRESOLVED explanation, STATIC/HISTORY/BOTH tooltip, tier tooltips) and compares it with `lib/labels.ts` word for word. Every quoted §11 string was found in source. The templated ones were checked by hand. No copy needed changing |
+| WCAG 2.1 AA audit | Table below. Axe 0 violations on every route state × light/dark × 1280/1024/375 |
+| Initial JS ≤ 250 KB gzip | **206.3 KB** (python gzip -9 over the scripts in `dist/index.html`; F5 205.6 KB; react-virtual +0.7 KB). Cytoscape, Recharts and every route stay lazy |
+| LCP ≤ 2 s on the repo list; CLS ≤ 0.1; INP ≤ 200 ms | Measurements below. Green on mocks and live |
+| Long tables virtualised above 200 rows | `components/common/useVirtualRows.tsx` (`@tanstack/react-virtual` 3.15.4, window scroller, real `<table>` with `aria-hidden` spacer rows). `aria-rowcount` / `aria-rowindex` give the full count. The focused row and the row whose details are open stay rendered (by id, so a poll or re-sort keeps focus). Used in the graph List view and the PR list (after Load more). Vitest (5 + PR list) and e2e: 500 nodes → < 120 rows rendered, Tab past the window, scroll to row 499, close the details of row 480 → focus back on its row |
+| §16 defaults | Below, each decided by default |
+
+Gates: lint, typecheck clean; Vitest **264** (43 files); `pnpm depcruise` clean; build clean.
+E2E:
+- mock: **@@MOCK@@**;
+- live (`live-stack.sh`): **178 passed** before the review fixes, **@@LIVE@@** after;
+- perf: 3 passed (mock), 2 passed + 1 skipped (live; the graph check needs mocks);
+- screenshots `e2e/screenshots/F6/`: **@@SHOTS@@**.
+
+## Performance (spec §12)
+`pnpm --filter @ahal/web e2e:perf`:
+- Production build served with `vite preview`, Chromium.
+- Throttled with CDP to the spec's "cable": 5 Mbps down, 1 Mbps up, 28 ms RTT.
+- CPU ×1 by default; PERF_CPU=2 for a stress run.
+- Cold load, median of 3 (the CLS pages: 1 run each).
+
+| Measure | Budget | Mock ×1 | Mock ×2 | Live ×1 | Live ×2 |
+| --- | --- | --- | --- | --- | --- |
+| Repo list LCP | ≤ 2000 ms | 1704 | 2068 | 892 | 1048 |
+| Repo list CLS | ≤ 0.1 | 0 | 0 | 0 | 0 |
+| Repo list INP (search box) | ≤ 200 ms | 40 | 104 | 48 | 80 |
+| Graph 500 nodes interactive after opening the tab | ≤ 3000 ms | 1544 | 2508 | — | — |
+| CLS: overview / report / accuracy | ≤ 0.1 | 0 / 0.001 / 0 | 0 / 0.001 / 0 | 0 / 0.001 / 0 | 0 / 0.001 / 0 |
+| CLS: overview with the Get started card | ≤ 0.1 | 0 | — | — | — |
+
+Notes on how much these numbers prove:
+- **Latency:** mock numbers include MSW's seeded 300–800 ms latency per request (two sequential requests on the repo list). That is slower than the live API, which answers in a few ms locally. Live numbers do not include real network distance beyond the throttle.
+- **CPU:** ×1 is this container's CPU. ×2 (Chromium's "mid-tier mobile" factor is 4) is the closer stand-in for a mid-range laptop. At ×2 the mock repo-list LCP (2068 ms) is just over budget, while the live one is under (1048 ms).
+- **Graph timing:** it starts after the report page has loaded and been idle for 1 s, because the Cytoscape chunk is preloaded on idle. A deep link straight to `?tab=graph` is not timed here. The F3 dev e2e (CPU ×1, ≤ 3 s) covers it.
+- **"Interactive":** the canvas is visible and the main thread has answered a click on it. Layout of graphs over 200 nodes is synchronous (no animation), so this is after layout; it does not check that a node was hit.
+
+Fixes found by measuring:
+- **Report page CLS 0.26 → 0.001:** the repo frame column appeared late; it now keeps its space with skeletons while pending.
+- **500-node graph 3.6 s → 1.5 s:**
+  - the Cytoscape chunk is preloaded when the report is idle;
+  - graph data is prefetched on Graph-tab hover or focus;
+  - dagre ranks graphs above 200 nodes with `longest-path`. Layout went 1626 → 1024 ms at ×2; network simplex is kept for small graphs.
+- **The Get started card would push the overview down when it appeared:** the overview body waits (skeleton) until the card knows whether it shows, and its reads start in the route loader (overview LCP 2.4 → 1.8 s on mocks).
+
+## WCAG 2.1 AA audit (`e2e/a11y.spec.ts`)
+
+| Check | Result |
+| --- | --- |
+| Axe (wcag2a/aa, 21a/aa) every route state × light/dark × 1280/1024/375 | 0 violations. Fixed: settings form overflow at 375 (grid `minmax(0,1fr)`, fieldset `min-w-0`); wide tables at 375 become a focusable "… (scrolls sideways)" region only while they overflow (scrollable-region-focusable). Every app table now has a name |
+| Reflow at 320 px (1.4.10), 8 pages | No page-level horizontal scroll |
+| Keyboard sweep, 7 pages | Skip link first. Every stop shows an indicator that focus adds: focused vs unfocused computed outline, painted box-shadow and visible border must differ, after transitions finish. Checked by removing a ring on purpose, which fails. No stop repeats (no traps). Tab panels gained a focus ring |
+| Keyboard scrolling of wide tables at 375 | Arrow keys scroll the focused region |
+| Reduced motion (2.3.3) | No animation over 20 ms, no `.animate-spin` |
+| Esc closes dialogs and returns focus; graph list fallback | Covered since F3/F4 (flows.spec) and still green |
+
+## Copy (spec §11)
+| Source | Checked against | Result |
+| --- | --- | --- |
+| `RISK_TERM_LABEL`, `UNRESOLVED_REASON_LABEL`, tier / mode labels | §11 label table | Equal (Vitest) |
+| `COPY.uncalibratedTooltip`, `unresolvedExplanation`, `sourceTooltip` | §11 standard copy | Equal (Vitest) |
+| `TIER_TOOLTIP` | §11 tier tooltips | Equal (Vitest) |
+| Empty / error / toast strings on every screen | §11 tone (plain, sentence case, no blame, no "!") | Read by hand; no changes |
+
+## §16 open questions: decided by default
+1. **Analytics:** no tracking code. `data-analytics` attributes are on key actions, with names from one list (`lib/analytics.ts`); a test checks every name is used and no raw strings exist. The actions: sign in/out, copy test command, open graph, mark as wrong, undo, save settings, load more, view as table, copy fingerprint, onboarding step and dismiss.
+2. **Brand:** Inter + neutral zinc, text logo "AHAL" (already in place since F0).
+3. **PR list paging:** "Load more" (since F2).
+4. **Risk diff between pushes:** not built (S5 history list only).
+5. **Mobile:** read-only scope is recorded. Pages are readable at 375 px (axe + reflow above). Write actions are not hidden on phones, because the spec only fixes the scope and asks for no UI.
+
+## Independent review: fixed
+- **Graph List view lost the opener row's focus** after the node details closed (the row had scrolled out and unmounted). The selected row, and the last one, stay rendered; e2e added.
+- **Get started:**
+  - claimed "To do" when E14/E08/E15 failed → "Couldn't check" (test with E14 500);
+  - "Review the settings" linked non-admins to a read-only page → "Ask a repo admin";
+  - partial analyses now count;
+  - the card kept fetching (and polling E08) after it was dismissed or complete → no requests once hidden; complete is remembered;
+  - its arrival shifted the page → the overview waits for it, and a CLS run covers the new-repo state.
+- **Virtualiser pinned the focused row by index:** a poll or re-sort could move focus to another row. It now tracks keys (`getItemKey` = id), so size estimates follow rows too.
+- **Focus-indicator e2e was near vacuous** (shadcn controls carry a box-shadow at rest). It now compares focused vs unfocused, only counts painted shadows, and lets transitions finish. Checked with a removed ring.
+- **Unnamed wide tables** produced duplicate "Table (scrolls sideways)" regions → PR, affected and repository tables are named.
+- **Expanded "+N more" collapsed** when a virtualised row scrolled out → open state lifted to the list.
+- **Virtualiser tests** gained geometry checks (spacers + rows = total, body lower on the page) and pinning.
+- **Perf caveats** (CPU factor, idle preload before the graph timer, single CLS runs) are stated above rather than changed.
+
+## Deviations (agreed / known)
+- **Find-in-page:** in tables over 200 rows it only finds rendered rows. The list search box (graph `q`, PR filters) is the way to find off-screen rows.
+- **Mobile read-only:** recorded, not enforced (see §16 item 5).
+- **CPU factor:** the perf default is ×1. ×2 is reported as the stress run; mock ×2 repo-list LCP is 2068 ms (live 1048 ms).
+- **Overview load:** the overview body now waits for the card's two reads (E08 first page, E15) unless the card was already dismissed or completed.
+
+## Known gaps
+- **CI:** no staging deploy; the live and perf runs are local only. CI jobs for `e2e:live` and `e2e:perf` are not wired (root `.github/` is outside this boundary).
+- **Weekly CI-minutes series:** waits for the API request.
+
+## Next
+All milestones F0–F6 are done. Next: staging deploy and CI wiring (infra), and the open API requests.
