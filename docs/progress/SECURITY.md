@@ -22,8 +22,8 @@ on GitHub.
 | Check | Result |
 | --- | --- |
 | `pnpm run ci` | exit 0 |
-| Integration: db / API / worker | 50 / 218 (unit + int) / 34 passed |
-| Integration: indexer / history / CLI | 6 / 6 / 4 passed, before the review fixes (which do not touch them) |
+| Integration: db / API / worker | 50 / 219 (unit + int) / 34 passed |
+| Integration: indexer / history / CLI | 6 / 6 / 4 passed |
 | API line coverage | 94.89 % (gate 85 %) |
 | gitleaks, whole history | no leaks |
 | zizmor, medium and above | no findings |
@@ -35,10 +35,15 @@ on GitHub.
 tests were not added: the order of 401/403 before 422 on an invalid body, and that dropped text never reaches the log. The largest: the first output guardrail was a phrase blocklist and let most hostile sentences through, so
 it was replaced by the closed vocabulary.
 
+A second check then found false absolutes ("no callers are affected", "every changed function is tested") passing. They
+are dropped now, with tests. Every term explanation in the golden reports still passes the filter.
+
 ## Not verified
 
 - No real Groq call was made, so how many true sentences a real model loses to the vocabulary is unknown. The summary is
   off by default; check `ahal_llm_guardrail_total` on staging before relying on it.
+- By design, true sentences that use a band word for anything else ("the highest risk contribution"), an evaluative word,
+  or an absolute that is not AHAL's own wording are dropped.
 - CodeQL may report findings on its first run.
 - The API limits are counted per instance, in memory: with two instances a client gets up to twice the limit.
 

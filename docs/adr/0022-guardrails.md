@@ -20,6 +20,9 @@ but not a sentence that is made of true names and still misleads: "low risk" for
    words (`VOCABULARY`), plus names and numbers the entity check verifies. Words that judge, approve or instruct are not
    on the list. Also dropped: a band other than the report's or a negated one, a name used as an opinion ("the change is
    `approved`", where `approved/` is a real directory), markup, hidden characters, letters of another script.
+   The same holds for absolutes: a claim about everything or nothing ("no callers are affected", "every change is
+   tested") stays only in the words of a term's own explanation, or when it admits a gap. A stated score must be the
+   report's.
 4. **Fail closed, per sentence.** The vocabulary drops true sentences too. The prompt asks for plain descriptive words,
    and the report ships without what is dropped.
 5. **A failed call is charged what it may have cost.** Missing usage is estimated at one token per three bytes; a refused
@@ -34,7 +37,8 @@ but not a sentence that is made of true names and still misleads: "low risk" for
 
 - The rules are English. The prompt asks for English, and another script is dropped.
 - A false statement about a real entity in ordinary words ("`a` calls `b`") is still possible, as in ADR 0020.
-- This is a strong filter, not a proof: allowed words can still state something false. Watch
+- This is a strong filter, not a proof: allowed words can still state something false about how
+  two real names relate. Watch
   `ahal_llm_guardrail_total{reason="off_vocabulary"}` once a real model runs: if most sentences drop, add neutral words
   (with a line in `guardrails.test.ts`), never evaluative ones.
 - `statement_timeout` is sent as a connection parameter. A transaction-mode pooler such as PgBouncer may refuse it: set
