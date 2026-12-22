@@ -35,6 +35,7 @@
         "headSha": "9f2c4e1a7b3d5f6e8a0c2b4d6f8e0a1c3e5b7d9f",
         "score": 72,
         "band": "high",
+        "calibrated": false,
         "status": "completed",
         "createdAt": "2026-11-29T09:40:41Z"
       },
@@ -43,6 +44,7 @@
         "headSha": "1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c",
         "score": 58,
         "band": "medium",
+        "calibrated": false,
         "status": "completed",
         "createdAt": "2026-11-28T16:12:09Z"
       }

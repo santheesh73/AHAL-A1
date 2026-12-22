@@ -188,7 +188,10 @@ export const PredictionReportSchema = z
     unresolved: UnresolvedSchema,
     warnings: z.array(PredictionWarningSchema),
     checkRunUrl: HttpsUrlSchema.nullable(),
-    /** null for low-risk PRs (no comment posted). */
+    /**
+     * AHAL's one comment on the PR, which always shows the PR's latest analysis. null: no comment link, for whatever
+     * reason (not posted yet, below the comment threshold, posting failed). It says nothing about the risk.
+     */
     commentUrl: HttpsUrlSchema.nullable(),
   })
   .superRefine((p, ctx) => {

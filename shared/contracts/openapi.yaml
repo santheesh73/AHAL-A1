@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: AHAL API
-  version: 1.6.1
+  version: 1.7.0
   description: AHAL dashboard API (v1) and system endpoints. Generated from the Zod schemas in shared/contracts; see Contract.md.
 servers:
   - url: http://localhost:4000/api/v1
@@ -640,6 +640,8 @@ components:
           $ref: "#/components/schemas/Score"
         band:
           $ref: "#/components/schemas/RiskBand"
+        calibrated:
+          type: boolean
         status:
           $ref: "#/components/schemas/PredictionStatus"
         createdAt:
@@ -649,6 +651,7 @@ components:
         - headSha
         - score
         - band
+        - calibrated
         - status
         - createdAt
       additionalProperties: false
@@ -1780,55 +1783,22 @@ paths:
           in: query
       responses:
         "302":
-          description: Redirect to GitHub’s OAuth consent page; sets a short-lived ahal_oauth_state cookie.
+          description: "Redirect to GitHub’s OAuth consent page; sets a short-lived ahal_oauth_state cookie. On failure: redirect to {WEB_ORIGIN}/login?error=<code> (bad_request, rate_limited, internal)."
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
               schema:
                 type: string
             Location:
-              description: https://github.com/login/oauth/authorize?…
+              description: https://github.com/login/oauth/authorize?…, or the login page.
               required: true
               schema:
                 type: string
             Set-Cookie:
-              description: ahal_oauth_state
-              required: true
+              description: ahal_oauth_state (on success)
+              required: false
               schema:
                 type: string
-        "400":
-          description: bad_request — returnTo is not a relative path
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-        "429":
-          description: rate_limited — see Retry-After
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-        "500":
-          description: internal — unexpected server error
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
         "501":
           description: not_implemented — temporary, until the endpoint’s milestone
           headers:
@@ -1879,7 +1849,7 @@ paths:
           in: query
       responses:
         "302":
-          description: Redirect to {WEB_ORIGIN}{returnTo}, or {WEB_ORIGIN}/login?error=access_denied if cancelled.
+          description: "Redirect to {WEB_ORIGIN}{returnTo}. On failure: redirect to {WEB_ORIGIN}/login?error=<code> (access_denied if the user cancelled on GitHub, else invalid_oauth_state, bad_request, unavailable, rate_limited or internal)."
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
@@ -1895,39 +1865,6 @@ paths:
               required: false
               schema:
                 type: string
-        "400":
-          description: invalid_oauth_state — state missing or mismatched
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-        "429":
-          description: rate_limited — see Retry-After
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-        "500":
-          description: internal — unexpected server error
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
         "501":
           description: not_implemented — temporary, until the endpoint’s milestone
           headers:
@@ -1998,6 +1935,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2018,6 +1960,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2076,6 +2034,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2096,6 +2059,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2196,6 +2175,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2216,6 +2200,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2291,6 +2291,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2311,6 +2316,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2404,6 +2425,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2424,6 +2450,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2567,6 +2609,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2587,6 +2634,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2663,22 +2726,16 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
-        "422":
-          description: validation_failed
-          headers:
-            X-Request-Id:
-              description: Request ID (echoed or generated).
-              schema:
-                type: string
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
         "429":
           description: rate_limited — see Retry-After
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2707,11 +2764,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
   /predictions/{predictionId}:
     get:
       operationId: getPrediction
       summary: E10 · Full prediction report
-      description: "Predictions are immutable: the same ID always returns the same report."
+      description: "Predictions are immutable: the same ID always returns the same report, except commentUrl (set once the PR comment is posted) and items[].dismissed (the caller’s own dismissals)."
       tags:
         - predictions
       security:
@@ -2789,6 +2862,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2809,6 +2887,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -2927,6 +3021,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -2947,6 +3046,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -3068,6 +3183,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -3088,6 +3208,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -3181,6 +3317,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -3201,6 +3342,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -3278,6 +3435,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -3298,6 +3460,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -3379,6 +3557,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -3399,6 +3582,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
@@ -3536,6 +3735,11 @@ paths:
               description: Request ID (echoed or generated).
               schema:
                 type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
+              schema:
+                type: string
           content:
             application/problem+json:
               schema:
@@ -3556,6 +3760,22 @@ paths:
           headers:
             X-Request-Id:
               description: Request ID (echoed or generated).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: unavailable — GitHub is down or rate-limits us; see Retry-After
+          headers:
+            X-Request-Id:
+              description: Request ID (echoed or generated).
+              schema:
+                type: string
+            Retry-After:
+              description: Seconds to wait before retrying.
+              required: true
               schema:
                 type: string
           content:
