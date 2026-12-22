@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { BarChart3 } from 'lucide-react';
+import { useRef } from 'react';
 
 import { WindowSchema } from '@ahal/contracts';
 
@@ -11,6 +12,7 @@ import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { accuracyQueryOptions } from '@/features/accuracy/hooks/useAccuracy';
+import { GetStarted } from '@/features/overview/components/GetStarted';
 import { OverviewCards } from '@/features/overview/components/OverviewCards';
 import { OverviewTrends } from '@/features/overview/components/OverviewTrends';
 import { RiskTrend } from '@/features/overview/components/RiskTrend';
@@ -37,11 +39,14 @@ function OverviewPage() {
   const overview = useOverview(repoId, window);
   const repo = useRepo(repoId);
   const backfilling = repo.data !== undefined && isBackfilling(repo.data);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Overview</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold">
+          Overview
+        </h2>
         <SegmentedControl
           label="Time window"
           options={WindowSchema.options.map((w) => ({ value: w, label: w }))}
@@ -49,6 +54,7 @@ function OverviewPage() {
           onChange={(w) => void navigate({ search: (prev) => ({ ...prev, window: w }) })}
         />
       </div>
+      <GetStarted key={repoId} repoId={repoId} onDismiss={() => heading.current?.focus()} />
       {backfilling && (
         <Alert>
           <AlertDescription>Still indexing history: numbers are partial.</AlertDescription>

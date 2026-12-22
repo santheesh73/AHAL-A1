@@ -32,5 +32,6 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetMockStates();
+  window.localStorage.clear();
 });
 afterAll(() => server.close());
