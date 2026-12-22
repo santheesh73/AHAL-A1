@@ -443,15 +443,15 @@ Branch `claude/nifty-cray-86ht1u`. Commits:
 | Copy review vs §11 | `lib/copy.test.ts` parses §11 (label table, Uncalibrated tooltip, UNRESOLVED explanation, STATIC/HISTORY/BOTH tooltip, tier tooltips) and compares it with `lib/labels.ts` word for word. Every quoted §11 string was found in source. The templated ones were checked by hand. No copy needed changing |
 | WCAG 2.1 AA audit | Table below. Axe 0 violations on every route state × light/dark × 1280/1024/375 |
 | Initial JS ≤ 250 KB gzip | **206.3 KB** (python gzip -9 over the scripts in `dist/index.html`; F5 205.6 KB; react-virtual +0.7 KB). Cytoscape, Recharts and every route stay lazy |
-| LCP ≤ 2 s on the repo list; CLS ≤ 0.1; INP ≤ 200 ms | Measurements below. Met on the live API at CPU ×1 and ×2 and on mocks at ×1. **Missed on mocks at ×2** (repo-list LCP 2068 ms, MSW latency included) |
+| LCP ≤ 2 s on the repo list; CLS ≤ 0.1; INP ≤ 200 ms | Measurements below. Met on mocks and on the live API, at CPU ×1 and ×2 |
 | Long tables virtualised above 200 rows | `components/common/useVirtualRows.tsx` (`@tanstack/react-virtual` 3.15.4, window scroller, real `<table>` with `aria-hidden` spacer rows). `aria-rowcount` / `aria-rowindex` give the full count. The focused row and the row whose details are open stay rendered (by id, so a poll or re-sort keeps focus). Used in the graph List view and the PR list (after Load more). Vitest (5 + PR list) and e2e: 500 nodes → < 120 rows rendered, Tab past the window, scroll to row 499, close the details of row 480 → focus back on its row |
 | §16 defaults | Below, each decided by default |
 
-Gates: lint, typecheck clean; Vitest **264** (43 files); `pnpm depcruise` clean; build clean.
+Gates: lint, typecheck clean; Vitest **265** (43 files); `pnpm depcruise` clean; build clean.
 E2E:
 - mock: **437 passed** (`pnpm e2e`, 3 workers; 260 skipped = screenshots opt-in + `@live-only`);
 - live (`live-stack.sh`): **178 passed** before the review fixes, **178 passed** after;
-- perf: 3 passed (mock), 2 passed + 1 skipped (live; the graph check needs mocks);
+- perf: 4 passed (mock), 2 passed + 1 skipped (live; the graph check needs mocks);
 - screenshots `e2e/screenshots/F6/`: **16** (Get started, trends tables, trends 500, 500-node list; light/dark × 1280/375; reviewed — the 375 px step wrap was fixed).
 
 ## Performance (spec §12)
@@ -459,26 +459,28 @@ E2E:
 - Production build served with `vite preview`, Chromium.
 - Throttled with CDP to the spec's "cable": 5 Mbps down, 1 Mbps up, 28 ms RTT.
 - CPU ×1 by default; PERF_CPU=2 for a stress run.
-- Cold load, median of 3 (the CLS pages: 1 run each).
+- Cold load, median of 5 on mocks (the live numbers are from the earlier median-of-3 runs; live CLS pages 1 run each).
 
 | Measure | Budget | Mock ×1 | Mock ×2 | Live ×1 | Live ×2 |
 | --- | --- | --- | --- | --- | --- |
-| Repo list LCP | ≤ 2000 ms | 1704 | 2068 | 892 | 1048 |
+| Repo list LCP | ≤ 2000 ms | 1704 | 1884 | 892 | 1048 |
 | Repo list CLS | ≤ 0.1 | 0 | 0 | 0 | 0 |
-| Repo list INP (search box) | ≤ 200 ms | 40 | 104 | 48 | 80 |
-| Graph 500 nodes interactive after opening the tab | ≤ 3000 ms | 1544 | 2508 | — | — |
+| Repo list INP (search box) | ≤ 200 ms | 40 | 80 | 48 | 80 |
+| Graph 500 nodes interactive after opening the tab | ≤ 3000 ms | 1318 | 2252 | — | — |
+| Graph 500 nodes, cold deep link (whole page load; no spec budget) | — | 3230 | 4052 | — | — |
 | CLS: overview / report / accuracy | ≤ 0.1 | 0 / 0.001 / 0 | 0 / 0.001 / 0 | 0 / 0.001 / 0 | 0 / 0.001 / 0 |
-| CLS: overview with the Get started card | ≤ 0.1 | 0 | — | — | — |
+| CLS: overview with the Get started card | ≤ 0.1 | 0 | 0 | — | — |
 
 Notes on how much these numbers prove:
-- **Latency:** mock numbers include MSW's seeded 300–800 ms latency per request (two sequential requests on the repo list). That is slower than the live API, which answers in a few ms locally. Live numbers do not include real network distance beyond the throttle.
-- **CPU:** ×1 is this container's CPU. ×2 (Chromium's "mid-tier mobile" factor is 4) is the closer stand-in for a mid-range laptop. At ×2 the mock repo-list LCP (2068 ms) is just over budget, while the live one is under (1048 ms).
-- **Graph timing:** it starts after the report page has loaded and been idle for 1 s, because the Cytoscape chunk is preloaded on idle. A deep link straight to `?tab=graph` is not timed here. The F3 dev e2e (CPU ×1, ≤ 3 s) covers it.
+- **Latency:** mock numbers include MSW's seeded 300–800 ms latency per request and about 450 ms (at ×2) to download and start MSW itself, which live builds do not ship. `/me` and the page's data are requested in parallel. Live numbers do not include real network distance beyond the throttle.
+- **CPU:** ×1 is this container's CPU. ×2 (Chromium's "mid-tier mobile" factor is 4) is the closer stand-in for a mid-range laptop.
+- **Noise near the limit:** mock ×2 repo-list LCP first read 2068 ms (median of 3), just over budget. No code change fixed it: longer runs of the same page gave 1904 ms (11 runs, one over 2000) and 1884 ms (5 runs), so the spec now uses 5. Downloading route chunks while MSW starts was tried and dropped, because it did not help (1968 ms).
+- **Graph timing:** it starts after the report page has loaded and been idle for 1 s, because the Cytoscape chunk is preloaded on idle. The deep-link row has no such head start: it times app, MSW, report, graph chunk, data and layout from navigation.
 - **"Interactive":** the canvas is visible and the main thread has answered a click on it. Layout of graphs over 200 nodes is synchronous (no animation), so this is after layout; it does not check that a node was hit.
 
 Fixes found by measuring:
 - **Report page CLS 0.26 → 0.001:** the repo frame column appeared late; it now keeps its space with skeletons while pending.
-- **500-node graph 3.6 s → 1.5 s:**
+- **500-node graph 3.6 s → 1.3 s:**
   - the Cytoscape chunk is preloaded when the report is idle;
   - graph data is prefetched on Graph-tab hover or focus;
   - dagre ranks graphs above 200 nodes with `longest-path`. Layout went 1626 → 1024 ms at ×2; network simplex is kept for small graphs.
@@ -511,7 +513,7 @@ Fixes found by measuring:
 5. **Mobile:** read-only scope is recorded. Pages are readable at 375 px (axe + reflow above). Write actions are not hidden on phones, because the spec only fixes the scope and asks for no UI.
 
 ## Independent review: fixed
-- **Graph List view lost the opener row's focus** after the node details closed (the row had scrolled out and unmounted). The selected row, and the last one, stay rendered; e2e added.
+- **Graph List view lost the opener row's focus** after the node details closed (the row had scrolled out and unmounted). The selected row, and the last one, stay rendered; e2e added, and checked to fail when the pin is removed.
 - **Get started:**
   - claimed "To do" when E14/E08/E15 failed → "Couldn't check" (test with E14 500);
   - "Review the settings" linked non-admins to a read-only page → "Ask a repo admin";
@@ -523,17 +525,19 @@ Fixes found by measuring:
 - **Unnamed wide tables** produced duplicate "Table (scrolls sideways)" regions → PR, affected and repository tables are named.
 - **Expanded "+N more" collapsed** when a virtualised row scrolled out → open state lifted to the list.
 - **Virtualiser tests** gained geometry checks (spacers + rows = total, body lower on the page) and pinning.
-- **Perf caveats** (CPU factor, idle preload before the graph timer, single CLS runs) are stated above rather than changed.
+- **Perf caveats:** the CPU factor and the idle preload are stated above; a cold deep link is now timed too, and the CLS pages use medians.
 
 ## Deviations (agreed / known)
 - **Find-in-page:** in tables over 200 rows it only finds rendered rows. The list search box (graph `q`, PR filters) is the way to find off-screen rows.
 - **Mobile read-only:** recorded, not enforced (see §16 item 5).
-- **CPU factor:** the perf default is ×1. ×2 is reported as the stress run; mock ×2 repo-list LCP is 2068 ms (live 1048 ms).
+- **CPU factor:** the perf default is ×1; ×2 is reported as the stress run.
 - **Overview load:** the overview body now waits for the card's two reads (E08 first page, E15) unless the card was already dismissed or completed.
 
+## Fixed after the first F6 report
+- **Tall List view rows:** the Parents column was squeezed to a sliver (about 110 px rows on phones). It has a fixed width now; rows average 39 px (67 at most, all 500 measured at 375 and 1280) and the virtualiser estimate matches.
+- **All-null weekly trend** (S3 and S8): reads "No weeks with enough data yet." instead of empty axes. The table still lists the weeks.
+
 ## Known gaps
-- **Tall rows on phones:** in the 500-node List view at 375 px, rows of nodes with many parents are about twice the 53 px estimate (the Parents column wraps inside the sideways-scrolling table). The virtualiser measures each row, so the scroll position corrects while scrolling. Same layout as F3; the small graph renders as before.
-- **All-null trend series:** a weekly trend whose weeks are all null (E14 `no-backtest` dismissal rate) draws empty axes rather than "No weeks of data yet." That is the F5 `Trend` component's behaviour, shared with S8; the table view reads "—" per week.
 - **CI:** no staging deploy; the live and perf runs are local only. CI jobs for `e2e:live` and `e2e:perf` are not wired (root `.github/` is outside this boundary).
 - **Weekly CI-minutes series:** waits for the API request.
 

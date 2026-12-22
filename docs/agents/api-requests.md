@@ -22,4 +22,5 @@ Claude Code reviews this table weekly and turns accepted requests into contract 
 
 - **Playwright in CI:** add a job running `pnpm --filter @ahal/web e2e` (installs Chromium; uploads `frontend/playwright-report` on failure). F0 does not edit `.github/`.
 - **Live e2e in CI (F5):** a job that starts Postgres + Redis, runs `pnpm db:seed:mock-world`, the fake GitHub and the API (as `frontend/scripts/live-stack.sh` does), then `pnpm --filter @ahal/web e2e:live`.
+- **Performance budgets in CI (F6):** a job that runs `pnpm --filter @ahal/web e2e:perf` (Chromium; builds and serves the app on mocks itself, no services needed). Consider a nightly or non-blocking job: the numbers depend on the runner's CPU.
 - **turbo in Claude Code containers:** `pnpm lint` / `pnpm typecheck` fail with `Exec format error (os error 8)` when turbo spawns package tasks; per-package `pnpm run <task>` works. Root CI could not be run end to end here.
