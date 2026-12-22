@@ -22,7 +22,7 @@ Live e2e skips `@mock-only` tests (MSW states, Mock panel, screenshots) and adds
 `pnpm --filter @ahal/web e2e:perf` builds the app, serves it with `vite preview` and measures it in Chromium,
 throttled to the spec's "cable" network (5 Mbps down, 1 Mbps up, 28 ms RTT) at CPU ×1, which is the machine's own
 CPU; `PERF_CPU=2` is the stress run and the closer stand-in for a mid-range laptop. Each page is
-loaded cold three times and the median is checked: repo list LCP ≤ 2.0 s, CLS ≤ 0.1, INP ≤ 200 ms; a 500-node
+loaded cold five times and the median is checked: repo list LCP ≤ 2.0 s, CLS ≤ 0.1, INP ≤ 200 ms; a 500-node
 graph interactive ≤ 3 s. `PERF_API=live` measures against `scripts/live-stack.sh` (the graph check needs mocks
 and is skipped). Mock numbers include MSW's 300–800 ms latency per call: in F6 the repo-list LCP budget was
 met on the live API at ×1 and ×2 (892 / 1048 ms) and on mocks at ×1 (1704 ms), and missed on mocks at ×2 (2068 ms).

@@ -317,9 +317,14 @@ export function Trend({
       title={title}
       headingLevel={headingLevel}
       chart={
-        <Suspense fallback={chartFallback('h-48')}>
-          <WeeklyRateChart rows={rows} label={label} name={name} />
-        </Suspense>
+        gaps === rows.length ? (
+          // Nothing to plot: say so instead of drawing empty axes. The table still lists the weeks.
+          <p className="text-muted-foreground text-sm">No weeks with enough data yet.</p>
+        ) : (
+          <Suspense fallback={chartFallback('h-48')}>
+            <WeeklyRateChart rows={rows} label={label} name={name} />
+          </Suspense>
+        )
       }
       table={<WeeklyTable caption={`${name} by week`} rows={rows} extra={extra} />}
     />

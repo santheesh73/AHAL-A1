@@ -2,13 +2,13 @@
 // mid-range laptop": CDP network throttling to the WebPageTest Cable profile (5 Mbps down, 1 Mbps
 // up, 28 ms RTT) and CPU ×PERF_CPU (default 1, as in Lighthouse's desktop preset; PERF_CPU=2 is the
 // stress run in the report). Each page
-// load is measured three times and the median is checked. On mocks, API answers also wait MSW's
+// load is measured five times and the median is checked. On mocks, API answers also wait MSW's
 // 300–800 ms latency by design, so mock numbers are an upper bound.
 import { expect, test, type Page } from '@playwright/test';
 
 const REPO = 'repo_01JD8Y6Q3W';
 const PRED = 'pred_01JDA1P9Q8';
-const RUNS = 3;
+const RUNS = 5;
 const MOCK = process.env.PERF_API !== 'live';
 const CPU = Number(process.env.PERF_CPU ?? 1);
 
@@ -126,25 +126,51 @@ test.describe('spec §12 budgets', () => {
     expect(median(times)).toBeLessThanOrEqual(3000);
   });
 
+  test('graph with 500 nodes from a cold deep link', async ({ browser }) => {
+    test.skip(!MOCK, 'the seeded live world has no 500-node graph');
+    const times: number[] = [];
+    for (let i = 0; i < RUNS; i++) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await throttle(page);
+      const start = Date.now();
+      // Nothing is preloaded or cached: app, MSW, report, graph chunk, data and layout.
+      await page.goto(`/predictions/${PRED}?tab=graph&mock=E10:high,E11:large`);
+      const canvas = page.getByRole('img', { name: /Blast-radius graph of 500 nodes/ });
+      await canvas.click({ timeout: 30_000 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+      times.push(Date.now() - start);
+      await context.close();
+    }
+    // Reported, not asserted: spec §12 budgets the tab, not a whole cold page load.
+    record('graph-500 cold deep link', times);
+  });
+
   test('overview and report pages keep CLS ≤ 0.1', async ({ browser }) => {
     const paths = [`/repos/${REPO}`, `/predictions/${PRED}`, `/repos/${REPO}/accuracy`];
     // A new repo: the Get started card shows above the overview (MSW state; mocks only).
     if (MOCK) paths.push(`/repos/${REPO}?mock=E14:no-backtest`);
     for (const path of paths) {
-      const context = await browser.newContext({
-        storageState: test.info().project.use.storageState,
-      });
-      const page = await context.newPage();
-      await page.addInitScript(VITALS);
-      await throttle(page);
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(2500);
-      const v = await page.evaluate(() => window.__vitals);
-      record(`${path} LCP`, [v.lcp]);
-      record(`${path} CLS`, [v.cls], '');
-      expect(v.cls, path).toBeLessThanOrEqual(0.1);
-      await context.close();
+      const lcp: number[] = [];
+      const cls: number[] = [];
+      for (let i = 0; i < RUNS; i++) {
+        const context = await browser.newContext({
+          storageState: test.info().project.use.storageState,
+        });
+        const page = await context.newPage();
+        await page.addInitScript(VITALS);
+        await throttle(page);
+        await page.goto(path);
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(2500);
+        const v = await page.evaluate(() => window.__vitals);
+        lcp.push(v.lcp);
+        cls.push(v.cls);
+        await context.close();
+      }
+      record(`${path} LCP`, lcp);
+      record(`${path} CLS`, cls, '');
+      expect(median(cls), path).toBeLessThanOrEqual(0.1);
     }
   });
 });

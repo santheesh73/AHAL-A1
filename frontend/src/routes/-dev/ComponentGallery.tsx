@@ -129,7 +129,7 @@ function Gallery() {
             title="Recall vs baselines"
             chart={<div className="bg-muted text-muted-foreground flex h-32 items-center justify-center rounded text-sm">Chart (F1/F4)</div>}
             table={
-              <table className="w-full text-sm">
+              <table className="w-full text-sm" aria-label="Recall vs baselines">
                 <thead>
                   <tr>
                     <th className="text-left">Method</th>

@@ -73,6 +73,32 @@ describe('S3 trends over time (F6)', () => {
     expect(within(trends).getByRole('region', { name: 'UNRESOLVED rate' })).toBeInTheDocument();
   });
 
+  it('says so when every week lacks data, and keeps the weeks in the table', async () => {
+    const live = accuracy.body.live;
+    server.use(
+      http.get(`${apiBaseUrl}/repos/${REPO}/accuracy`, () =>
+        HttpResponse.json({
+          ...accuracy.body,
+          live: {
+            ...live,
+            dismissalRateByWeek: live.dismissalRateByWeek.map((w) => ({ ...w, rate: null })),
+          },
+        }),
+      ),
+    );
+    renderOverview();
+    const trends = await screen.findByRole(
+      'region',
+      { name: 'Trends over time' },
+      { timeout: 3000 },
+    );
+    const dismissal = await within(trends).findByRole('region', { name: 'Dismissal rate' });
+    expect(within(dismissal).getByText('No weeks with enough data yet.')).toBeInTheDocument();
+    expect(within(trends).getAllByText('No weeks with enough data yet.')).toHaveLength(1);
+    await userEvent.click(within(dismissal).getByRole('button', { name: 'View as table' }));
+    expect(within(dismissal).getAllByRole('row')).toHaveLength(live.dismissalRateByWeek.length + 1);
+  });
+
   it('a failing E14 shows an error in the trends section only', async () => {
     server.use(
       http.get(`${apiBaseUrl}/repos/${REPO}/accuracy`, () =>

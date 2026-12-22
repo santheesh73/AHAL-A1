@@ -85,7 +85,7 @@ export function GraphListView({
     keys,
     pinned: selected ?? lastSelected ?? null,
     columns: COLUMNS.length + 2,
-    estimateSize: 53,
+    estimateSize: 39,
   });
   // "+N more" stays open when a virtualised row scrolls out and back in.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -181,7 +181,7 @@ export function GraphListView({
               <TableCell className="max-w-64">
                 <FileLink target={n.ref} />
               </TableCell>
-              <TableCell className="text-muted-foreground max-w-64 text-xs whitespace-normal">
+              <TableCell className="text-muted-foreground max-w-96 min-w-96 text-xs whitespace-normal">
                 <Parents
                   labels={parents.get(n.id) ?? []}
                   open={expanded.has(n.id)}
