@@ -82,13 +82,14 @@ export async function buildApp({
       {
         method: request.method,
         route: request.routeOptions.url ?? 'unmatched',
-        status: String(reply.statusCode),
+        // A failed sign-in leaves as a redirect; counted by its own status, so the 5xx alert still sees it.
+        status: String(request.signInFailure ?? reply.statusCode),
       },
       reply.elapsedTime / 1000,
     );
   });
 
-  registerErrorHandling(app);
+  registerErrorHandling(app, { webOrigin: config.WEB_ORIGIN.replace(/\/$/, '') });
   await registerSecurity(app, config);
 
   const mocks = config.API_SERVE_MOCKS ? loadServedMocks(endpoints) : null;

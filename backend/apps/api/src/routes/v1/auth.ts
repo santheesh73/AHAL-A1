@@ -1,4 +1,6 @@
 // E01–E04: GitHub OAuth login through the AHAL GitHub App, logout and the current session (Contract.md §6–§7).
+// E01/E02 are full-page navigations: a problem thrown here reaches the user as a redirect to the login page
+// (plugins/errors.ts), never as JSON.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { userIdOf, API_PREFIX, type MeResponse } from '@ahal/contracts';
@@ -15,7 +17,7 @@ import { randomCsrfToken, randomToken, safeEqual, sha256Hex } from '../../auth/c
 import { sealTokens, SESSION_TTL_MS, sessionCookieOptions, type Auth } from '../../auth/session.js';
 import { permissionKey, reposByInstallation } from '../../auth/visibility.js';
 import { SESSION_COOKIE } from '../../plugins/security.js';
-import { HttpProblem } from '../../problem.js';
+import { githubUnavailable, HttpProblem } from '../../problem.js';
 import { authOf } from './access.js';
 import type { DashboardDeps, LiveHandlers } from './types.js';
 import { cmp } from './util.js';
@@ -31,9 +33,9 @@ const badState = () =>
     'The login state is missing or does not match; start the login again.',
   );
 
-const githubDown = (request: FastifyRequest, e: GitHubApiError) => {
+const githubDown = (request: FastifyRequest, e: GitHubApiError, now: Date) => {
   request.log.warn({ status: e.status, err: e.message }, 'GitHub OAuth call failed');
-  return new HttpProblem('unavailable', 'GitHub is unavailable; retry shortly.');
+  return githubUnavailable(e, now);
 };
 
 export function authHandlers(deps: DashboardDeps, auth: Auth): LiveHandlers {
@@ -81,7 +83,7 @@ export function authHandlers(deps: DashboardDeps, auth: Auth): LiveHandlers {
       } catch (e) {
         if (e instanceof OAuthGrantError)
           throw new HttpProblem('bad_request', 'GitHub refused the login code; sign in again.');
-        if (e instanceof GitHubApiError) throw githubDown(request, e);
+        if (e instanceof GitHubApiError) throw githubDown(request, e, now);
         throw e;
       }
       const userId = await upsertUser(deps.db, {

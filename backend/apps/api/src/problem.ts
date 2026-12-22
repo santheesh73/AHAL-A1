@@ -8,6 +8,7 @@ import {
   type FieldError,
   type ProblemDetails,
 } from '@ahal/contracts';
+import type { GitHubApiError } from '@ahal/github';
 
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json; charset=utf-8';
 
@@ -30,6 +31,9 @@ const TITLES: Record<ErrorCode, string> = {
   unavailable: 'Service unavailable',
 };
 
+/** Seconds a client waits after a 503 whose cause gives no time of its own. */
+export const DEFAULT_RETRY_AFTER_S = 5;
+
 export interface ProblemExtras {
   errors?: FieldError[];
   existingDismissalId?: string;
@@ -43,11 +47,24 @@ export class HttpProblem extends Error {
     readonly code: ErrorCode,
     readonly detail: string,
     readonly extras: ProblemExtras = {},
+    /** `Retry-After` in seconds, when the cause says how long to wait. */
+    readonly retryAfterS?: number,
   ) {
     super(detail);
     this.statusCode = ERROR_STATUS[code];
   }
 }
+
+/** GitHub failed a call this request needs. When its rate limit is the cause, retrying before the reset is no use. */
+export const githubUnavailable = (e: GitHubApiError, now: Date): HttpProblem =>
+  new HttpProblem(
+    'unavailable',
+    'GitHub is unavailable; retry shortly.',
+    {},
+    e.rateLimitReset === null
+      ? undefined
+      : Math.max(1, Math.ceil(e.rateLimitReset - now.getTime() / 1000)),
+  );
 
 export function problemBody(
   request: FastifyRequest,
@@ -73,6 +90,9 @@ export function sendProblem(
   detail: string,
   extras: ProblemExtras = {},
 ) {
+  // Contract.md §3: every 503 says when to retry.
+  if (code === 'unavailable' && !reply.hasHeader('retry-after'))
+    reply.header('Retry-After', String(DEFAULT_RETRY_AFTER_S));
   return reply
     .code(ERROR_STATUS[code])
     .type(PROBLEM_CONTENT_TYPE)

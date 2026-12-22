@@ -23,7 +23,7 @@ import {
 } from '@ahal/github';
 
 import { SESSION_COOKIE, webOriginOf } from '../plugins/security.js';
-import { HttpProblem } from '../problem.js';
+import { githubUnavailable, HttpProblem } from '../problem.js';
 import { safeEqual, sha256Hex, type TokenCipher } from './crypto.js';
 import {
   cachedVisibility,
@@ -195,7 +195,7 @@ export function createAuth(deps: AuthDeps): Auth {
               { status: e.status, err: e.message },
               'GitHub permission lookup failed',
             );
-            throw new HttpProblem('unavailable', 'GitHub is unavailable; retry shortly.');
+            throw githubUnavailable(e, deps.now());
           }
           throw e;
         }
