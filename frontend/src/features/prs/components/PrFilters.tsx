@@ -7,6 +7,7 @@ import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { Input } from '@/components/ui/input';
 import { ANALYSIS_STATUS_LABEL, PR_STATE_LABEL, RISK_BAND_LABEL } from '@/lib/labels';
 import type { PrFilters as Filters } from '@/lib/query';
+import { SEARCH_MAX } from '@/lib/search';
 
 // The contract's PR states, then `all` (same order as E08's `state` param).
 const STATE_VALUES = [...PrStateSchema.options, 'all'] as const;
@@ -86,6 +87,7 @@ function PrSearch({ q, onChange }: { q: string | undefined; onChange: (q: string
       type="search"
       aria-label="Search pull requests"
       placeholder="Search pull requests"
+      maxLength={SEARCH_MAX}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       className="max-w-xs"

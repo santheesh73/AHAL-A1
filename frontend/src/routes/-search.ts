@@ -10,10 +10,20 @@ import {
   PrStateSchema,
 } from '@ahal/contracts';
 
+import { SEARCH_MAX } from '@/lib/search';
+
 /**
  * URL search schemas, built from the contract's query schemas. Bad values fall back to defaults
  * (`.catch`) so a hand-edited URL never crashes a page.
  */
+
+/** A search from the URL, cut to the contract's limit instead of dropped (and never mid-emoji). */
+const searchText = z
+  .string()
+  .transform((q) => q.slice(0, SEARCH_MAX).replace(/[\uD800-\uDBFF]$/, ''))
+  .pipe(ListReposQuerySchema.shape.q.unwrap())
+  .optional()
+  .catch(undefined);
 
 export const loginSearch = z.object({
   returnTo: LoginQuerySchema.shape.returnTo.catch('/repos'),
@@ -21,7 +31,7 @@ export const loginSearch = z.object({
 });
 
 export const reposSearch = z.object({
-  q: ListReposQuerySchema.shape.q.catch(undefined),
+  q: searchText,
   installationId: ListReposQuerySchema.shape.installationId.catch(undefined),
 });
 
@@ -38,7 +48,7 @@ export const prsSearch = z.object({
   state: prs.state.catch('open'),
   band: prs.band.catch(undefined),
   status: prs.status.catch(undefined),
-  q: prs.q.catch(undefined),
+  q: searchText,
   sort: prs.sort.catch('updated'),
 });
 
@@ -53,5 +63,5 @@ export const predictionSearch = z.object({
   /** Selected graph node (S7); kept while it exists after a refetch. */
   node: GraphNodeIdSchema.optional().catch(undefined),
   /** Graph search (highlights matching nodes). */
-  q: z.string().min(1).max(200).optional().catch(undefined),
+  q: searchText,
 });

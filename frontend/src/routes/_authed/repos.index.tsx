@@ -23,6 +23,7 @@ import { RepoTable } from '@/features/repos/components/RepoTable';
 import { reposQueryOptions, useRepos } from '@/features/repos/hooks/useRepos';
 import { ANALYTICS } from '@/lib/analytics';
 import { env } from '@/lib/env';
+import { SEARCH_MAX } from '@/lib/search';
 
 const ALL_INSTALLATIONS = 'all';
 
@@ -113,6 +114,7 @@ function RepoSearch({ q }: { q: string | undefined }) {
       type="search"
       aria-label="Search repositories"
       placeholder="Search repositories"
+      maxLength={SEARCH_MAX}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       className="max-w-xs"

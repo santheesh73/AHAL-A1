@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { SOURCE_LABEL } from '@/lib/labels';
+import { SEARCH_MAX } from '@/lib/search';
 
 export interface GraphFilters {
   depth: number;
@@ -179,6 +180,7 @@ function GraphSearch({
         type="search"
         aria-label="Search nodes"
         placeholder="Search nodes"
+        maxLength={SEARCH_MAX}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         className="w-48"

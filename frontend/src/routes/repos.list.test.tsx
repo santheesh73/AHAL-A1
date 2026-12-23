@@ -71,6 +71,7 @@ describe('S2 repo list', () => {
       'acme-labs',
     );
     expect(screen.getByRole('searchbox', { name: 'Search repositories' })).toHaveValue('store');
+    expect(screen.getByRole('searchbox', { name: 'Search repositories' })).toHaveAttribute('maxlength', '200');
   });
 });
 

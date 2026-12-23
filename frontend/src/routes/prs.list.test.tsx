@@ -79,6 +79,7 @@ describe('S4 PR list', () => {
     renderAt(`/repos/${REPO}/prs?state=all&band=high&status=completed,partial&q=price&sort=risk`);
     await screen.findByRole('heading', { name: 'Pull requests' });
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveValue('price');
+    expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveAttribute('maxlength', '200');
     expect(
       within(screen.getByRole('group', { name: 'Risk' })).getByRole('button', { name: 'High' }),
     ).toHaveAttribute('aria-pressed', 'true');
