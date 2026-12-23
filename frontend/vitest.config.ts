@@ -4,6 +4,7 @@ import viteConfig from './vite.config';
 
 export default defineConfig((configEnv) =>
   mergeConfig(viteConfig(configEnv), {
+    define: { __AHAL_MOCKS__: 'true' },
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],

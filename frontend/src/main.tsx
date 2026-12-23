@@ -17,9 +17,10 @@ const root = createRoot(rootElement);
 
 /** Mock mode: the MSW worker must be intercepting before the first request goes out. */
 async function startMocks(): Promise<void> {
-  if (!envResult.ok || env.VITE_API_MODE !== 'mock') return;
-  const { startBrowserMocks } = await import('@/mocks/browser');
-  await startBrowserMocks();
+  if (__AHAL_MOCKS__ && envResult.ok && env.VITE_API_MODE === 'mock') {
+    const { startBrowserMocks } = await import('@/mocks/browser');
+    await startBrowserMocks();
+  }
 }
 
 if (envResult.ok) {

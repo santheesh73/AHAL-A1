@@ -39,7 +39,7 @@ function LoginPage() {
   }, [me.data, returnTo, router]);
 
   const signIn = async () => {
-    if (env.VITE_API_MODE === 'mock') {
+    if (__AHAL_MOCKS__ && env.VITE_API_MODE === 'mock') {
       // Mock mode has no OAuth server: become the mock user and continue (E04 back to default).
       const { setMockState } = await import('@/mocks/state');
       setMockState('E04', 'default');

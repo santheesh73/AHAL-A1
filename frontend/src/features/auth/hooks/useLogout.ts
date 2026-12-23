@@ -21,7 +21,7 @@ export function useLogout() {
     );
 
   const signedOut = async () => {
-    if (env.VITE_API_MODE === 'mock') {
+    if (__AHAL_MOCKS__ && env.VITE_API_MODE === 'mock') {
       // Mock mode: stay signed out until "Sign in" (E04 → 401).
       const { setMockState } = await import('@/mocks/state');
       setMockState('E04', 'error-401');
