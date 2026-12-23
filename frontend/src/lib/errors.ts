@@ -154,6 +154,10 @@ export function networkError(cause: unknown): ApiError {
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
+/** 403/404: what was loaded before may no longer be shown. */
+export const isAccessLost = (e: unknown): boolean =>
+  isApiError(e) && (e.code === 'not_found' || e.code === 'forbidden');
+
 /** Generic copy for errors whose server text is not shown (5xx, network). */
 export const GENERIC_ERROR_TEXT =
   'Something went wrong on our side. Try again in a moment.';

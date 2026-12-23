@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 
-
 import { ErrorState } from './ErrorState';
 import { PageSkeleton } from './PageSkeleton';
 import { ForbiddenPage, NotFoundPage } from './StatusPages';
 
 import { Button } from '@/components/ui/button';
-import { isApiError } from '@/lib/errors';
+import { isAccessLost, isApiError } from '@/lib/errors';
 
 interface QueryLike<T> {
   data: T | undefined;
@@ -54,8 +53,7 @@ export function QueryView<T>({
   refreshNotice = STALE_PAGE,
 }: QueryViewProps<T>) {
   const apiError = isApiError(query.error) ? query.error : null;
-  const accessLost = apiError?.code === 'not_found' || apiError?.code === 'forbidden';
-  if (query.data !== undefined && !accessLost) {
+  if (query.data !== undefined && !isAccessLost(query.error)) {
     // 401 is handled by the API client. Always two slots, so the notice never remounts the page.
     const notice = query.error && apiError?.status !== 401 ? refreshNotice : false;
     return (

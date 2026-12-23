@@ -20,6 +20,7 @@ import { WarningsBanner } from '@/features/predictions/components/WarningsBanner
 import { predictionQueryOptions, usePrediction } from '@/features/predictions/hooks/usePrediction';
 import { useRepo } from '@/features/repos/hooks/useRepo';
 import { ANALYTICS } from '@/lib/analytics';
+import { isAccessLost } from '@/lib/errors';
 import { formatCount } from '@/lib/format';
 import type { PredictionReportData } from '@/lib/types';
 
@@ -59,7 +60,9 @@ function PredictionPage() {
   const { predictionId } = Route.useParams();
   const prediction = usePrediction(predictionId);
   const repo = useRepo(prediction.data?.repoId ?? '');
-  const crumb = prediction.data ? `PR #${prediction.data.prNumber} report` : undefined;
+  // The frame names the repository, so it goes when access to the report or the repository does.
+  const lost = isAccessLost(prediction.error) || isAccessLost(repo.error);
+  const crumb = prediction.data && !lost ? `PR #${prediction.data.prNumber} report` : undefined;
 
   const body = (
     <QueryView query={prediction}>
@@ -70,7 +73,7 @@ function PredictionPage() {
   // keeps its place in the tree, so expanded rows and focus survive.
   return (
     <RepoFrame
-      repo={repo.data}
+      repo={lost ? undefined : repo.data}
       // Until E10 names the repo and E06 answers, keep the frame's space (no layout shift).
       pending={!prediction.isError && !repo.isError && !repo.data}
       crumb={crumb}

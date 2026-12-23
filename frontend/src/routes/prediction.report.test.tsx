@@ -1,5 +1,5 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import over from '../../../shared/contracts/mocks/E10/over-budget.json';
 import zero from '../../../shared/contracts/mocks/E10/zero-unresolved.json';
 
 import { apiBaseUrl } from '@/lib/env';
+import { queryKeys } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
@@ -20,11 +21,13 @@ const ID = high.body.id;
 /** The repo frame mounts once E06 answers and re-mounts the report; interact only after that. */
 const frameReady = () => screen.findAllByRole('link', { name: 'Pull requests' }, { timeout: 3000 });
 
-function renderAt(path: string) {
-  const router = createAppRouter(testQueryClient(), createMemoryHistory({ initialEntries: [path] }));
+function renderWithClient(path: string) {
+  const queryClient = testQueryClient();
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
   render(<RouterProvider router={router} />);
-  return router;
+  return { router, queryClient };
 }
+const renderAt = (path: string) => renderWithClient(path).router;
 const serve = (body: object) => server.use(http.get(`${apiBaseUrl}/predictions/${ID}`, () => HttpResponse.json(body)));
 
 beforeAll(() => loadRoutes('/_authed/predictions/$predictionId'), LOAD_ROUTES_MS);
@@ -57,6 +60,23 @@ describe('S6 report page', () => {
     expect(await screen.findByText('Check run')).toBeInTheDocument();
     expect(screen.getByText('PR comment')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Check run|PR comment/ })).not.toBeInTheDocument();
+  });
+
+  it('when access is lost, the repository frame goes with the report', async () => {
+    const { queryClient } = renderWithClient(`/predictions/${ID}`);
+    await frameReady();
+    server.use(
+      http.get(`${apiBaseUrl}/predictions/${ID}`, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'n', status: 404, code: 'not_found', detail: 'n', instance: '/', requestId: 'r' },
+          { status: 404 },
+        ),
+      ),
+    );
+    await act(() => queryClient.refetchQueries({ queryKey: queryKeys.prediction(ID) }));
+    expect(await screen.findByText('Page not found')).toBeInTheDocument();
+    expect(screen.queryByText(repoBody.body.fullName)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pull requests' })).not.toBeInTheDocument();
   });
 
   it('?tab= selects the tab on load and clicking a tab writes it', async () => {
