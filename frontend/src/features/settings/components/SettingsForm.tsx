@@ -216,6 +216,36 @@ export function SettingsForm({
     );
   };
 
+  /** Puts the unsaved edits on top of newly loaded settings, and notes the fields both sides changed. */
+  const rebase = (fresh: SettingsEntry) => {
+    const mine = diffPatch(base.data, getValues());
+    const theirs = new Map(patchFields(diffPatch(base.data, asSettings(fresh.data))));
+    setForm({ entry: fresh, edits: mine });
+    setKept(
+      new Map(
+        patchFields(mine).flatMap(([path]) => {
+          const saved = theirs.get(path);
+          return saved === undefined ? [] : [[path, saved] as const];
+        }),
+      ),
+    );
+  };
+
+  /** A save without an answer in time may or may not have been stored: compare with E15. */
+  const checkWhatWasSaved = async () => {
+    const { entry: fresh, error } = await onReload();
+    if (!fresh || error) {
+      setFormError('No answer in time. Your changes may not be saved. Try again in a moment.');
+      return;
+    }
+    const mine = patchFields(diffPatch(base.data, getValues()));
+    const now = new Map(patchFields(diffPatch(fresh.data, getValues())));
+    const saved = mine.every(([path]) => !now.has(path));
+    rebase(fresh);
+    if (saved) toast.success('Settings saved');
+    else setFormError('No answer in time. Your changes are not saved yet. Save again to apply them.');
+  };
+
   const onSubmit = handleSubmit(
     async (values) => {
       setFormError(null);
@@ -233,6 +263,7 @@ export function SettingsForm({
         toast.success('Settings saved');
       } catch (error) {
         if (!isApiError(error)) return notifyApiError(error);
+        if (error.timedOut) return checkWhatWasSaved();
         switch (error.code) {
           case 'gate_not_met':
             setError(
@@ -272,17 +303,6 @@ export function SettingsForm({
       }
     },
   );
-
-  /** Puts the unsaved edits on top of newly loaded settings, and notes the fields both sides changed. */
-  const rebase = (fresh: SettingsEntry) => {
-    const mine = diffPatch(base.data, getValues());
-    const theirs = new Map(patchFields(diffPatch(base.data, asSettings(fresh.data))));
-    setForm({ entry: fresh, edits: mine });
-    setKept(new Map(patchFields(mine).flatMap(([path]) => {
-      const saved = theirs.get(path);
-      return saved === undefined ? [] : [[path, saved] as const];
-    })));
-  };
 
   const reload = async () => {
     const { entry: fresh, error } = await onReload();

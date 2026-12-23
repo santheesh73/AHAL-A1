@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
-import { api, call, csrfToken } from '@/lib/api';
+import { api, call, csrfToken, getMe } from '@/lib/api';
 import { env } from '@/lib/env';
 import { isApiError } from '@/lib/errors';
 
@@ -13,6 +13,12 @@ import { isApiError } from '@/lib/errors';
 export function useLogout() {
   const queryClient = useQueryClient();
   const router = useRouter();
+
+  const sessionIsGone = () =>
+    getMe({ redirectOn401: false }).then(
+      () => false,
+      (error: unknown) => isApiError(error) && error.status === 401,
+    );
 
   const signedOut = async () => {
     if (env.VITE_API_MODE === 'mock') {
@@ -33,6 +39,8 @@ export function useLogout() {
     onSuccess: signedOut,
     onError: async (error) => {
       if (isApiError(error) && error.status === 401) return signedOut();
+      // No answer in time: the session may be gone. `/me` knows.
+      if (isApiError(error) && error.timedOut && (await sessionIsGone())) return signedOut();
       toast.error('Could not sign you out. Try again.', { id: 'logout-failed' });
     },
   });

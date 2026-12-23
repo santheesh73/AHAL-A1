@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { dismissalKeys, invalidateMetricsOf } from '../utils/pendingDismissals';
+import { dismissalKeys, invalidateMetricsOf, showStoredReport } from '../utils/pendingDismissals';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 
 import { api, call, csrfToken } from '@/lib/api';
@@ -16,7 +16,7 @@ export interface UndoDismissalVars {
 }
 
 /**
- * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; on any other error the dismissal is restored; `410` toasts
+ * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; without an answer in time the stored state is shown; on any other error the dismissal is restored; `410` toasts
  * "Undo window has passed" (via notifyApiError).
  * A second undo of the same dismissal while one is running (double click, or the row and the toast) is
  * ignored: it would save the already cleared state and "restore" that on error.
@@ -49,13 +49,15 @@ export function useUndoDismissal(predictionId: string) {
         notifyApiError(error);
         return;
       }
-      if (context?.previous !== undefined) {
-        const previous = context.previous;
-        queryClient.setQueryData<PredictionReport>(key, (r) =>
-          setItemDismissed(r, itemId, previous),
-        );
-      }
-      notifyApiError(error);
+      const rollback = () => {
+        const previous = context?.previous;
+        if (previous !== undefined)
+          queryClient.setQueryData<PredictionReport>(key, (r) => setItemDismissed(r, itemId, previous));
+        notifyApiError(error);
+      };
+      // Not awaited: the refetch must land after this mutation settles (keepPendingDismissals).
+      if (isApiError(error) && error.timedOut) void showStoredReport(queryClient, predictionId, rollback);
+      else rollback();
     },
   });
 

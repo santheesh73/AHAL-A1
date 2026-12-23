@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -167,6 +167,57 @@ describe('a refetch while a dismissal or undo is in flight', () => {
     del.release();
     await waitFor(() => expect(result.current.undo.isSuccess).toBe(true));
     expect(shown()?.items[0]?.dismissed).toBeNull();
+  });
+
+  describe('no answer in time', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    const mark = async (onPost: () => void) => {
+      server.use(
+        http.post(url(`/predictions/${ID}/items/${itemId}/dismissals`), () => {
+          onPost();
+          return delay('infinite');
+        }),
+      );
+      const result = await load();
+      act(() => result.current.dismiss.mutate({ itemId, reason: 'test_only' }));
+      await waitFor(() => expect(shown()?.items[0]?.dismissed?.dismissalId).toBe('dis_pending'));
+      await advance(30_500);
+      return result;
+    };
+
+    it('a dismissal that was stored all the same is shown', async () => {
+      await mark(() => (report = withDismissed(dismissal)));
+      await waitFor(() => expect(shown()?.items[0]?.dismissed).toEqual(dismissal));
+    });
+
+    it('a dismissal that was not stored is taken back', async () => {
+      await mark(() => {});
+      await waitFor(() => expect(shown()?.items[0]?.dismissed).toBeNull());
+    });
+
+    it('is taken back too when the report cannot be loaded', async () => {
+      await mark(() => server.use(http.get(url(`/predictions/${ID}`), () => new HttpResponse(null, { status: 500 }))));
+      await waitFor(() => expect(shown()?.items[0]?.dismissed).toBeNull());
+    });
+
+    it('an undo that was stored all the same stays', async () => {
+      server.use(
+        http.delete(url('/dismissals/dis_1'), () => {
+          report = withDismissed(null);
+          return delay('infinite');
+        }),
+      );
+      report = withDismissed(dismissal);
+      const result = await load();
+      act(() => result.current.undo.mutate({ dismissalId: 'dis_1', itemId }));
+      await advance(30_500);
+      await waitFor(() => expect(result.current.undo.isError).toBe(true));
+      await advance(500);
+      expect(shown()?.items[0]?.dismissed).toBeNull();
+      expect(requests).toBe(2);
+    });
   });
 
   it('409: shows the reason chosen before, not the one just picked', async () => {

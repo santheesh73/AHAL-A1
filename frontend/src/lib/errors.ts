@@ -54,6 +54,8 @@ export class ApiError extends Error {
   readonly existingDismissalId: string | undefined;
   /** Seconds from `Retry-After` (429, 503), when sent. */
   readonly retryAfter: number | null;
+  /** The request was given up after `REQUEST_TIMEOUT_MS`: a write may or may not have been stored. */
+  readonly timedOut: boolean;
 
   constructor(init: {
     status: number;
@@ -64,6 +66,7 @@ export class ApiError extends Error {
     errors?: FieldError[];
     existingDismissalId?: string;
     retryAfter?: number | null;
+    timedOut?: boolean;
   }) {
     super(`${init.status} ${init.code}: ${init.detail}`);
     this.name = 'ApiError';
@@ -75,6 +78,7 @@ export class ApiError extends Error {
     this.errors = init.errors;
     this.existingDismissalId = init.existingDismissalId;
     this.retryAfter = init.retryAfter ?? null;
+    this.timedOut = init.timedOut ?? false;
   }
 
   get uiAction(): ErrorUiAction {
@@ -86,8 +90,9 @@ export class ApiError extends Error {
     return this.code === 'unavailable' && (this.retryAfter ?? 0) > MAX_UNAVAILABLE_WAIT_S;
   }
 
-  /** 5xx and network failures are worth retrying; 4xx never are. */
+  /** 5xx and network failures are worth retrying; 4xx and timeouts (30 s each) are not. */
   get isRetryable(): boolean {
+    if (this.timedOut) return false;
     return this.status === 0 || this.status >= 500;
   }
 }
@@ -141,6 +146,7 @@ export function networkError(cause: unknown): ApiError {
     code: 'network_error',
     title: 'Network error',
     detail: 'AHAL could not reach the server. Check your connection and try again.',
+    timedOut: cause instanceof DOMException && cause.name === 'TimeoutError',
   });
   (err as { cause?: unknown }).cause = cause;
   return err;

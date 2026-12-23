@@ -1,8 +1,8 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { delay, http, HttpResponse } from 'msw';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import repoBody from '../../../shared/contracts/mocks/E06/default.json';
 import notEligible from '../../../shared/contracts/mocks/E14/not-eligible.json';
@@ -276,6 +276,43 @@ describe('S9 settings', () => {
     expect(screen.getByRole('alertdialog', { name: 'Settings changed' })).toBeInTheDocument();
     // The modal hides the form from the accessibility tree; the edit is still there behind it.
     expect(screen.getByRole('spinbutton', { name: 'Comment threshold', hidden: true })).toHaveValue(60);
+  });
+
+  it.each([
+    ['stored all the same', true],
+    ['not stored', false],
+  ])('no answer to a save in time, %s: shows what the API has', async (_name, stored) => {
+    let current: object = settings.body;
+    let patches = 0;
+    server.use(
+      http.get(url, () => HttpResponse.json(current, { headers: { ETag: ETAG } })),
+      http.patch(url, () => {
+        patches += 1;
+        if (stored) current = { ...settings.body, commentThreshold: 60 };
+        return delay('infinite');
+      }),
+    );
+    renderSettings();
+    await form();
+    setNumber(threshold(), '60');
+    await waitFor(() => expect(save()).toBeEnabled());
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(save());
+      await waitFor(() => expect(patches).toBe(1));
+      await act(() => vi.advanceTimersByTimeAsync(30_500));
+      if (stored) {
+        await waitFor(() => expect(save()).toBeDisabled());
+        expect((await screen.findAllByText('Settings saved')).length).toBeGreaterThan(0);
+      } else {
+        expect(await screen.findByText(/^No answer in time\. Your changes are not saved yet\./)).toBeInTheDocument();
+        expect(save()).toBeEnabled();
+      }
+      expect(threshold()).toHaveValue(60);
+      expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('422 maps errors[].path to the field', async () => {

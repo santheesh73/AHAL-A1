@@ -66,11 +66,25 @@ export const requestMiddleware: Middleware = {
   },
 };
 
+/** A request without an answer for this long ends as `network_error` with `timedOut`. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+/** Aborts on the caller's signal, or with a TimeoutError. Covers reading the body too. */
+function withTimeout(signal: AbortSignal): AbortSignal {
+  const timeout = new AbortController();
+  // Not cleared: aborting a request that has finished does nothing.
+  setTimeout(
+    () => timeout.abort(new DOMException('No answer in time', 'TimeoutError')),
+    REQUEST_TIMEOUT_MS,
+  );
+  return AbortSignal.any([signal, timeout.signal]);
+}
+
 export const api = createClient<paths>({
   baseUrl: apiBaseUrl,
   credentials: 'include',
   // Looked up on every call, so MSW (browser or node) and test spies that patch fetch see it.
-  fetch: (request: Request) => globalThis.fetch(request),
+  fetch: (request: Request) => globalThis.fetch(request, { signal: withTimeout(request.signal) }),
 });
 api.use(requestMiddleware);
 
@@ -94,7 +108,7 @@ async function attempt<D>(fn: () => Promise<FetchResult<D>>): Promise<FetchResul
   try {
     return await fn();
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    if (cause instanceof Error && cause.name === 'AbortError') throw cause;
     throw networkError(cause);
   }
 }

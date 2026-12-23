@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RepoSettingsPatch } from '@ahal/contracts';
 
 import { api, callWithEtag, csrfToken } from '@/lib/api';
+import { isApiError } from '@/lib/errors';
 import { invalidateRepoMetrics, queryKeys } from '@/lib/query';
 import type { RepoSettingsData as RepoSettings } from '@/lib/types';
 
@@ -42,6 +43,10 @@ export function useSaveSettings(repoId: string) {
     onSuccess: (entry) => {
       queryClient.setQueryData<SettingsEntry>(queryKeys.settings(repoId), entry);
       invalidateRepoMetrics(queryClient, repoId);
+    },
+    onError: (error) => {
+      // It may have been stored all the same; the form checks E15.
+      if (isApiError(error) && error.timedOut) invalidateRepoMetrics(queryClient, repoId);
     },
   });
 }

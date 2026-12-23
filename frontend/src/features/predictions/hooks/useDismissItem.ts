@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 
 import type { CreateDismissalRequest } from '@ahal/contracts';
 
-import { dismissalKeys, invalidateMetricsOf } from '../utils/pendingDismissals';
+import { dismissalKeys, invalidateMetricsOf, showStoredReport } from '../utils/pendingDismissals';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 import { useUndoDismissal } from './useUndoDismissal';
 
@@ -26,7 +26,7 @@ const MAX_UNDO_TOAST_MS = 10_000;
  * E12 "Mark as wrong" (spec §5.4). Optimistic: sets `item.dismissed` in ['prediction', id].
  * - success → real dismissal id, toast with Undo (E13)
  * - 409 conflict → keep it dismissed, "You already marked this", and refetch the stored reason
- * - other errors → roll back and show the error
+ * - no answer in time → show what is stored; other errors → roll back and show the error
  */
 export function useDismissItem(predictionId: string) {
   const queryClient = useQueryClient();
@@ -78,13 +78,15 @@ export function useDismissItem(predictionId: string) {
         void queryClient.invalidateQueries({ queryKey: key });
         return;
       }
-      if (context?.previous !== undefined) {
-        const previous = context.previous;
-        queryClient.setQueryData<PredictionReport>(key, (r) =>
-          setItemDismissed(r, itemId, previous),
-        );
-      }
-      notifyApiError(error);
+      const rollback = () => {
+        const previous = context?.previous;
+        if (previous !== undefined)
+          queryClient.setQueryData<PredictionReport>(key, (r) => setItemDismissed(r, itemId, previous));
+        notifyApiError(error);
+      };
+      // Not awaited: the refetch must land after this mutation settles (keepPendingDismissals).
+      if (isApiError(error) && error.timedOut) void showStoredReport(queryClient, predictionId, rollback);
+      else rollback();
     },
   });
 }

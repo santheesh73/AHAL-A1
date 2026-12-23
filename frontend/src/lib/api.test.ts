@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,7 +13,7 @@ import {
 } from './api';
 import { apiBaseUrl } from './env';
 import { isApiError } from './errors';
-import { queryKeys } from './query';
+import { queryKeys, shouldRetryQuery } from './query';
 
 import { server } from '@/mocks/server';
 
@@ -171,6 +171,37 @@ describe('api middleware', () => {
     server.use(http.get(url('/me'), () => problem(401, 'unauthenticated')));
     await expect(call(() => api.GET('/me'), { redirectOn401: false })).rejects.toBeTruthy();
     expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  describe('no answer', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const getRepos = (signal?: AbortSignal) => call(() => api.GET('/repos', { params: { query: {} }, signal }));
+
+    it('ends as a network error after 30 s, and is not retried', async () => {
+      server.use(http.get(url('/repos'), () => delay('infinite')));
+      const settled = vi.fn();
+      const result = getRepos().catch((e: unknown) => e).finally(settled);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1500);
+      const error = await result;
+      expect(error).toMatchObject({ code: 'network_error', timedOut: true });
+      expect(shouldRetryQuery(0, error)).toBe(false);
+    });
+
+    it('a request cancelled by the caller stays a cancellation', async () => {
+      server.use(http.get(url('/repos'), () => delay('infinite')));
+      const controller = new AbortController();
+      const result = getRepos(controller.signal).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(100);
+      controller.abort();
+      expect(await result).toMatchObject({ name: 'AbortError' });
+    });
   });
 
   it('maps network failures to network_error', async () => {

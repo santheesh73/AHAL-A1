@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,6 +88,34 @@ describe('log out (E03)', () => {
     expect(await screen.findByRole('button', { name: 'Sign in with GitHub' }, FIRST_LOAD)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(screen.queryByText('Could not sign you out. Try again.')).not.toBeInTheDocument();
+  });
+});
+
+describe('log out without an answer in time', () => {
+  it.each([
+    ['the session is gone', 401, 'Sign in with GitHub'],
+    ['still signed in', 200, 'Could not sign you out. Try again.'],
+  ])('asks /me: %s', async (_name, status, text) => {
+    let answered = false;
+    server.use(
+      http.post(url('/auth/logout'), () => {
+        answered = true;
+        return delay('infinite');
+      }),
+      http.get(url('/me'), () => (answered && status === 401 ? problem(401, 'unauthenticated') : HttpResponse.json(userA))),
+    );
+    const { router } = renderRoute('/repos');
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu for/ }, FIRST_LOAD));
+    const item = await screen.findByRole('menuitem', { name: 'Log out' });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(item);
+      await act(() => vi.advanceTimersByTimeAsync(30_500));
+      expect(await screen.findByText(text, {}, FIRST_LOAD)).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(status === 401 ? '/login' : '/repos');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

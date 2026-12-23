@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 
 import { findItemDismissed, setItemDismissed } from './setItemDismissed';
 
@@ -16,6 +17,24 @@ export const dismissalKeys = {
 export function invalidateMetricsOf(client: QueryClient, predictionId: string): void {
   const report = client.getQueryData<PredictionReport>(queryKeys.prediction(predictionId));
   if (report?.repoId) invalidateRepoMetrics(client, report.repoId);
+}
+
+/**
+ * After E12 or E13 got no answer in time, it may or may not have been stored: shows what the API has
+ * now, or calls `rollback` if that cannot be loaded either.
+ */
+export async function showStoredReport(
+  client: QueryClient,
+  predictionId: string,
+  rollback: () => void,
+): Promise<void> {
+  const queryKey = queryKeys.prediction(predictionId);
+  // A refetch already on its way may be older than the write.
+  await client.cancelQueries({ queryKey });
+  await client.refetchQueries({ queryKey });
+  if (client.getQueryState(queryKey)?.status === 'error') return rollback();
+  invalidateMetricsOf(client, predictionId);
+  toast.info('No answer in time. The report shows what is saved.');
 }
 
 /**
