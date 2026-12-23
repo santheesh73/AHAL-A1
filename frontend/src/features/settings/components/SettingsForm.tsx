@@ -154,7 +154,10 @@ export function SettingsForm({
   const [seen, setSeen] = useState(entry);
   if (entry !== seen) {
     setSeen(entry);
-    if (!isDirty) setBase(entry);
+    if (!isDirty) {
+      setBase(entry);
+      setKept(null);
+    }
   }
   useEffect(() => {
     reset(asSettings(base.data));
@@ -224,7 +227,8 @@ export function SettingsForm({
     setKept(
       new Map(
         patchFields(mine).flatMap(([path]) => {
-          const saved = theirs.get(path);
+          // A conflict noted by an earlier reload stands while the field is still unsaved.
+          const saved = theirs.get(path) ?? kept?.get(path);
           return saved === undefined ? [] : [[path, saved] as const];
         }),
       ),
@@ -232,18 +236,22 @@ export function SettingsForm({
   };
 
   /** A save without an answer in time may or may not have been stored: compare with E15. */
-  const checkWhatWasSaved = async () => {
+  const checkWhatWasSaved = async (sent: RepoSettings) => {
     const { entry: fresh, error } = await onReload();
     if (!fresh || error) {
       setFormError('No answer in time. Your changes may not be saved. Try again in a moment.');
       return;
     }
-    const mine = patchFields(diffPatch(base.data, getValues()));
-    const now = new Map(patchFields(diffPatch(fresh.data, getValues())));
-    const saved = mine.every(([path]) => !now.has(path));
+    const missing = new Map(patchFields(diffPatch(fresh.data, sent)));
+    if (patchFields(diffPatch(base.data, sent)).every(([path]) => !missing.has(path))) {
+      // Stored. What was typed while waiting stays unsaved on top.
+      setForm({ entry: fresh, edits: diffPatch(sent, getValues()) });
+      setKept(null);
+      toast.success('Settings saved');
+      return;
+    }
     rebase(fresh);
-    if (saved) toast.success('Settings saved');
-    else setFormError('No answer in time. Your changes are not saved yet. Save again to apply them.');
+    setFormError('No answer in time. Your changes are not saved yet. Save again to apply them.');
   };
 
   const onSubmit = handleSubmit(
@@ -263,7 +271,7 @@ export function SettingsForm({
         toast.success('Settings saved');
       } catch (error) {
         if (!isApiError(error)) return notifyApiError(error);
-        if (error.timedOut) return checkWhatWasSaved();
+        if (error.timedOut) return checkWhatWasSaved(values);
         switch (error.code) {
           case 'gate_not_met':
             setError(

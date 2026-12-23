@@ -192,6 +192,43 @@ describe('S9 settings', () => {
     expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument();
   });
 
+  it('a conflict note stays through a second 412, and goes once the form took newer settings', async () => {
+    let current = settings.body;
+    let version = 3;
+    const someoneElseSaves = (patch: Partial<typeof settings.body>) => {
+      current = { ...current, ...patch };
+      version += 1;
+    };
+    const etag = () => `"settings-${REPO}-v${version}"`;
+    server.use(
+      http.get(url, () => HttpResponse.json(current, { headers: { ETag: etag() } })),
+      http.patch(url, ({ request }) =>
+        request.headers.get('if-match') === etag() ? HttpResponse.json(current) : problem(412, 'precondition_failed'),
+      ),
+    );
+    const { queryClient } = renderSettings();
+    await form();
+    setNumber(threshold(), '60');
+    someoneElseSaves({ commentThreshold: 45 });
+    await userEvent.click(save());
+    await reload();
+    expect(await screen.findByText(/^Someone else saved 45\./)).toBeInTheDocument();
+    someoneElseSaves({ mode: 'required_high' });
+    await userEvent.click(save());
+    await reload();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Required for High' })).toBeChecked());
+    expect(screen.getByText(/^Someone else saved 45\./)).toBeInTheDocument();
+
+    setNumber(threshold(), '45');
+    await waitFor(() => expect(save()).toBeDisabled());
+    someoneElseSaves({ commentThreshold: 50 });
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(threshold()).toHaveValue(50));
+    setNumber(threshold(), '60');
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(screen.queryByText(/^Someone else saved/)).not.toBeInTheDocument();
+  });
+
   it('412: the same new value on both sides is no conflict', async () => {
     changedByOther({ mode: 'required_high', commentThreshold: 60 });
     renderSettings();
@@ -309,6 +346,9 @@ describe('S9 settings', () => {
         expect(save()).toBeEnabled();
       }
       expect(threshold()).toHaveValue(60);
+      // A next edit does not blame someone else for the user's own save.
+      setNumber(threshold(), '70');
+      await waitFor(() => expect(save()).toBeEnabled());
       expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
