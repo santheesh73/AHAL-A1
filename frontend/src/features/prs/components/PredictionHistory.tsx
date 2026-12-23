@@ -9,7 +9,7 @@ import type { Schemas } from '@/lib/types';
 
 type Entry = Schemas['PullRequestDetail']['predictions'][number];
 
-/** S5 history, newest first as the API sends it. E09 entries carry no `calibrated` flag. */
+/** S5 history, newest first as the API sends it. */
 export function PredictionHistory({ predictions }: { predictions: Entry[] }) {
   return (
     <Card>
@@ -24,7 +24,7 @@ export function PredictionHistory({ predictions }: { predictions: Entry[] }) {
             {predictions.map((p) => (
               <li key={p.predictionId ?? p.headSha} className="flex flex-wrap items-center gap-3 py-2">
                 <ShortSha sha={p.headSha} />
-                <RiskBadge score={p.score} band={p.band} />
+                <RiskBadge score={p.score} band={p.band} calibrated={p.calibrated} />
                 <AnalysisStatusChip status={p.status} />
                 <RelativeTime iso={p.createdAt} />
                 {p.predictionId && (

@@ -53,6 +53,18 @@ describe('S5 PR detail', () => {
     expect(hrefs).toEqual(detail.body.predictions.map((p) => `/predictions/${p.predictionId}`));
   });
 
+  it('the history shows "uncalibrated" next to each score that is not calibrated', async () => {
+    const [first, ...rest] = detail.body.predictions;
+    server.use(
+      http.get(url, () => HttpResponse.json({ ...detail.body, predictions: [{ ...first, calibrated: true }, ...rest] })),
+    );
+    renderPage();
+    const title = await screen.findByText('Prediction history', {}, { timeout: 3000 });
+    const items = within(title.closest('[data-slot="card"]') as HTMLElement).getAllByRole('listitem');
+    expect(within(items[0]!).queryByText('uncalibrated')).not.toBeInTheDocument();
+    for (const li of items.slice(1)) expect(within(li).getByText('uncalibrated')).toBeInTheDocument();
+  });
+
   it('failed → "AHAL could not analyse this push" and no score', async () => {
     server.use(withAnalysis({ ...base, status: 'failed', score: null, band: null }));
     renderPage();
