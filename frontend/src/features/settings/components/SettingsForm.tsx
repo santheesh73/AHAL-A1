@@ -35,6 +35,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { ANALYTICS } from '@/lib/analytics';
+import { isReloadingForNewUser } from '@/lib/api';
 import { isApiError } from '@/lib/errors';
 import { formatCount } from '@/lib/format';
 import { REPO_MODE_LABEL, labelFor } from '@/lib/labels';
@@ -172,7 +173,8 @@ export function SettingsForm({
 
   const blocker = useBlocker({
     shouldBlockFn: () => isDirty && !readOnly,
-    enableBeforeUnload: () => isDirty && !readOnly,
+    // The edits belong to a user who is no longer signed in: the reload must not be cancelled.
+    enableBeforeUnload: () => isDirty && !readOnly && !isReloadingForNewUser(),
     withResolver: true,
   });
 

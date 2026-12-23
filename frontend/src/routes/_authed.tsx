@@ -21,8 +21,7 @@ function AuthedLayout() {
   return (
     <QueryView query={me} skeleton={<ShellSkeleton />} pageErrors={false} refreshNotice={false}>
       {(data) => (
-        // Keyed by user: another user's page state (open dialogs, form edits) never carries over.
-        <AppShell key={data.user.id} me={data}>
+        <AppShell me={data}>
           <Outlet />
         </AppShell>
       )}

@@ -51,6 +51,52 @@ test.describe('live API', () => {
     await expect(page.getByRole('heading', { name: /pull requests/i })).toBeVisible();
   });
 
+  test(
+    'another user signing in from a second tab reloads the page, unsaved edits or not',
+    LIVE_ONLY,
+    async ({ page }) => {
+      await open(page, `/repos/${REPO}/settings`);
+      const threshold = page.getByRole('spinbutton', { name: 'Comment threshold' });
+      const saved = await threshold.inputValue();
+      await threshold.fill('77');
+      const prompts: string[] = [];
+      page.on('dialog', (d) => {
+        prompts.push(d.type());
+        void d.dismiss(); // "Stay on the page" would keep the first user's form
+      });
+      const patches: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'PATCH') patches.push(r.url());
+      });
+      await page.route('**/api/v1/me', async (route) => {
+        const response = await route.fetch();
+        const me = (await response.json()) as { user: Record<string, unknown> };
+        me.user = { ...me.user, id: 'usr_second', githubLogin: 'second-user' };
+        await route.fulfill({ response, json: me });
+      });
+      await page.route('**/api/v1/repos/*/settings', (route) =>
+        route.request().method() === 'PATCH'
+          ? route.fulfill({
+              status: 403,
+              contentType: 'application/problem+json',
+              headers: {
+                'Access-Control-Allow-Origin': new URL(page.url()).origin,
+                'Access-Control-Allow-Credentials': 'true',
+              },
+              json: { type: 'about:blank', title: 'CSRF', status: 403, code: 'csrf_failed', detail: '', instance: '/', requestId: 'r' },
+            })
+          : route.continue(),
+      );
+      const reloaded = page.waitForEvent('load');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await reloaded;
+      await expect(page.getByRole('button', { name: 'Account menu for second-user' })).toBeVisible();
+      await expect(threshold).toHaveValue(saved);
+      expect(prompts).toEqual([]);
+      expect(patches).toHaveLength(1);
+    },
+  );
+
   test('Mark as wrong and Undo send X-CSRF-Token from /me', LIVE_ONLY, async ({ page }) => {
     await open(page, `/predictions/${PRED}`);
     const token = await csrfOf(page);
