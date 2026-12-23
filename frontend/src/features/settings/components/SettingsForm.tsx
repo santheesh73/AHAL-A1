@@ -75,15 +75,6 @@ const WRITABLE = [
   'budget.llmTokensPerMonth',
 ] as const satisfies readonly Path[];
 
-const FIELD_NAME: Record<(typeof WRITABLE)[number], string> = {
-  mode: 'Mode',
-  commentThreshold: 'Comment threshold',
-  enforceTestSelection: 'Enforce test selection',
-  llmSummary: 'LLM summary',
-  'budget.computeMinutesPerMonth': 'Compute minutes',
-  'budget.llmTokensPerMonth': 'LLM tokens',
-};
-
 type FieldValue = string | number | boolean;
 
 /** A patch as field paths and values. */
@@ -132,8 +123,8 @@ export function SettingsForm({
   const save = useSaveSettings(repoId);
   const [{ entry: base, edits }, setForm] = useState<FormBase>({ entry, edits: null });
   const setBase = (next: SettingsEntry) => setForm({ entry: next, edits: null });
-  /** Shown after a 412 reload kept the edits: what others saved in the fields being edited. */
-  const [kept, setKept] = useState<string[] | null>(null);
+  /** Set after a reload kept the edits: what someone else saved in the fields being edited. */
+  const [kept, setKept] = useState<ReadonlyMap<Path, FieldValue> | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [staleDialog, setStaleDialog] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -155,7 +146,7 @@ export function SettingsForm({
     setError,
     getValues,
     setValue,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, isDirty, dirtyFields, isSubmitting },
   } = form;
 
   // A background refetch moves the form only while it has no edits; otherwise the old base (and its
@@ -192,16 +183,37 @@ export function SettingsForm({
       return LLM_NEEDS_TOKENS;
     return RANGE_MESSAGE[path] ?? e.message;
   };
+  /** What someone else saved in this field, while the user's own value differs from it. */
+  const savedByOther = (path: Path): FieldValue | undefined =>
+    path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], dirtyFields)
+      ? kept?.get(path)
+      : undefined;
   const described = (path: Path, help?: string) =>
-    [help, message(path) ? `${id}-${path}-error` : undefined].filter(Boolean).join(' ') ||
-    undefined;
-  const errorText = (path: Path) => {
+    [
+      help,
+      savedByOther(path) !== undefined ? `${id}-${path}-saved` : undefined,
+      message(path) ? `${id}-${path}-error` : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  /** The notes below a field: someone else's saved value, then the error. */
+  const fieldNotes = (path: Path) => {
     const m = message(path);
-    return m ? (
-      <p id={`${id}-${path}-error`} className="text-destructive text-sm" aria-live="polite">
-        {m}
-      </p>
-    ) : null;
+    const saved = savedByOther(path);
+    return (
+      <>
+        {saved !== undefined && (
+          <p id={`${id}-${path}-saved`} className="text-status-warning text-sm">
+            Someone else saved {shownValue(saved)}. Saving replaces it with your value.
+          </p>
+        )}
+        {m && (
+          <p id={`${id}-${path}-error`} className="text-destructive text-sm" aria-live="polite">
+            {m}
+          </p>
+        )}
+      </>
+    );
   };
 
   const onSubmit = handleSubmit(
@@ -261,6 +273,17 @@ export function SettingsForm({
     },
   );
 
+  /** Puts the unsaved edits on top of newly loaded settings, and notes the fields both sides changed. */
+  const rebase = (fresh: SettingsEntry) => {
+    const mine = diffPatch(base.data, getValues());
+    const theirs = new Map(patchFields(diffPatch(base.data, asSettings(fresh.data))));
+    setForm({ entry: fresh, edits: mine });
+    setKept(new Map(patchFields(mine).flatMap(([path]) => {
+      const saved = theirs.get(path);
+      return saved === undefined ? [] : [[path, saved] as const];
+    })));
+  };
+
   const reload = async () => {
     const { entry: fresh, error } = await onReload();
     if (!fresh || error) {
@@ -268,19 +291,7 @@ export function SettingsForm({
       return;
     }
     setStaleDialog(false);
-    // Keep the edits on top of the new settings. A field both sides changed shows the user's value,
-    // so name what the other person saved there.
-    const mine = diffPatch(base.data, getValues());
-    const theirs = new Map(patchFields(diffPatch(base.data, asSettings(fresh.data))));
-    setForm({ entry: fresh, edits: mine });
-    setKept(
-      patchFields(mine).flatMap(([path]) => {
-        const saved = theirs.get(path);
-        return saved === undefined
-          ? []
-          : [`${FIELD_NAME[path as keyof typeof FIELD_NAME]} is now saved as ${shownValue(saved)}.`];
-      }),
-    );
+    rebase(fresh);
   };
 
   // Discard goes to the newest settings seen, not an older base kept while editing (its ETag would
@@ -321,6 +332,7 @@ export function SettingsForm({
                     value={field.value}
                     onValueChange={field.onChange}
                     disabled={readOnly}
+                    aria-describedby={described('mode')}
                   >
                     {RepoModeSchema.options.map((m) => (
                       <div key={m} className="flex items-start gap-2">
@@ -341,6 +353,7 @@ export function SettingsForm({
                   </RadioGroup>
                 )}
               />
+              {fieldNotes('mode')}
             </fieldset>
 
             <div className="space-y-2">
@@ -387,7 +400,7 @@ export function SettingsForm({
                   ? `PRs scoring below ${threshold} get a check but no comment.`
                   : 'PRs scoring below the threshold get a check but no comment.'}
               </p>
-              {errorText('commentThreshold')}
+              {fieldNotes('commentThreshold')}
             </div>
 
             <div className="space-y-2">
@@ -421,7 +434,7 @@ export function SettingsForm({
                   </>
                 )}
               </p>
-              {errorText('enforceTestSelection')}
+              {fieldNotes('enforceTestSelection')}
             </div>
 
             <div className="space-y-2">
@@ -450,7 +463,7 @@ export function SettingsForm({
                 Sends computed facts (symbol names, file paths, scores) to the LLM provider. Never
                 source code. Needs an LLM token budget above 0.
               </p>
-              {errorText('llmSummary')}
+              {fieldNotes('llmSummary')}
             </div>
 
             <fieldset className="grid gap-4 sm:grid-cols-2">
@@ -467,7 +480,7 @@ export function SettingsForm({
                   aria-describedby={described('budget.computeMinutesPerMonth')}
                   {...register('budget.computeMinutesPerMonth', { valueAsNumber: true })}
                 />
-                {errorText('budget.computeMinutesPerMonth')}
+                {fieldNotes('budget.computeMinutesPerMonth')}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={`${id}-tokens`}>LLM tokens</Label>
@@ -481,7 +494,7 @@ export function SettingsForm({
                   aria-describedby={described('budget.llmTokensPerMonth')}
                   {...register('budget.llmTokensPerMonth', { valueAsNumber: true })}
                 />
-                {errorText('budget.llmTokensPerMonth')}
+                {fieldNotes('budget.llmTokensPerMonth')}
               </div>
             </fieldset>
 
@@ -492,13 +505,6 @@ export function SettingsForm({
                     These are the latest settings with your unsaved changes on top. Save to apply
                     them, or Discard to drop them.
                   </p>
-                  {kept.length > 0 && (
-                    <ul className="list-disc pl-5">
-                      {kept.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
-                  )}
                 </AlertDescription>
               </Alert>
             )}
@@ -550,8 +556,7 @@ export function SettingsForm({
           <AlertDialogHeader>
             <AlertDialogTitle>Settings changed</AlertDialogTitle>
             <AlertDialogDescription>
-              Someone else changed these settings. Reload to see their changes. Your unsaved changes
-              are kept.
+              Someone else changed these settings. Reload to see their changes. Your edits are kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

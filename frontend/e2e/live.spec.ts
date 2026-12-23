@@ -148,7 +148,7 @@ test.describe('live API', () => {
       const dialog = page.getByRole('alertdialog', { name: 'Settings changed' });
       await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Reload' }).click();
-      await expect(page.getByText('Comment threshold is now saved as 55.')).toBeVisible();
+      await expect(page.getByText('Someone else saved 55. Saving replaces it with your value.')).toBeVisible();
       await expect(threshold(page)).toHaveValue('40');
 
       // Restore the seeded value with the fresh ETag.

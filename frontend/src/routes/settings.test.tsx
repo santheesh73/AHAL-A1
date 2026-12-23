@@ -149,7 +149,9 @@ describe('S9 settings', () => {
   };
   const reload = async () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Settings changed' });
-    expect(within(dialog).getByText(/Someone else changed these settings\. Reload to see their changes\./)).toHaveTextContent('Your unsaved changes are kept.');
+    expect(dialog).toHaveAccessibleDescription(
+      'Someone else changed these settings. Reload to see their changes. Your edits are kept.',
+    );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reload' }));
   };
 
@@ -164,7 +166,7 @@ describe('S9 settings', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Required for High' })).toBeChecked());
     expect(threshold()).toHaveValue(60);
     const notice = screen.getByText(/latest settings with your unsaved changes on top/);
-    expect(screen.queryByText(/is now saved as/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument();
 
     await userEvent.click(save());
     await waitFor(() => expect(calls).toHaveLength(2));
@@ -180,12 +182,28 @@ describe('S9 settings', () => {
     setNumber(threshold(), '60');
     await userEvent.click(save());
     await reload();
-    expect(await screen.findByText('Comment threshold is now saved as 45.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(threshold()).toHaveAccessibleDescription(/Someone else saved 45\. Saving replaces it with your value\./),
+    );
     expect(threshold()).toHaveValue(60);
     await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(threshold()).toHaveValue(45));
     expect(save()).toBeDisabled();
-    expect(screen.queryByText(/is now saved as/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument();
+  });
+
+  it('412: the same new value on both sides is no conflict', async () => {
+    changedByOther({ mode: 'required_high', commentThreshold: 60 });
+    renderSettings();
+    await form();
+    setNumber(threshold(), '60');
+    await userEvent.click(save());
+    await reload();
+    // Both saved 60: nothing is left to save.
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Required for High' })).toBeChecked());
+    expect(threshold()).toHaveValue(60);
+    expect(save()).toBeDisabled();
+    expect(screen.queryByText(/Someone else saved/)).not.toBeInTheDocument();
   });
 
   it.each([
