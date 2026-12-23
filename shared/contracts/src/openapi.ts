@@ -4,7 +4,7 @@ import type { z } from 'zod';
 
 import { endpoints, API_PREFIX, type AuthMode, type EndpointDef } from './endpoints.js';
 
-export const CONTRACT_VERSION = '1.6.1';
+export const CONTRACT_VERSION = '1.7.0';
 
 const API_SERVERS = [
   { url: `http://localhost:4000${API_PREFIX}`, description: 'Local' },

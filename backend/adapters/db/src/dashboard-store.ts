@@ -211,6 +211,9 @@ const PR_SELECT = `
   ) a ON true
   LEFT JOIN predictions p ON p.id = a.prediction_id`;
 
+const pullRequestUrl = (htmlUrl: string | null, repoFullName: string, number: number): string =>
+  htmlUrl ?? `https://github.com/${repoFullName}/pull/${number}`;
+
 function summaryOf(r: PrDbRow, repoFullName: string): PullRequestSummary {
   const analysis: AnalysisSummary | null =
     r.a_status === null
@@ -233,7 +236,7 @@ function summaryOf(r: PrDbRow, repoFullName: string): PullRequestSummary {
     number: r.number,
     // Rows from before B7 (or a re-run that created the row) have no title yet: the next PR event fills it.
     title: r.title ?? `#${r.number}`,
-    url: r.html_url ?? `https://github.com/${repoFullName}/pull/${r.number}`,
+    url: pullRequestUrl(r.html_url, repoFullName, r.number),
     author: {
       login: r.author_login ?? 'unknown',
       // GitHub redirects <login>.png to the user's avatar; `ghost` is GitHub's placeholder account.
@@ -299,7 +302,8 @@ export async function pullRequestByNumber(
   number: number,
 ): Promise<PullRequestSummary | null> {
   const { rows } = await tx.query<PrDbRow>(
-    `${PR_SELECT} WHERE pr.repo_id = $1 AND pr.number = $2`,
+    // bigint: a number beyond Postgres' integer range is an unknown PR, not an error.
+    `${PR_SELECT} WHERE pr.repo_id = $1 AND pr.number = $2::bigint`,
     [repo.id, number],
   );
   return rows[0] ? summaryOf(rows[0], repo.fullName) : null;
@@ -312,10 +316,13 @@ export async function predictionHistory(tx: TenantTx, prId: string, limit = 50) 
     head_sha: string;
     score: number;
     band: RiskBand;
+    calibrated: boolean;
     status: 'completed' | 'partial' | 'over_budget';
     created_at: Date;
   }>(
-    `SELECT id, head_sha, score, band, report->>'status' AS status, created_at FROM predictions
+    `SELECT id, head_sha, score, band, (report->'risk'->>'calibrated')::boolean AS calibrated,
+       report->>'status' AS status, created_at
+     FROM predictions
      WHERE pr_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
     [prId, limit],
   );
@@ -324,6 +331,7 @@ export async function predictionHistory(tx: TenantTx, prId: string, limit = 50) 
     headSha: r.head_sha,
     score: r.score,
     band: r.band,
+    calibrated: r.calibrated,
     status: r.status,
     createdAt: isoTime(r.created_at),
   }));
@@ -340,6 +348,25 @@ export async function predictionReport(
     [predictionId],
   );
   return rows[0] ? PredictionReportSchema.parse(rows[0].report) : null;
+}
+
+/**
+ * The PR's one AHAL comment on GitHub, or null when none is stored. The comment is posted after the (immutable) report
+ * is saved, so its link is read with the report instead of being part of it.
+ */
+export async function pullRequestCommentUrl(
+  tx: TenantTx,
+  prId: string,
+  repoFullName: string,
+): Promise<string | null> {
+  const { rows } = await tx.query<{
+    html_url: string | null;
+    number: number;
+    comment_id: string | null;
+  }>('SELECT html_url, number, comment_id FROM pull_requests WHERE id = $1', [prId]);
+  const pr = rows[0];
+  if (!pr || pr.comment_id === null) return null;
+  return `${pullRequestUrl(pr.html_url, repoFullName, pr.number)}#issuecomment-${pr.comment_id}`;
 }
 
 export async function predictionGraph(

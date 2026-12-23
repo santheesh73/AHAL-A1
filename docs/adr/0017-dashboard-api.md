@@ -63,7 +63,8 @@ visibility check on the repository. An ID that is unknown and an ID in a reposit
 
 Authentication (and CSRF on `POST` / `PATCH` / `DELETE`) runs in the route's `onRequest` hook, before Fastify
 validates the request. An anonymous or forged request is answered `401` / `403 csrf_failed` and never learns which
-inputs would be valid. Then validation (`422`), then authorisation inside the handler (`404` / `403`).
+inputs would be valid. Then validation (`422`; `404` for a malformed ID in the
+path, since Contract 1.7), then authorisation inside the handler (`404` / `403`).
 
 ### 6. ETags and caching
 

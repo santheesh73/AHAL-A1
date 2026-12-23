@@ -168,7 +168,7 @@ export interface paths {
         };
         /**
          * E10 · Full prediction report
-         * @description Predictions are immutable: the same ID always returns the same report.
+         * @description Predictions are immutable: the same ID always returns the same report, except commentUrl (set once the PR comment is posted) and items[].dismissed (the caller’s own dismissals).
          */
         get: operations["getPrediction"];
         put?: never;
@@ -582,6 +582,7 @@ export interface components {
             headSha: components["schemas"]["GitSha"];
             score: components["schemas"]["Score"];
             band: components["schemas"]["RiskBand"];
+            calibrated: boolean;
             status: components["schemas"]["PredictionStatus"];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -945,51 +946,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Redirect to GitHub’s OAuth consent page; sets a short-lived ahal_oauth_state cookie. */
+            /** @description Redirect to GitHub’s OAuth consent page; sets a short-lived ahal_oauth_state cookie. On failure: redirect to {WEB_ORIGIN}/login?error=<code> (bad_request, rate_limited, internal). */
             302: {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
-                    /** @description https://github.com/login/oauth/authorize?… */
+                    /** @description https://github.com/login/oauth/authorize?…, or the login page. */
                     Location: string;
-                    /** @description ahal_oauth_state */
-                    "Set-Cookie": string;
+                    /** @description ahal_oauth_state (on success) */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description bad_request — returnTo is not a relative path */
-            400: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description rate_limited — see Retry-After */
-            429: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description internal — unexpected server error */
-            500: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
             };
             /** @description not_implemented — temporary, until the endpoint’s milestone */
             501: {
@@ -1018,7 +986,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Redirect to {WEB_ORIGIN}{returnTo}, or {WEB_ORIGIN}/login?error=access_denied if cancelled. */
+            /** @description Redirect to {WEB_ORIGIN}{returnTo}. On failure: redirect to {WEB_ORIGIN}/login?error=<code> (access_denied if the user cancelled on GitHub, else invalid_oauth_state, bad_request, unavailable, rate_limited or internal). */
             302: {
                 headers: {
                     /** @description Request ID (echoed or generated). */
@@ -1030,39 +998,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description invalid_oauth_state — state missing or mismatched */
-            400: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description rate_limited — see Retry-After */
-            429: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description internal — unexpected server error */
-            500: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
             };
             /** @description not_implemented — temporary, until the endpoint’s milestone */
             501: {
@@ -1124,6 +1059,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1146,6 +1083,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1199,6 +1149,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1221,6 +1173,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1291,6 +1256,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1313,6 +1280,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1380,6 +1360,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1402,6 +1384,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1482,6 +1477,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1504,6 +1501,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1592,6 +1602,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1614,6 +1626,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1678,22 +1703,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description validation_failed */
-            422: {
-                headers: {
-                    /** @description Request ID (echoed or generated). */
-                    "X-Request-Id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
             /** @description rate_limited — see Retry-After */
             429: {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1716,6 +1732,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1785,6 +1814,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1807,6 +1838,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1892,6 +1936,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1914,6 +1960,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2013,6 +2072,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2035,6 +2096,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2115,6 +2189,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2137,6 +2213,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2204,6 +2293,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2226,6 +2317,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2295,6 +2399,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2317,6 +2423,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2428,6 +2547,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2450,6 +2571,19 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description unavailable — GitHub is down or rate-limits us; see Retry-After */
+            503: {
+                headers: {
+                    /** @description Request ID (echoed or generated). */
+                    "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2533,6 +2667,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2588,6 +2724,8 @@ export interface operations {
                 headers: {
                     /** @description Request ID (echoed or generated). */
                     "X-Request-Id"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {

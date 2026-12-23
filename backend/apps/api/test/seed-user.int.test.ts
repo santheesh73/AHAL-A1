@@ -84,8 +84,16 @@ describe('SEED_USER_GITHUB_LOGIN', () => {
       const res = await get('/repos', seed);
       expect(res.statusCode).toBe(503);
       expect(res.json()).toMatchObject({ code: 'unavailable' });
+      expect(res.headers['retry-after']).toBe('5');
+      // Rate-limited by GitHub: retrying before the limit resets is no use.
+      h.github.failListings = 403;
+      h.github.rateLimitReset = h.clock.now.getTime() / 1000 + 900;
+      const limited = await get('/repos', seed);
+      expect(limited.statusCode).toBe(503);
+      expect(limited.headers['retry-after']).toBe('900');
     } finally {
       h.github.failListings = null;
+      h.github.rateLimitReset = null;
     }
     expect((await get('/repos', seed)).statusCode).toBe(200);
   });

@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ProblemDetailsSchema } from '@ahal/contracts';
+import { endpoints, ProblemDetailsSchema } from '@ahal/contracts';
 
-import { buildTestApp } from './helpers.js';
+import { buildTestApp, SAMPLE_BODIES, samplePath } from './helpers.js';
 
 let app: FastifyInstance;
 beforeAll(async () => {
@@ -33,27 +33,60 @@ describe('problem+json error handling', () => {
     expect(res.statusCode).toBe(422);
   });
 
-  it('maps query and param validation to 422 (E11 bad depth, bad repoId)', async () => {
-    expect(
-      (
-        await app.inject({
-          method: 'GET',
-          url: '/api/v1/predictions/pred_01JDA1P9Q8/graph?depth=9',
-        })
-      ).statusCode,
-    ).toBe(422);
-    expect((await app.inject({ method: 'GET', url: '/api/v1/repos/not-a-repo' })).statusCode).toBe(
-      422,
-    );
-  });
-
-  it('maps E01 returnTo validation to 400 bad_request (Contract.md §6)', async () => {
+  it('maps query validation to 422 (E11 bad depth)', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/v1/auth/github/login?returnTo=https://evil.example',
+      url: '/api/v1/predictions/pred_01JDA1P9Q8/graph?depth=9',
     });
-    expect(res.statusCode).toBe(400);
-    expect(ProblemDetailsSchema.parse(res.json()).code).toBe('bad_request');
+    expect(res.statusCode).toBe(422);
+  });
+
+  it('answers a malformed ID in the path like an unknown one: 404, on every endpoint that takes one', async () => {
+    const withParams = endpoints.filter((e) => e.mount === 'api' && e.path.includes('{'));
+    expect(withParams.map((e) => e.id)).toEqual(
+      ['06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16'].map((n) => `E${n}`),
+    );
+    for (const e of withParams) {
+      // Each parameter malformed in turn, the others (and the body) valid.
+      for (const [, name] of e.path.matchAll(/\{(\w+)\}/g)) {
+        const url = `/api/v1${samplePath(e.path.replace(`{${name}}`, 'abc'))}`;
+        const body = SAMPLE_BODIES[e.id];
+        const res = await app.inject({
+          method: e.method,
+          url,
+          ...(body ? { payload: body } : {}),
+        });
+        expect(res.statusCode, `${e.id} ${url}`).toBe(404);
+        const problem = ProblemDetailsSchema.parse(res.json());
+        expect(problem).toMatchObject({
+          code: 'not_found',
+          detail: 'The requested resource does not exist.',
+        });
+        expect(problem.errors).toBeUndefined();
+      }
+    }
+  });
+
+  it('answers a path no ID can have (broken escape, over-long) with the same problem', async () => {
+    for (const id of ['%zz', `repo_${'0'.repeat(200)}`]) {
+      const res = await app.inject({ method: 'GET', url: `/api/v1/repos/${id}` });
+      expect(res.statusCode, id).toBe(404);
+      expect(ProblemDetailsSchema.parse(res.json())).toMatchObject({ code: 'not_found' });
+      expect(res.headers['x-request-id']).toBeDefined();
+    }
+  });
+
+  it('sends a failed sign-in back to the login page with our code only (Contract.md §6)', async () => {
+    for (const [url, code] of [
+      ['/api/v1/auth/github/login?returnTo=https://evil.example', 'bad_request'],
+      ['/api/v1/auth/github/callback', 'bad_request'],
+      ['/api/v1/auth/github/callback?state=s&error=', 'bad_request'],
+    ] as const) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode, url).toBe(302);
+      expect(res.headers.location).toBe(`http://localhost:5173/login?error=${code}`);
+      expect(res.headers['cache-control']).toBe('no-store');
+    }
   });
 
   it('maps malformed JSON to 400 bad_request', async () => {
@@ -129,7 +162,8 @@ describe('request ID, CORS, security headers, rate limit', () => {
         limited.inject({ url: '/api/v1/auth/github/login?returnTo=/', remoteAddress });
       for (let i = 0; i < 20; i++) expect((await hit('198.51.100.7')).statusCode).toBe(501);
       const last = await hit('198.51.100.7');
-      expect(last.statusCode).toBe(429);
+      expect(last.statusCode).toBe(302);
+      expect(last.headers.location).toBe('http://localhost:5173/login?error=rate_limited');
       expect(last.headers['cache-control']).toBe('no-store');
       expect((await hit('198.51.100.8')).statusCode).toBe(501);
     } finally {

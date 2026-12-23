@@ -1,5 +1,6 @@
 // E01–E04 live (B7): the OAuth flow against the fake GitHub, sessions in Postgres, CSRF, sliding expiry, user-token
 // refresh and revocation, and the 5-minute permission cache.
+import type { LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addRepos, registerInstallation, withTenant } from '@ahal/db';
@@ -8,6 +9,15 @@ import { sha256Hex } from '../src/auth/crypto.js';
 import { webOriginOf } from '../src/plugins/security.js';
 import { cookiesOf, startLiveHarness, type LiveHarness } from './live-harness.js';
 
+const LOGIN_PAGE = 'http://localhost:5173/login';
+/** A sign-in is always answered with a redirect: to GitHub, or back to the login page when refused. */
+const isRateLimited = (res: LightMyRequestResponse): boolean => {
+  expect(res.statusCode).toBe(302);
+  const location = String(res.headers.location);
+  if (location === `${LOGIN_PAGE}?error=rate_limited`) return true;
+  expect(location).toContain('/login/oauth/authorize?');
+  return false;
+};
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
@@ -91,14 +101,14 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     expect(setCookie).toMatch(/HttpOnly/);
     expect(setCookie).toMatch(/Secure/);
     expect(setCookie).toMatch(/SameSite=Lax/);
-    for (const bad of ['https://evil.example/x', '//evil.example', 'repos'])
-      expect(
-        (
-          await h.app.inject({
-            url: `/api/v1/auth/github/login?returnTo=${encodeURIComponent(bad)}`,
-          })
-        ).statusCode,
-      ).toBe(400);
+    for (const bad of ['https://evil.example/x', '//evil.example', 'repos']) {
+      const refused = await h.app.inject({
+        url: `/api/v1/auth/github/login?returnTo=${encodeURIComponent(bad)}`,
+      });
+      expect(refused.statusCode).toBe(302);
+      expect(refused.headers.location).toBe(`${LOGIN_PAGE}?error=bad_request`);
+      expect(refused.headers['set-cookie']).toBeUndefined();
+    }
   });
 
   it('E02 checks the state, handles a cancel, and sets the session cookie', async () => {
@@ -109,19 +119,25 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
       h.app.inject({ url: `/api/v1/auth/github/callback?${q}`, headers: { cookie: c } });
 
     const mismatch = await callback(`code=${h.github.issueCode('octocat')}&state=other`);
-    expect(mismatch.statusCode).toBe(400);
-    expect(mismatch.json()).toMatchObject({ code: 'invalid_oauth_state' });
-    expect((await callback(`code=c&state=${state}`, '')).json()).toMatchObject({
-      code: 'invalid_oauth_state',
-    });
     const forged = cookie.replace(/ahal_oauth_state=[^.]+/, 'ahal_oauth_state=forged');
-    expect((await callback(`code=c&state=${state}`, forged)).json()).toMatchObject({
-      code: 'invalid_oauth_state',
-    });
+    for (const res of [
+      mismatch,
+      await callback(`code=c&state=${state}`, ''),
+      await callback(`code=c&state=${state}`, forged),
+    ]) {
+      expect(res.statusCode).toBe(302);
+      expect(res.headers.location).toBe(`${LOGIN_PAGE}?error=invalid_oauth_state`);
+      expect(cookiesOf(res)).toBe('');
+    }
 
     const cancelled = await callback(`error=access_denied&state=${state}`);
     expect(cancelled.statusCode).toBe(302);
-    expect(cancelled.headers.location).toBe('http://localhost:5173/login?error=access_denied');
+    expect(cancelled.headers.location).toBe(`${LOGIN_PAGE}?error=access_denied`);
+    // What GitHub (or a forged link) puts in `error` never reaches the web app's address.
+    const hostile = encodeURIComponent('x&returnTo=//evil.example#<script>');
+    const other = await callback(`error=${hostile}&state=${state}`);
+    expect(other.statusCode).toBe(302);
+    expect(other.headers.location).toBe(`${LOGIN_PAGE}?error=bad_request`);
 
     const ok = await callback(`code=${h.github.issueCode('octocat')}&state=${state}`);
     expect(ok.statusCode).toBe(302);
@@ -136,8 +152,37 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
     expect(session).toMatch(/Path=\//);
     // A code is single-use.
     const reused = await callback(`code=spent&state=${state}`);
-    expect(reused.statusCode).toBe(400);
-    expect(reused.json()).toMatchObject({ code: 'bad_request' });
+    expect(reused.statusCode).toBe(302);
+    expect(reused.headers.location).toBe(`${LOGIN_PAGE}?error=bad_request`);
+    expect(cookiesOf(reused)).toBe('');
+  });
+
+  it('E02 sends a GitHub outage to the login page, without a session', async () => {
+    const attempt = async () => {
+      const start = await h.app.inject({ url: '/api/v1/auth/github/login' });
+      const state = new URL(start.headers.location as string).searchParams.get('state')!;
+      return h.app.inject({
+        url: `/api/v1/auth/github/callback?code=${h.github.issueCode('octocat')}&state=${state}`,
+        headers: { cookie: cookiesOf(start) },
+      });
+    };
+    h.github.failUser = 502;
+    try {
+      const down = await attempt();
+      expect(down.statusCode).toBe(302);
+      expect(down.headers.location).toBe(`${LOGIN_PAGE}?error=unavailable`);
+      expect(cookiesOf(down)).toBe('');
+      // The 5xx alert reads this metric: a broken sign-in counts as 503, not as a redirect.
+      const metrics = await h.app.inject({
+        url: '/metrics',
+        headers: { authorization: 'Bearer metrics-token-0123456789' },
+      });
+      expect(metrics.body).toMatch(
+        /ahal_http_request_duration_seconds_count\{[^}]*route="\/api\/v1\/auth\/github\/callback"[^}]*status="503"[^}]*\} 1/,
+      );
+    } finally {
+      h.github.failUser = null;
+    }
   });
 
   it('stores only the session ID hash and encrypted GitHub tokens', async () => {
@@ -237,15 +282,15 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
         remoteAddress: '198.51.100.20',
         headers: cookie ? { cookie } : {},
       });
-    const codes: number[] = [];
+    const limited: boolean[] = [];
     let cookie: string | undefined;
     for (let i = 0; i < 21; i++) {
       const res = await start(cookie);
-      codes.push(res.statusCode);
+      limited.push(isRateLimited(res));
       const state = /ahal_oauth_state=([^;]+)/.exec(String(res.headers['set-cookie']))?.[1];
       if (state) cookie = `ahal_session=${state}`;
     }
-    expect(codes).toEqual([...Array<number>(20).fill(302), 429]);
+    expect(limited).toEqual([...Array<boolean>(20).fill(false), true]);
     // Nor a fresh global bucket: the state value is not a session ID.
     const me = () =>
       h.app.inject({
@@ -272,11 +317,11 @@ describe('dashboard auth (E01–E04) against Postgres and a fake GitHub', () => 
         remoteAddress: '10.0.0.1',
         headers: { 'x-forwarded-for': xff },
       });
-    const codes: number[] = [];
+    const limited: boolean[] = [];
     for (let i = 0; i < 21; i++)
-      codes.push((await login(`203.0.113.${i}, 198.51.100.30`)).statusCode);
-    expect(codes).toEqual([...Array<number>(20).fill(302), 429]);
-    expect((await login('198.51.100.31')).statusCode).toBe(302);
+      limited.push(isRateLimited(await login(`203.0.113.${i}, 198.51.100.30`)));
+    expect(limited).toEqual([...Array<boolean>(20).fill(false), true]);
+    expect(isRateLimited(await login('198.51.100.31'))).toBe(false);
   });
 
   it('counts refused writes: the 61st in a minute is 429, reads go on', async () => {
