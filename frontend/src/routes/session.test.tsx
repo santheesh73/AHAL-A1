@@ -67,6 +67,7 @@ describe('log out (E03)', () => {
   it.each([
     ['500', () => problem(500, 'internal')],
     ['429', () => problem(429, 'rate_limited')],
+    ['403 csrf_failed', () => problem(403, 'csrf_failed')],
     ['a network error', () => HttpResponse.error()],
   ])('%s: stays signed in and says so', async (_name, response) => {
     server.use(http.post(url('/auth/logout'), response));
