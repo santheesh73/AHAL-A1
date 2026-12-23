@@ -2,6 +2,7 @@ import type { ElementDefinition, StylesheetJson } from 'cytoscape';
 
 import type { ItemKind } from '@ahal/contracts';
 
+import { styleFor } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 
 type Graph = Schemas['GraphResponse'];
@@ -60,7 +61,7 @@ export function toElements(graph: Graph): ElementDefinition[] {
         id: n.id,
         label: n.label,
         // A kind newer than this build gets the plain shape.
-        shape: Object.hasOwn(SHAPE_BY_KIND, n.kind) ? SHAPE_BY_KIND[n.kind] : 'ellipse',
+        shape: styleFor(SHAPE_BY_KIND, n.kind, 'ellipse'),
         size: nodeSize(n.riskContribution),
       },
       classes: nodeClasses(n),

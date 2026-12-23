@@ -3,7 +3,7 @@ import type { RiskBand } from '@ahal/contracts';
 import { Uncalibrated } from './Uncalibrated';
 
 import { formatScore } from '@/lib/format';
-import { RISK_BAND_LABEL, labelFor } from '@/lib/labels';
+import { RISK_BAND_LABEL, labelFor, styleFor } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 
@@ -33,7 +33,7 @@ export function RiskBadge({ score, band, calibrated, size = 'sm', className }: R
       <span
         className={cn(
           'inline-flex items-center gap-1.5 rounded-md border font-semibold tabular-nums',
-          BAND_CLASS[band],
+          styleFor(BAND_CLASS, band, 'bg-muted text-foreground border-border'),
           size === 'lg' ? 'px-3 py-1.5 text-lg' : 'px-2 py-0.5 text-xs',
         )}
       >

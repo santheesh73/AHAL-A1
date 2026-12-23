@@ -54,6 +54,7 @@ describe('enum values newer than this build', () => {
       http.get(`${apiBaseUrl}/predictions/${PRED}`, () =>
         HttpResponse.json({
           ...reportFixture.body,
+          risk: { ...reportFixture.body.risk, band: 'critical' },
           tier: 'new_tier',
           items: [{ ...first, kind: 'new_kind', source: 'NEW_SOURCE' }, ...rest],
         }),
@@ -61,7 +62,11 @@ describe('enum values newer than this build', () => {
     );
     renderRoute(`/predictions/${PRED}`);
     expect((await screen.findAllByText(/new_kind/, {}, { timeout: 3000 })).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'NEW_SOURCE' })).toBeInTheDocument();
+    // Raw text in a neutral style, not an unstyled (or invisible) one.
+    expect(screen.getByRole('button', { name: 'NEW_SOURCE' })).toHaveClass('text-muted-foreground');
+    const meter = screen.getByRole('meter', { name: 'Risk score' });
+    expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('critical risk') as string);
+    expect(meter.firstElementChild).toHaveClass('bg-muted-foreground');
     expect(screen.getByRole('button', { name: 'new_tier' })).toBeInTheDocument();
   });
 });

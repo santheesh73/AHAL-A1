@@ -28,6 +28,11 @@ export function labelFor<K extends string>(labels: Readonly<Record<K, string>>, 
   return Object.hasOwn(labels, value) ? labels[value] : value;
 }
 
+/** Looks up the style of an API enum value; `fallback` for a value newer than this build. */
+export function styleFor<K extends string, V>(styles: Readonly<Record<K, V>>, value: K, fallback: V): V {
+  return Object.hasOwn(styles, value) ? styles[value] : fallback;
+}
+
 export const RISK_TERM_LABEL: Record<RiskTermName, string> = {
   fan_in: 'Dependents',
   depth: 'Propagation depth',

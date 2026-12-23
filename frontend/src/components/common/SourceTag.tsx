@@ -1,7 +1,7 @@
 import type { ImpactSource } from '@ahal/contracts';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { COPY, SOURCE_LABEL, labelFor } from '@/lib/labels';
+import { COPY, SOURCE_LABEL, labelFor, styleFor } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 const TONE: Record<ImpactSource, string> = {
@@ -19,7 +19,7 @@ export function SourceTag({ source, className }: { source: ImpactSource; classNa
           type="button"
           className={cn(
             'rounded border px-1.5 py-0.5 font-mono text-[0.6875rem] leading-none font-medium tracking-wide',
-            TONE[source],
+            styleFor(TONE, source, 'border-border text-muted-foreground'),
             className,
           )}
         >

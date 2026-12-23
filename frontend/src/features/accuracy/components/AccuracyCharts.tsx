@@ -15,7 +15,7 @@ import {
 
 import { formatWeek } from '@/features/overview/components/riskTrend';
 import { formatRate } from '@/lib/format';
-import { BASELINE_METHOD_LABEL, labelFor } from '@/lib/labels';
+import { BASELINE_METHOD_LABEL, labelFor, styleFor } from '@/lib/labels';
 import type { BacktestData, BaselineMethodData } from '@/lib/types';
 
 // Recharts for S8, one lazy chunk. Each chart is one labelled image; its table is the accessible
@@ -162,7 +162,7 @@ export function BudgetChart({
             name={labelFor(BASELINE_METHOD_LABEL, c.method)}
             stroke={c.method === 'ahal' ? AHAL : BASELINE}
             strokeWidth={c.method === 'ahal' ? 3 : 1.5}
-            strokeDasharray={DASH[c.method]}
+            strokeDasharray={styleFor(DASH, c.method, '12 4')}
             dot={{ r: c.method === 'ahal' ? 3 : 2 }}
             connectNulls={false}
             isAnimationActive={false}
