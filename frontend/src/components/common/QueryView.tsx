@@ -21,17 +21,19 @@ export interface QueryViewProps<T> {
   skeleton?: ReactNode;
   /** 404/403 render the S10 pages (page loads); off for sections inside a page. */
   pageErrors?: boolean;
-  /** Say so when a refetch fails and older data stays; off for layouts, whose pages say it. */
-  refreshNotice?: boolean;
+  /** Say so when a refetch fails and older data stays: false for no notice, or the text to show. */
+  refreshNotice?: false | string;
 }
 
-function RefreshNotice({ onRetry }: { onRetry: () => void }) {
+const STALE_PAGE = "Couldn't load the latest data. This page shows what was loaded before.";
+
+function RefreshNotice({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <div
       role="status"
       className="border-status-warning/50 bg-status-warning-bg mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
     >
-      Couldn&apos;t load the latest data. This page shows what was loaded before.
+      {text}
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         Retry
       </Button>
@@ -49,16 +51,16 @@ export function QueryView<T>({
   children,
   skeleton,
   pageErrors = true,
-  refreshNotice = true,
+  refreshNotice = STALE_PAGE,
 }: QueryViewProps<T>) {
   const apiError = isApiError(query.error) ? query.error : null;
   const accessLost = apiError?.code === 'not_found' || apiError?.code === 'forbidden';
   if (query.data !== undefined && !accessLost) {
     // 401 is handled by the API client. Always two slots, so the notice never remounts the page.
-    const stale = refreshNotice && Boolean(query.error) && apiError?.status !== 401;
+    const notice = query.error && apiError?.status !== 401 ? refreshNotice : false;
     return (
       <>
-        {stale ? <RefreshNotice onRetry={() => void query.refetch()} /> : null}
+        {notice ? <RefreshNotice text={notice} onRetry={() => void query.refetch()} /> : null}
         {children(query.data)}
       </>
     );

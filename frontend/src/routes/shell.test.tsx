@@ -1,19 +1,23 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import repo from '../../../shared/contracts/mocks/E06/default.json';
 
 import { apiBaseUrl } from '@/lib/env';
+import { queryKeys } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
 import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 function renderAt(path: string) {
-  const router = createAppRouter(testQueryClient(), createMemoryHistory({ initialEntries: [path] }));
+  const queryClient = testQueryClient();
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
   render(<RouterProvider router={router} />);
+  return queryClient;
 }
 
 beforeAll(() => loadRoutes('/_authed/repos/$repoId/'), LOAD_ROUTES_MS);
@@ -25,6 +29,24 @@ describe('shell', () => {
     expect(
       await screen.findByRole('combobox', { name: `Repository: ${repo.body.fullName}` }, { timeout: 3000 }),
     ).toBeInTheDocument();
+  });
+
+  it('says in the header area when the repository cannot be refreshed, and keeps the page', async () => {
+    let failing = false;
+    server.use(
+      http.get(`${apiBaseUrl}/repos/${repo.body.id}`, () =>
+        failing ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(repo.body),
+      ),
+    );
+    const queryClient = renderAt(`/repos/${repo.body.id}`);
+    await screen.findByRole('heading', { name: repo.body.fullName }, { timeout: 3000 });
+    failing = true;
+    await queryClient.refetchQueries({ queryKey: queryKeys.repo(repo.body.id) });
+    expect(await screen.findByText(/Couldn't refresh the repository's details\./)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: repo.body.fullName })).toBeInTheDocument();
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't refresh/)).not.toBeInTheDocument());
   });
 
   it('announces backfill progress in the repo header for screen readers', async () => {

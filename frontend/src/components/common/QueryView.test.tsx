@@ -13,7 +13,7 @@ const error = (status: number, code: ApiError['code']) =>
 const NOTICE = /Couldn't load the latest data/;
 
 /** Keeps local state and a query whose refetch outcome the test sets. */
-function Harness({ next, pageErrors, refreshNotice }: { next: unknown; pageErrors?: boolean; refreshNotice?: boolean }) {
+function Harness({ next, pageErrors, refreshNotice }: { next: unknown; pageErrors?: boolean; refreshNotice?: false | string }) {
   const [failure, setFailure] = useState<unknown>(null);
   return (
     <>

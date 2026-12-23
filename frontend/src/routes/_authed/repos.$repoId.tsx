@@ -19,7 +19,12 @@ function RepoLayout() {
   const { repoId } = Route.useParams();
   const repo = useRepo(repoId);
   return (
-    <QueryView query={repo} skeleton={<PageSkeleton />} refreshNotice={false}>
+    <QueryView
+      query={repo}
+      skeleton={<PageSkeleton />}
+      // The page below has its own notice, so this one says what it is about.
+      refreshNotice="Couldn't refresh the repository's details. The header shows what was loaded before."
+    >
       {(data) => (
         <RepoFrame repo={data}>
           <Outlet />
