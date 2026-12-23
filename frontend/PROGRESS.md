@@ -548,19 +548,95 @@ All milestones F0–F6 are done. Next: staging deploy (infra), the mock Playwrig
 - **Failed log out (E03):** the app went to `/login` whatever the outcome, then straight back in, with no message. It now leaves only on `204` or `401`; any other error keeps the page and says "Could not sign you out. Try again."
 - **Another user signs in from a second tab (E04):**
   - The first tab kept the previous user's data, and a write refused with `csrf_failed` was repeated as the new user.
-  - `/me` is now checked whenever the tab becomes visible again. If the user changed, the cached data, open dialogs and unsaved edits are dropped, the page reloads its data for the new user, and a notice names the account.
+  - `/me` is now checked whenever the tab becomes visible again. If the user changed, the cache is cleared and the page reloads (since 2026-12-23; before that, in place with a notice).
   - The refused write is not repeated.
   - Checked on the live local stack with two sessions for two users (one manual run; the committed tests use fixtures).
 - **Lockfile:** nothing to change here; `main` already has the repaired `pnpm-lock.yaml`, and this branch now contains `main`.
-- **Open:** `commentUrl` is never set by the worker (request filed in `docs/agents/api-requests.md`), so S6 can still say "No comment posted (low risk)" when a comment exists.
+- **`commentUrl`:** set by the worker since contract 1.7.0; see the last section (A1).
 - **Known limit:** two windows side by side do not trigger the visibility check. The change is noticed at the next `/me` fetch or write.
 
 ## API contract audit: Medium findings (2026-12-22)
 - **412 on settings (E16):** Reload loads the new settings and puts the user's unsaved changes back on top. If someone else changed the same field, a note says what they saved. The next save sends only the user's own fields with the new ETag. **Deviation:** `docs/frontend-spec.md` §8 S9 still says "your edits are discarded"; the audit brief asked to reload without losing input.
 - **Double Undo (E13):** a second undo of the same dismissal (double click, or the row and the toast) is ignored while the first runs.
-- **`Retry-After` on 503:** queries wait for it, up to 10 s. A longer wait shows the error with Retry instead of a long skeleton.
+- **`Retry-After` on 503:** queries wait for it, up to 30 s (first 10 s). A longer wait shows the error with Retry instead of a long skeleton.
 - **Unknown enum values:** labels fall back to the raw value, and an unknown analysis status gets a neutral icon instead of crashing the page.
 - **Unknown settings fields (E15):** the form checks only what Save would send, so a new field or mode no longer blocks saving.
 - **Failed refetch over cached data:** 403/404 removes the cached data and shows the status page (or the error, in a section). Other errors keep the data and show a small notice with Retry.
-- **Waiting for the API** (`docs/agents/api-requests.md`): sign-in failures as a redirect, `Retry-After` on 503, `calibrated` on E09 history entries.
-- **Unchanged by design:** E10 and E11 are cached for good (spec §5.3), so lost access shows there only after a reload.
+- **Delivered by the API in contract 1.7.0:** sign-in failures as a redirect, `Retry-After` on 503, `calibrated` on E09 history entries.
+- **E11** is cached for good (spec §5.3). E10 no longer is; see the last section (A1).
+
+## API audit fixes on contract 1.7.0 (2026-12-23)
+Prompt: FRONTEND-AUDIT-FIXES (built against `main` d1c8326). Only `frontend/` changed; no new dependency. This section
+replaces what the two sections above say about the 503 wait, the user switch, `commentUrl`, `calibrated` and E10 caching.
+
+### Findings
+| Finding | What changed | Proved by |
+| --- | --- | --- |
+| CI | Route tests load their route chunks in `beforeAll`. Measured: the split report route took 1.2 s of the first test, the mocked graph canvas 1 ms | `src/test/routes.ts`; `graph.test.tsx` 10 times in a row |
+| A1 | "No PR comment". E10 goes stale after 60 s and is asked every 15 s while a report younger than 5 minutes has no link; not in hidden tabs, not after 403/404. A dismissal or undo in flight survives a refetch | `usePrediction.test.tsx`, `prediction.report.test.tsx` |
+| A2 | Every failed log out except 401 keeps the page and says "Could not sign you out. Try again." | `session.test.tsx` (204, 401, 429, 500, `csrf_failed`, network error) |
+| A3 | Another user from `/me`: cache cleared, page reloaded, the write never repeated. The "unsaved changes" prompt is skipped, or Cancel would keep the first user's form | `api.test.ts`, `session.test.tsx`, `live.spec.ts` (two real sessions) |
+| A5 | 412: new dialog text; Reload keeps the edits; the note is at the field both people changed | `settings.test.tsx` (same field, other field, same value, second 412) |
+| A6 | One undo per dismissal, across the row and the toast, also after it succeeded | `dismissals.test.tsx` (double click, row + toast, E13 failing) |
+| A7 | 503 waits for `Retry-After` up to 30 s; longer: the error with "Try again in about N minutes." | `query.test.ts`, `ErrorState.test.tsx` (5 s, 3600 s, no header) |
+| A8 | Unknown enum values: raw text in a neutral style, everywhere a map is keyed by an API enum | `unknown-values.test.tsx`, component tests |
+| A9 | The settings form checks only the fields that Save would send | `settings.test.tsx` |
+| A11 | A refetch that gives 403/404 replaces the content, and the repository frame around a report. Other failures keep it with a notice, also for the repository details | `QueryView.test.tsx`, `shell.test.tsx`, `prediction.report.test.tsx` |
+| A12 | "uncalibrated" in the PR history | `pr.detail.test.tsx` |
+| A14 | Requests end after 30 s as `network_error`, not retried by themselves. After a write without an answer: dismiss/undo refetch the report, settings compare with E15, log out asks `/me` | `api.test.ts`, `usePrediction.test.tsx`, `settings.test.tsx`, `session.test.tsx` |
+| A15 | `lib/url.ts`: links only for `https:`, else plain text. Also the PR link on S5, which the prompt did not list | `url.test.ts`, `FileLink.test.tsx`, `prediction.report.test.tsx`, `pr.detail.test.tsx` |
+| A16 | The note wraps and scrolls; dialogs stay inside the window | `flows.spec.ts` (500 characters, 375 and 1280 px) |
+| A17, A18 | 409 refetches the report. A stored dismissal, undo or settings save refreshes overview and accuracy | `usePrediction.test.tsx`, `dismissals.test.tsx`, `useSaveSettings.test.tsx` |
+| A19 | `__AHAL_MOCKS__` guards every mock import; live builds drop the mocks and the MSW worker, and fail if a mock gets in | `vite.config.ts` (the build itself) |
+| A20 | Search inputs stop at 200 characters; a longer `?q=` is cut to 200 (repositories, pull requests, graph) | `-search.test.ts`, list tests |
+| A21 | Graph nodes are looked up in `report.items`; the note uses `!node.isChanged` (Contract.md E11: every unchanged node is an item) | `NodeDetails.test.tsx` |
+| A23 | A first load refused with 4xx is not repeated as the page mounts; opened later, it is | `query.test.ts`, `session.test.tsx` |
+| A4, A10, A13 | Nothing to change. `pnpm install --frozen-lockfile` works; `/login?error=` with the three codes, and the real callback with a bad `state`, show "Sign-in failed. Try again."; `/repos/abc` shows Not found | checked by hand on the live stack |
+
+### Spec wording to update (`docs/frontend-spec.md`)
+1. **§8, S6 header:** `"PR comment" (commentUrl, or muted "No PR comment" when null)`
+2. **§5.3, E10:** `staleTime` 60 s; polling: `15 s while commentUrl is null and the report is less than 5 minutes old`
+3. **§8, S9, the 412 row:** `Dialog: "Someone else changed these settings. Reload to see their changes. Your edits are kept." [Reload] (your edits go back on top of the new settings; a field both people changed shows what the other person saved)`
+4. **§10, `unavailable`:** `Wait for Retry-After up to 30 s, then retry. Longer: ErrorState with "Try again in about N minutes." and Retry`
+5. **§10, background refetch:** `403 or 404 replaces the content with the Forbidden or Not-found page. Other errors keep the content with a small notice and Retry`
+
+### Checks (final code, `bd7fb79`)
+| Check | Result |
+| --- | --- |
+| `lint`, `typecheck`, `build` | pass |
+| `test` | 341 passed |
+| `graph.test.tsx` 10 times in a row | 10 passed |
+| `e2e:live` on the seeded API of the merged `main` | 182 passed |
+| `e2e` (mocks) | 438 passed, **1 failed**, 260 skipped (screenshots only, opt-in) |
+| `e2e:perf` (throttled production build) | 4 passed, the 500-node graph included |
+| Live production build | no `mockServiceWorker.js`, no MSW or mock chunk |
+| By eye and axe | report, Mark as wrong, PR history, settings conflict, graph list, sign-in error: light and dark, 375 and 1280 px, no violations |
+| 30 s limit in real Chromium | a response whose body never ends shows the error with Retry after 30.7 s, asked once |
+
+**The failed test** is "E11 large (500 nodes) is interactive within 3 s", a wall-clock limit on the unbuilt dev server. It took
+3.3 s with two browser suites running at once. Alone on the same machine: `main` 2.5–3.2 s (1 of 10 runs over 3 s, mean
+2.74 s), this branch 2.5–3.1 s (1 of 15 over; mean 2.84 s in the 10 runs taken in turn with `main`). The difference is smaller than the
+spread, so a small slowdown is neither shown nor ruled out. The limit was not changed.
+
+### Not verified
+- Browsers other than Chromium.
+- The comment link appearing on a real PR: the link and the polling were tested with fixtures, not with a real worker posting a comment.
+- CI on GitHub, because nothing was pushed.
+
+### Independent review
+A separate agent checked the diff against the prompt. Fixed, each with a test that fails without the fix:
+- Marking a second item cancelled the report check of the first (after a 409 or timeout), which then kept a wrong reason or hung.
+- After a save that timed out but was stored, the next edit said "Someone else saved …" about the user's own value.
+- The toast's Undo after a successful row Undo ended in "Not found".
+- Two labels showed "undefined" for unknown values.
+- The repository frame stayed around a report that was no longer accessible.
+
+Fixed without a test of its own: the timeout no longer depends on how a browser names an aborted body read.
+
+### Left as it is
+- **Long 503 while polling:** screens that already show data keep asking every 10–30 s, whatever `Retry-After` says.
+- **"Load more" that fails** shows the general "Couldn't load the latest data" notice at the top, not a message at the button.
+- **The refetch notice** appears together with its live region, which some screen readers do not announce.
+- **A3** discards the first user's unsaved edits without asking. That is intended: they must not be saved as the second user.
+- **A1** measures 5 minutes with the browser's clock.
+- **Commits:** the first versions of A2, A3, A5–A9 and A11 were pushed earlier in two combined commits; everything since is one commit per finding or group.
