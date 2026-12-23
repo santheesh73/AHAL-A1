@@ -29,6 +29,8 @@ afterEach(() => bindQueryClient(null));
 it("sends the form's ETag as If-Match, not the cache's newer one, and stores the response", async () => {
   // A background refetch moved the cache on to another admin's save.
   qc.setQueryData(queryKeys.settings(repoId), { data, etag: '"cache-newer"' });
+  qc.setQueryData(queryKeys.overview(repoId, '30d'), {});
+  qc.setQueryData(queryKeys.accuracy(repoId), {});
   let ifMatch: string | null = null;
   server.use(
     http.patch(`${apiBaseUrl}/repos/:repoId/settings`, ({ request }) => {
@@ -40,4 +42,7 @@ it("sends the form's ETag as If-Match, not the cache's newer one, and stores the
   await act(() => result.current.mutateAsync({ patch: { commentThreshold: 40 }, etag: '"form-snapshot"' }));
   expect(ifMatch).toBe('"form-snapshot"');
   expect(qc.getQueryData(queryKeys.settings(repoId))).toEqual({ data, etag: '"after-save"' });
+  // What E07 and E14 say may depend on the settings.
+  expect(qc.getQueryState(queryKeys.overview(repoId, '30d'))?.isInvalidated).toBe(true);
+  expect(qc.getQueryState(queryKeys.accuracy(repoId))?.isInvalidated).toBe(true);
 });

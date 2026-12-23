@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { dismissalKeys } from '../utils/pendingDismissals';
+import { dismissalKeys, invalidateMetricsOf } from '../utils/pendingDismissals';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 
 import { api, call, csrfToken } from '@/lib/api';
@@ -39,7 +39,10 @@ export function useUndoDismissal(predictionId: string) {
       return { previous };
     },
     // A report requested before the undo was stored must not bring the dismissal back.
-    onSuccess: () => queryClient.cancelQueries({ queryKey: key }),
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: key });
+      invalidateMetricsOf(queryClient, predictionId);
+    },
     onError: (error, { itemId }, context) => {
       // 404: the dismissal no longer exists, so the item is not dismissed; keep it cleared.
       if (isApiError(error) && error.code === 'not_found') {

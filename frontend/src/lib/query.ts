@@ -21,6 +21,7 @@ export const queryKeys = {
   reposAll: () => ['repos'] as const,
   repos: (params: { installationId?: string; q?: string }) => ['repos', params] as const,
   repo: (repoId: string) => ['repo', repoId] as const,
+  overviewAll: (repoId: string) => ['overview', repoId] as const,
   overview: (repoId: string, window: MetricsWindow) => ['overview', repoId, window] as const,
   prsAll: (repoId: string) => ['prs', repoId] as const,
   prs: (repoId: string, filters: PrFilters) => ['prs', repoId, filters] as const,
@@ -81,6 +82,12 @@ export function createAppQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   });
+}
+
+/** After a write that changes what E07 and E14 report for the repo. Not awaited: nothing waits for it. */
+export function invalidateRepoMetrics(queryClient: QueryClient, repoId: string): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.overviewAll(repoId) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.accuracy(repoId) });
 }
 
 export const STALE = {

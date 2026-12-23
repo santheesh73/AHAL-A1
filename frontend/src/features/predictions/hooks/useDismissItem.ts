@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 
 import type { CreateDismissalRequest } from '@ahal/contracts';
 
-import { dismissalKeys } from '../utils/pendingDismissals';
+import { dismissalKeys, invalidateMetricsOf } from '../utils/pendingDismissals';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 import { useUndoDismissal } from './useUndoDismissal';
 
@@ -25,7 +25,7 @@ const MAX_UNDO_TOAST_MS = 10_000;
 /**
  * E12 "Mark as wrong" (spec §5.4). Optimistic: sets `item.dismissed` in ['prediction', id].
  * - success → real dismissal id, toast with Undo (E13)
- * - 409 conflict → keep it dismissed, synced to `existingDismissalId`, "You already marked this"
+ * - 409 conflict → keep it dismissed, "You already marked this", and refetch the stored reason
  * - other errors → roll back and show the error
  */
 export function useDismissItem(predictionId: string) {
@@ -56,6 +56,7 @@ export function useDismissItem(predictionId: string) {
       queryClient.setQueryData<PredictionReport>(key, (r) =>
         setItemDismissed(r, itemId, { dismissalId: data.id, reason: data.reason }),
       );
+      invalidateMetricsOf(queryClient, predictionId);
       const untilMs = data.undoableUntil ? Date.parse(data.undoableUntil) - Date.now() : 0;
       toast.success('Marked as wrong', {
         duration: Math.max(1000, Math.min(MAX_UNDO_TOAST_MS, untilMs)),
@@ -72,6 +73,9 @@ export function useDismissItem(predictionId: string) {
           setItemDismissed(r, itemId, { dismissalId, reason }),
         );
         toast.info('You already marked this');
+        // The stored reason may differ from the one just chosen. Not awaited: the refetch must land
+        // after this mutation settles, or it would keep the chosen one.
+        void queryClient.invalidateQueries({ queryKey: key });
         return;
       }
       if (context?.previous !== undefined) {

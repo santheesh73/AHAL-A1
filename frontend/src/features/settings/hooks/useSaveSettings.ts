@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RepoSettingsPatch } from '@ahal/contracts';
 
 import { api, callWithEtag, csrfToken } from '@/lib/api';
-import { queryKeys } from '@/lib/query';
+import { invalidateRepoMetrics, queryKeys } from '@/lib/query';
 import type { RepoSettingsData as RepoSettings } from '@/lib/types';
 
 /** E15/E16 data with the response's ETag (a client wrapper, not an API type). */
@@ -41,6 +41,7 @@ export function useSaveSettings(repoId: string) {
       ),
     onSuccess: (entry) => {
       queryClient.setQueryData<SettingsEntry>(queryKeys.settings(repoId), entry);
+      invalidateRepoMetrics(queryClient, repoId);
     },
   });
 }

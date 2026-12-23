@@ -49,6 +49,18 @@ afterEach(() => {
 
 const dismissUrl = `${apiBaseUrl}/predictions/${predictionId}/items/${itemId}/dismissals`;
 
+/** Puts E07 (two windows) and E14 of this and another repo in the cache; says which became stale. */
+const watchMetrics = () => {
+  const keys = [
+    queryKeys.overview(body.repoId, '7d'),
+    queryKeys.overview(body.repoId, '30d'),
+    queryKeys.accuracy(body.repoId),
+    queryKeys.overview('repo_other', '30d'),
+  ];
+  for (const k of keys) qc.setQueryData(k, {});
+  return () => keys.map((k) => qc.getQueryState(k)?.isInvalidated);
+};
+
 describe('useDismissItem', () => {
   it('sets dismissed optimistically, then to the real id, with an Undo toast', async () => {
     server.use(
@@ -68,11 +80,13 @@ describe('useDismissItem', () => {
         );
       }),
     );
+    const stale = watchMetrics();
     const { result } = renderHook(() => useDismissItem(predictionId), { wrapper });
     act(() => result.current.mutate({ itemId, reason: 'test_only' }));
     await waitFor(() => expect(dismissedOf()?.reason).toBe('test_only'));
     expect(dismissedOf()?.dismissalId).toBe('dis_pending');
     await waitFor(() => expect(dismissedOf()?.dismissalId).toBe('dis_real'));
+    expect(stale()).toEqual([true, true, true, false]);
     expect(toast.success).toHaveBeenCalledWith(
       'Marked as wrong',
       expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) }),
@@ -81,11 +95,13 @@ describe('useDismissItem', () => {
 
   it('rolls back on error', async () => {
     server.use(http.post(dismissUrl, () => problem(500, 'internal')));
+    const stale = watchMetrics();
     const { result } = renderHook(() => useDismissItem(predictionId), { wrapper });
     act(() => result.current.mutate({ itemId, reason: 'other', note: 'n' }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(dismissedOf()).toBeNull();
     expect(toast.error).toHaveBeenCalled();
+    expect(stale()).toEqual([false, false, false, false]);
   });
 
   it('on 409 keeps it dismissed under existingDismissalId', async () => {
@@ -113,11 +129,13 @@ describe('useUndoDismissal', () => {
   });
 
   it('clears dismissed', async () => {
+    const stale = watchMetrics();
     server.use(http.delete(`${apiBaseUrl}/dismissals/dis_1`, () => new HttpResponse(null, { status: 204 })));
     const { result } = renderHook(() => useUndoDismissal(predictionId), { wrapper });
     act(() => result.current.mutate({ dismissalId: 'dis_1', itemId }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(dismissedOf()).toBeNull();
+    expect(stale()).toEqual([true, true, true, false]);
   });
 
   it('on 410 restores the dismissal and toasts', async () => {

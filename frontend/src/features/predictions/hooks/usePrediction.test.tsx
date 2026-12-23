@@ -169,6 +169,21 @@ describe('a refetch while a dismissal or undo is in flight', () => {
     expect(shown()?.items[0]?.dismissed).toBeNull();
   });
 
+  it('409: shows the reason chosen before, not the one just picked', async () => {
+    server.use(
+      http.post(url(`/predictions/${ID}/items/${itemId}/dismissals`), () => {
+        report = withDismissed(dismissal);
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'c', status: 409, code: 'conflict', detail: 'c', instance: '/', requestId: 'r', existingDismissalId: 'dis_1' },
+          { status: 409 },
+        );
+      }),
+    );
+    const result = await load();
+    act(() => result.current.dismiss.mutate({ itemId, reason: 'not_relevant' }));
+    await waitFor(() => expect(shown()?.items[0]?.dismissed).toEqual(dismissal));
+  });
+
   it('a report requested before the dismissal was stored, answered after it, does not undo it', async () => {
     const [post, get] = [gate(), gate()];
     server.use(

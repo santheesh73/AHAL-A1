@@ -119,15 +119,29 @@ describe('Mark as wrong (DismissDialog → E12) and Undo (E13)', () => {
     await waitFor(() => expect(button).toHaveFocus());
   });
 
-  it('on 409 keeps it dismissed under the existing dismissal, and Undo deletes that one', async () => {
-    server.use(http.post(dismissalsUrl, () => HttpResponse.json(conflict.body, { status: 409 })));
+  it('on 409 shows the existing dismissal with its own reason, and Undo deletes that one', async () => {
+    // Marked in another tab since this report was loaded, with another reason.
+    const dismissed = { dismissalId: conflict.body.existingDismissalId, reason: 'test_only' };
+    let stored: typeof dismissed | null = null;
+    server.use(
+      http.get(`${apiBaseUrl}/predictions/${ID}`, () =>
+        HttpResponse.json({
+          ...high.body,
+          items: high.body.items.map((it, i) => (i === 0 ? { ...it, dismissed: stored } : it)),
+        }),
+      ),
+      http.post(dismissalsUrl, () => {
+        stored = dismissed;
+        return HttpResponse.json(conflict.body, { status: 409 });
+      }),
+    );
     const log = requestLog();
     renderReport();
     const dialog = await openDialog();
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Generated code' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as wrong' }));
     expect(await screen.findByText('You already marked this')).toBeInTheDocument();
-    expect(screen.getByText('Marked wrong · Generated code')).toBeInTheDocument();
+    expect(await screen.findByText('Marked wrong · Test-only change')).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: `Undo marking ${firstLabel} as wrong` }));
     await waitFor(() => expect(log.deletes).toContain(`/api/v1/dismissals/${conflict.body.existingDismissalId}`));
   });
