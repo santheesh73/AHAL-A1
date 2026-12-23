@@ -70,12 +70,28 @@ export function queryRetryDelay(failureCount: number, error: unknown): number {
   return backoff;
 }
 
+/** How long a failed first load counts as "just now" for the page that mounts after it. */
+const FRESH_ERROR_MS = 5000;
+
+/**
+ * A route's loader and the page it opens use the same query. If the loader's request was refused (4xx)
+ * or must wait, the page must not ask again as it mounts; opened later, it does.
+ */
+export function retryOnMount(query: {
+  state: { error: unknown; errorUpdatedAt: number };
+}): boolean {
+  const { error, errorUpdatedAt } = query.state;
+  if (!isApiError(error) || (error.isRetryable && !error.isLongWait)) return true;
+  return Date.now() - errorUpdatedAt > FRESH_ERROR_MS;
+}
+
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
         retry: shouldRetryQuery,
         retryDelay: queryRetryDelay,
+        retryOnMount,
         refetchIntervalInBackground: false,
         refetchOnWindowFocus: true,
       },

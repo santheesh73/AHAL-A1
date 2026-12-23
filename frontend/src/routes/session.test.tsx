@@ -11,7 +11,7 @@ import settingsFixture from '../../../shared/contracts/mocks/E15/default.json';
 
 import { setReloadHandler } from '@/lib/api';
 import { apiBaseUrl } from '@/lib/env';
-import { queryKeys } from '@/lib/query';
+import { createAppQueryClient, queryKeys } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
@@ -35,8 +35,7 @@ const userB = {
   csrfToken: 'second-token',
 };
 
-function renderRoute(path: string) {
-  const queryClient = testQueryClient();
+function renderRoute(path: string, queryClient = testQueryClient()) {
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
   render(<RouterProvider router={router} />);
   return { router, queryClient };
@@ -88,6 +87,26 @@ describe('log out (E03)', () => {
     expect(await screen.findByRole('button', { name: 'Sign in with GitHub' }, FIRST_LOAD)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(screen.queryByText('Could not sign you out. Try again.')).not.toBeInTheDocument();
+  });
+});
+
+describe('a page that was refused', () => {
+  it('asks once, not again as the page mounts; reopened later, it asks again', async () => {
+    let asked = 0;
+    server.use(
+      http.get(url('/predictions/:id'), () => {
+        asked += 1;
+        return problem(404, 'not_found');
+      }),
+    );
+    const { router } = renderRoute('/predictions/pred_01JDA1P9Q8', createAppQueryClient());
+    expect(await screen.findByText('Page not found', {}, FIRST_LOAD)).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(asked).toBe(1);
+    await act(() => router.navigate({ to: '/repos', search: { q: undefined, installationId: undefined } }));
+    await screen.findByRole('searchbox', { name: 'Search repositories' }, FIRST_LOAD);
+    await act(() => router.navigate({ to: '/predictions/$predictionId', params: { predictionId: 'pred_01JDA1P9Q8' } }));
+    await waitFor(() => expect(asked).toBe(2));
   });
 });
 

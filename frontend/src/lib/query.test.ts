@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from './errors';
-import { queryKeys, queryRetryDelay, shouldRetryQuery } from './query';
+import { queryKeys, queryRetryDelay, retryOnMount, shouldRetryQuery } from './query';
 
 const err = (status: number, code: ApiError['code'], retryAfter: number | null = null) =>
   new ApiError({ status, code, title: 't', detail: 'd', retryAfter });
@@ -46,6 +46,18 @@ describe('query retries (spec §10)', () => {
     expect(queryRetryDelay(0, err(503, 'unavailable', 30))).toBe(30_000);
     expect(shouldRetryQuery(0, err(503, 'unavailable', 31))).toBe(false);
     expect(shouldRetryQuery(0, err(503, 'unavailable', 3600))).toBe(false);
+  });
+
+  it('a page does not repeat what its loader was just refused, but asks again later', () => {
+    const at = (error: unknown, ageMs: number) =>
+      retryOnMount({ state: { error, errorUpdatedAt: Date.now() - ageMs } });
+    const refused = [err(404, 'not_found'), err(403, 'forbidden'), err(429, 'rate_limited', 5), err(503, 'unavailable', 3600)];
+    for (const error of refused) {
+      expect(at(error, 100)).toBe(false);
+      expect(at(error, 60_000)).toBe(true);
+    }
+    expect(at(err(500, 'internal'), 100)).toBe(true);
+    expect(at(null, 0)).toBe(true);
   });
 
   it('waits Retry-After on 429, backs off otherwise', () => {
