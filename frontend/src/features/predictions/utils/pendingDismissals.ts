@@ -1,7 +1,7 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { Mutation, QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { findItemDismissed, setItemDismissed } from './setItemDismissed';
+import { findItemDismissed, setItemDismissed, type ItemDismissed } from './setItemDismissed';
 
 import { invalidateRepoMetrics, queryKeys } from '@/lib/query';
 import type { PredictionReportData as PredictionReport } from '@/lib/types';
@@ -29,27 +29,38 @@ export async function showStoredReport(
   rollback: () => void,
 ): Promise<void> {
   const queryKey = queryKeys.prediction(predictionId);
-  // A refetch already on its way may be older than the write.
-  await client.cancelQueries({ queryKey });
+  // Replaces a refetch already on its way, which may be older than the write.
   await client.refetchQueries({ queryKey });
   if (client.getQueryState(queryKey)?.status === 'error') return rollback();
   invalidateMetricsOf(client, predictionId);
   toast.info('No answer in time. The report shows what is saved.');
 }
 
+/** What a dismissal or undo keeps while it runs. */
+export interface DismissalContext {
+  previous: ItemDismissed | undefined;
+  /** When the API confirmed it (`performance.now()`). */
+  storedAt?: number;
+}
+
 /**
- * A report fetched while the user dismisses or restores an item may still have the old `dismissed`
- * of that item. Keeps the optimistic value on screen until the mutation settles.
+ * A report requested at `requestedAt` may still have the old `dismissed` of an item whose dismissal or
+ * undo is running, or was stored after that moment: those items keep what is on screen. The request is
+ * never cancelled instead, because a 409 or timeout of another item may be waiting for it.
  */
-export function keepPendingDismissals(
+export function keepNewerDismissals(
   client: QueryClient,
   predictionId: string,
   fetched: PredictionReport,
+  requestedAt: number,
 ): PredictionReport {
   const shown = client.getQueryData<PredictionReport>(queryKeys.prediction(predictionId));
+  const newer = ({ state }: Mutation) =>
+    state.status === 'pending' ||
+    ((state.context as DismissalContext | undefined)?.storedAt ?? -Infinity) >= requestedAt;
   return client
     .getMutationCache()
-    .findAll({ mutationKey: dismissalKeys.all(predictionId), status: 'pending' })
+    .findAll({ mutationKey: dismissalKeys.all(predictionId), predicate: newer })
     .reduce((report, mutation) => {
       const { itemId } = mutation.state.variables as { itemId: string };
       const dismissed = findItemDismissed(shown, itemId);

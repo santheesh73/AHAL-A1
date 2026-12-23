@@ -3,8 +3,13 @@ import { toast } from 'sonner';
 
 import type { CreateDismissalRequest } from '@ahal/contracts';
 
-import { dismissalKeys, invalidateMetricsOf, showStoredReport } from '../utils/pendingDismissals';
-import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
+import {
+  dismissalKeys,
+  invalidateMetricsOf,
+  showStoredReport,
+  type DismissalContext,
+} from '../utils/pendingDismissals';
+import { findItemDismissed, setItemDismissed } from '../utils/setItemDismissed';
 import { useUndoDismissal } from './useUndoDismissal';
 
 import { api, call, csrfToken } from '@/lib/api';
@@ -42,17 +47,15 @@ export function useDismissItem(predictionId: string) {
           body: note ? { reason, note } : { reason },
         }),
       ),
-    onMutate: async ({ itemId, reason }): Promise<{ previous: ItemDismissed | undefined }> => {
-      await queryClient.cancelQueries({ queryKey: key });
+    onMutate: ({ itemId, reason }): DismissalContext => {
       const previous = findItemDismissed(queryClient.getQueryData<PredictionReport>(key), itemId);
       queryClient.setQueryData<PredictionReport>(key, (r) =>
         setItemDismissed(r, itemId, { dismissalId: PENDING_DISMISSAL_ID, reason }),
       );
       return { previous };
     },
-    onSuccess: async ({ data }, { itemId }) => {
-      // A report requested before the dismissal was stored must not undo it on screen.
-      await queryClient.cancelQueries({ queryKey: key });
+    onSuccess: ({ data }, { itemId }, context) => {
+      context.storedAt = performance.now();
       queryClient.setQueryData<PredictionReport>(key, (r) =>
         setItemDismissed(r, itemId, { dismissalId: data.id, reason: data.reason }),
       );
@@ -84,7 +87,7 @@ export function useDismissItem(predictionId: string) {
           queryClient.setQueryData<PredictionReport>(key, (r) => setItemDismissed(r, itemId, previous));
         notifyApiError(error);
       };
-      // Not awaited: the refetch must land after this mutation settles (keepPendingDismissals).
+      // Not awaited: the refetch must land after this mutation settles (keepNewerDismissals).
       if (isApiError(error) && error.timedOut) void showStoredReport(queryClient, predictionId, rollback);
       else rollback();
     },

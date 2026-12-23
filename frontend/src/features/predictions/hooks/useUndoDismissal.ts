@@ -1,8 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { dismissalKeys, invalidateMetricsOf, showStoredReport } from '../utils/pendingDismissals';
-import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
+import {
+  dismissalKeys,
+  invalidateMetricsOf,
+  showStoredReport,
+  type DismissalContext,
+} from '../utils/pendingDismissals';
+import { findItemDismissed, setItemDismissed } from '../utils/setItemDismissed';
 
 import { api, call, csrfToken } from '@/lib/api';
 import { isApiError } from '@/lib/errors';
@@ -16,10 +21,11 @@ export interface UndoDismissalVars {
 }
 
 /**
- * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; without an answer in time the stored state is shown; on any other error the dismissal is restored; `410` toasts
- * "Undo window has passed" (via notifyApiError).
- * A second undo of the same dismissal while one is running (double click, or the row and the toast) is
- * ignored: it would save the already cleared state and "restore" that on error.
+ * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; without an answer in time the
+ * stored state is shown; on any other error the dismissal is restored; `410` toasts "Undo window has
+ * passed" (via notifyApiError).
+ * One undo per dismissal, across the row and the toast: a second one while the first runs would save
+ * the already cleared state and "restore" that on error, and after a success it could only get a 404.
  */
 export function useUndoDismissal(predictionId: string) {
   const queryClient = useQueryClient();
@@ -32,15 +38,13 @@ export function useUndoDismissal(predictionId: string) {
           params: { path: { dismissalId }, header: { 'x-csrf-token': csrfToken() } },
         }),
       ),
-    onMutate: async ({ itemId }): Promise<{ previous: ItemDismissed | undefined }> => {
-      await queryClient.cancelQueries({ queryKey: key });
+    onMutate: ({ itemId }): DismissalContext => {
       const previous = findItemDismissed(queryClient.getQueryData<PredictionReport>(key), itemId);
       queryClient.setQueryData<PredictionReport>(key, (r) => setItemDismissed(r, itemId, null));
       return { previous };
     },
-    // A report requested before the undo was stored must not bring the dismissal back.
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: key });
+    onSuccess: (_result, _vars, context) => {
+      context.storedAt = performance.now();
       invalidateMetricsOf(queryClient, predictionId);
     },
     onError: (error, { itemId }, context) => {
@@ -55,7 +59,7 @@ export function useUndoDismissal(predictionId: string) {
           queryClient.setQueryData<PredictionReport>(key, (r) => setItemDismissed(r, itemId, previous));
         notifyApiError(error);
       };
-      // Not awaited: the refetch must land after this mutation settles (keepPendingDismissals).
+      // Not awaited: the refetch must land after this mutation settles (keepNewerDismissals).
       if (isApiError(error) && error.timedOut) void showStoredReport(queryClient, predictionId, rollback);
       else rollback();
     },
@@ -64,12 +68,13 @@ export function useUndoDismissal(predictionId: string) {
   const { mutate } = mutation;
   const undo = useCallback(
     (vars: UndoDismissalVars) => {
-      const running = queryClient.isMutating({
+      const known = queryClient.getMutationCache().find({
         mutationKey: dismissalKeys.undo(predictionId),
-        predicate: (m) =>
-          (m.state.variables as UndoDismissalVars | undefined)?.dismissalId === vars.dismissalId,
+        predicate: ({ state }) =>
+          (state.status === 'pending' || state.status === 'success') &&
+          (state.variables as UndoDismissalVars | undefined)?.dismissalId === vars.dismissalId,
       });
-      if (running === 0) mutate(vars);
+      if (!known) mutate(vars);
     },
     [queryClient, mutate, predictionId],
   );

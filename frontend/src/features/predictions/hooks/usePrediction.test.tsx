@@ -88,6 +88,7 @@ describe('waiting for the PR comment link', () => {
 
   it.each([
     ['an older report', () => ({ createdAt: minutesAgo(6) })],
+    ['a report from the future (the clock here is behind)', () => ({ createdAt: minutesAgo(-10) })],
     ['a report that has the link', () => ({ createdAt: minutesAgo(0), commentUrl: COMMENT })],
   ])('does not poll %s', async (_name, patch) => {
     const { createdAt, ...rest } = patch();
@@ -95,6 +96,23 @@ describe('waiting for the PR comment link', () => {
     await load(createdAt);
     await advance(60_000);
     expect(requests).toBe(1);
+  });
+
+  it('stops when access to the report is lost', async () => {
+    await load(minutesAgo(0));
+    server.use(
+      http.get(url(`/predictions/${ID}`), () => {
+        requests += 1;
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'n', status: 404, code: 'not_found', detail: 'n', instance: '/', requestId: 'r' },
+          { status: 404 },
+        );
+      }),
+    );
+    await advance(15_500);
+    await vi.waitFor(() => expect(qc.getQueryState(queryKeys.prediction(ID))?.status).toBe('error'));
+    await advance(60_000);
+    expect(requests).toBe(2);
   });
 
   it('does not poll in a hidden tab', async () => {
@@ -217,6 +235,64 @@ describe('a refetch while a dismissal or undo is in flight', () => {
       await advance(500);
       expect(shown()?.items[0]?.dismissed).toBeNull();
       expect(requests).toBe(2);
+    });
+  });
+
+  describe('another item is marked while the report is being checked', () => {
+    const other = body.items[1]!.id;
+    /** Marks the first item, then the second while the refetch the first one asked for is running. */
+    const markBoth = async (onPost: () => Promise<Response> | Response) => {
+      const check = gate();
+      server.use(
+        http.post(url(`/predictions/${ID}/items/${itemId}/dismissals`), onPost),
+        http.post(url(`/predictions/${ID}/items/${other}/dismissals`), () =>
+          HttpResponse.json({ id: 'dis_2', reason: 'other', undoableUntil: null }, { status: 201 }),
+        ),
+      );
+      const result = await load();
+      server.use(
+        http.get(url(`/predictions/${ID}`), async () => {
+          requests += 1;
+          const answer = report;
+          await check.opened;
+          return HttpResponse.json(answer);
+        }),
+      );
+      act(() => result.current.dismiss.mutate({ itemId, reason: 'not_relevant' }));
+      return {
+        markOther: async () => {
+          await waitFor(() => expect(requests).toBe(2));
+          act(() => result.current.dismiss.mutate({ itemId: other, reason: 'other' }));
+          await waitFor(() => expect(shown()?.items[1]?.dismissed?.dismissalId).toBe('dis_2'));
+          check.release();
+        },
+      };
+    };
+    const conflict = () => {
+      report = withDismissed(dismissal);
+      return HttpResponse.json(
+        { type: 'about:blank', title: 'c', status: 409, code: 'conflict', detail: 'c', instance: '/', requestId: 'r', existingDismissalId: 'dis_1' },
+        { status: 409 },
+      );
+    };
+
+    it('409: the first still gets its stored reason, and the second stays marked', async () => {
+      const { markOther } = await markBoth(conflict);
+      await markOther();
+      await waitFor(() => expect(shown()?.items[0]?.dismissed).toEqual(dismissal));
+      expect(shown()?.items[1]?.dismissed).toEqual({ dismissalId: 'dis_2', reason: 'other' });
+    });
+
+    it('no answer in time: the first still shows what is stored', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { markOther } = await markBoth(async () => {
+        await delay('infinite');
+        return new Response();
+      });
+      await advance(30_500);
+      await markOther();
+      await waitFor(() => expect(shown()?.items[0]?.dismissed).toBeNull());
+      expect(shown()?.items[1]?.dismissed).toEqual({ dismissalId: 'dis_2', reason: 'other' });
     });
   });
 

@@ -1,8 +1,9 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
-import { keepPendingDismissals } from '../utils/pendingDismissals';
+import { keepNewerDismissals } from '../utils/pendingDismissals';
 
 import { api, call } from '@/lib/api';
+import { isAccessLost } from '@/lib/errors';
 import { POLL, STALE, queryKeys } from '@/lib/query';
 import type { PredictionReportData } from '@/lib/types';
 
@@ -13,7 +14,8 @@ function mayStillGetComment(report: PredictionReportData | undefined): boolean {
   return (
     report !== undefined &&
     !report.commentUrl &&
-    Date.now() - Date.parse(report.createdAt ?? '') < COMMENT_WAIT_MS
+    // Either side of now: the browser's clock may be behind the server's.
+    Math.abs(Date.now() - Date.parse(report.createdAt ?? '')) < COMMENT_WAIT_MS
   );
 }
 
@@ -26,13 +28,15 @@ export const predictionQueryOptions = (predictionId: string) =>
   queryOptions({
     queryKey: queryKeys.prediction(predictionId),
     queryFn: async ({ signal, client }) => {
+      const requestedAt = performance.now();
       const { data } = await call(() =>
         api.GET('/predictions/{predictionId}', { params: { path: { predictionId } }, signal }),
       );
-      return keepPendingDismissals(client, predictionId, data);
+      return keepNewerDismissals(client, predictionId, data, requestedAt);
     },
     staleTime: STALE.prediction,
-    refetchInterval: (query) => (mayStillGetComment(query.state.data) ? POLL.prediction : false),
+    refetchInterval: ({ state }) =>
+      mayStillGetComment(state.data) && !isAccessLost(state.error) ? POLL.prediction : false,
   });
 
 export function usePrediction(predictionId: string) {

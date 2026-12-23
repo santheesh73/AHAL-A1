@@ -138,6 +138,26 @@ describe('useUndoDismissal', () => {
     expect(stale()).toEqual([true, true, true, false]);
   });
 
+  it('the toast does nothing once the row has undone the same dismissal', async () => {
+    let deletes = 0;
+    server.use(
+      http.delete(`${apiBaseUrl}/dismissals/dis_1`, () => {
+        deletes += 1;
+        return deletes === 1 ? new HttpResponse(null, { status: 204 }) : problem(404, 'not_found');
+      }),
+    );
+    const { result } = renderHook(
+      () => ({ row: useUndoDismissal(predictionId), toast: useUndoDismissal(predictionId) }),
+      { wrapper },
+    );
+    act(() => result.current.row.mutate({ dismissalId: 'dis_1', itemId }));
+    await waitFor(() => expect(result.current.row.isSuccess).toBe(true));
+    act(() => result.current.toast.mutate({ dismissalId: 'dis_1', itemId }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(deletes).toBe(1);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('on 410 restores the dismissal and toasts', async () => {
     server.use(http.delete(`${apiBaseUrl}/dismissals/dis_1`, () => problem(410, 'undo_window_expired')));
     const { result } = renderHook(() => useUndoDismissal(predictionId), { wrapper });
