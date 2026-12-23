@@ -42,7 +42,10 @@ describe('query retries (spec §10)', () => {
     expect(queryRetryDelay(0, err(503, 'unavailable', 5))).toBe(5000);
     expect(queryRetryDelay(1, err(503, 'unavailable', 0))).toBe(2000);
     expect(queryRetryDelay(0, err(503, 'unavailable'))).toBe(1000);
-    expect(shouldRetryQuery(0, err(503, 'unavailable', 60))).toBe(false);
+    expect(shouldRetryQuery(0, err(503, 'unavailable', 30))).toBe(true);
+    expect(queryRetryDelay(0, err(503, 'unavailable', 30))).toBe(30_000);
+    expect(shouldRetryQuery(0, err(503, 'unavailable', 31))).toBe(false);
+    expect(shouldRetryQuery(0, err(503, 'unavailable', 3600))).toBe(false);
   });
 
   it('waits Retry-After on 429, backs off otherwise', () => {

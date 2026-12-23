@@ -27,6 +27,16 @@ describe('ErrorState', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    [30, GENERIC_ERROR_TEXT],
+    [31, 'Something went wrong on our side. Try again in about 1 minute.'],
+    [3600, 'Something went wrong on our side. Try again in about 60 minutes.'],
+  ])('503 with Retry-After %s says when to try again if the wait is long', (retryAfter, text) => {
+    const error = new ApiError({ status: 503, code: 'unavailable', title: 't', detail: 'd', retryAfter });
+    renderWithProviders(<ErrorState error={error} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
   it('handles non-API errors', () => {
     renderWithProviders(<ErrorState error={new Error('boom')} />);
     expect(screen.getByText(GENERIC_ERROR_TEXT)).toBeInTheDocument();

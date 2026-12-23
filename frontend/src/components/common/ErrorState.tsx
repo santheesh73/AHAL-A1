@@ -1,7 +1,7 @@
 import { AlertTriangle, RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { GENERIC_ERROR_TEXT, isApiError } from '@/lib/errors';
+import { genericErrorText, isApiError } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
 export interface ErrorStateProps {
@@ -15,7 +15,7 @@ export interface ErrorStateProps {
 export function ErrorState({ error, onRetry, title = "AHAL couldn't load this", className }: ErrorStateProps) {
   const apiError = isApiError(error) ? error : null;
   const clientError = apiError && apiError.status >= 400 && apiError.status < 500;
-  const message = clientError && apiError.detail ? apiError.detail : GENERIC_ERROR_TEXT;
+  const message = clientError && apiError.detail ? apiError.detail : genericErrorText(apiError);
   return (
     <div
       role="alert"

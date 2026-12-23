@@ -40,6 +40,9 @@ export const ERROR_UI_ACTION: Record<ApiErrorCode, ErrorUiAction> = {
   unknown: 'error_state',
 };
 
+/** A 503 asking for a longer wait than this is not retried: the error says when to try again. */
+export const MAX_UNAVAILABLE_WAIT_S = 30;
+
 /** A failed API call. Branch on `code`, never on `detail` text. */
 export class ApiError extends Error {
   readonly status: number;
@@ -76,6 +79,11 @@ export class ApiError extends Error {
 
   get uiAction(): ErrorUiAction {
     return ERROR_UI_ACTION[this.code];
+  }
+
+  /** A 503 that asks to wait longer than the app does on its own. */
+  get isLongWait(): boolean {
+    return this.code === 'unavailable' && (this.retryAfter ?? 0) > MAX_UNAVAILABLE_WAIT_S;
   }
 
   /** 5xx and network failures are worth retrying; 4xx never are. */
@@ -143,6 +151,13 @@ export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 /** Generic copy for errors whose server text is not shown (5xx, network). */
 export const GENERIC_ERROR_TEXT =
   'Something went wrong on our side. Try again in a moment.';
+
+/** `GENERIC_ERROR_TEXT`, with the time to wait when the API sent a long one. */
+export function genericErrorText(error: ApiError | null): string {
+  if (!error?.isLongWait) return GENERIC_ERROR_TEXT;
+  const minutes = Math.ceil((error.retryAfter ?? 0) / 60);
+  return `Something went wrong on our side. Try again in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+}
 
 /**
  * Toast copy for errors shown as toasts (spec §10). Returns null for codes handled elsewhere.

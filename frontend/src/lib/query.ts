@@ -48,10 +48,7 @@ export const ENDPOINT_QUERY_ROOT: Partial<Record<string, string>> = {
 
 export const MAX_QUERY_RETRIES = 2;
 
-/** A 503 asking for a longer wait than this shows the error (with Retry) instead of a long skeleton. */
-export const MAX_UNAVAILABLE_WAIT_S = 10;
-
-/** Retry 5xx / network errors up to twice; 429 and 503 once Retry-After passes; never other 4xx. */
+/** Retry 5xx / network errors up to twice; 429 and 503 once Retry-After passes (503: only up to 30 s); never other 4xx. */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   if (failureCount >= MAX_QUERY_RETRIES) return false;
   if (!isApiError(error)) return false;
@@ -59,7 +56,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
     notifyApiError(error, { retrying: true });
     return true;
   }
-  if (error.code === 'unavailable' && (error.retryAfter ?? 0) > MAX_UNAVAILABLE_WAIT_S) return false;
+  if (error.isLongWait) return false;
   return error.isRetryable;
 }
 
