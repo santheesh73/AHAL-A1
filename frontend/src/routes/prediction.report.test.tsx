@@ -43,6 +43,13 @@ describe('S6 report page', () => {
     ]);
   });
 
+  it('without a comment link the header says only that, whatever the risk', async () => {
+    serve({ ...high.body, commentUrl: null });
+    renderAt(`/predictions/${ID}`);
+    expect(await screen.findByText('No PR comment', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText(/low risk/i)).not.toBeInTheDocument();
+  });
+
   it('?tab= selects the tab on load and clicking a tab writes it', async () => {
     const router = renderAt(`/predictions/${ID}?tab=tests`);
     await frameReady();

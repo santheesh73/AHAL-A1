@@ -40,7 +40,7 @@ export function ReportHeader({ report, repoName }: { report: PredictionReportDat
         {report.commentUrl ? (
           <External href={report.commentUrl}>PR comment</External>
         ) : (
-          <span className="text-muted-foreground">No comment posted (low risk)</span>
+          <span className="text-muted-foreground">No PR comment</span>
         )}
       </span>
     </header>

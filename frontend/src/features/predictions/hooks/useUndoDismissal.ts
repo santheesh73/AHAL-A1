@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
+import { dismissalKeys } from '../utils/pendingDismissals';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 
 import { api, call, csrfToken } from '@/lib/api';
@@ -9,13 +10,10 @@ import { queryKeys } from '@/lib/query';
 import type { PredictionReportData as PredictionReport } from '@/lib/types';
 import { notifyApiError } from '@/lib/useApiErrorHandler';
 
-
 export interface UndoDismissalVars {
   dismissalId: string;
   itemId: string;
 }
-
-const UNDO_KEY = ['undo-dismissal'] as const;
 
 /**
  * E13. Optimistic: clears `item.dismissed`. On 404 it stays cleared; on any other error the dismissal is restored; `410` toasts
@@ -27,7 +25,7 @@ export function useUndoDismissal(predictionId: string) {
   const queryClient = useQueryClient();
   const key = queryKeys.prediction(predictionId);
   const mutation = useMutation({
-    mutationKey: UNDO_KEY,
+    mutationKey: dismissalKeys.undo(predictionId),
     mutationFn: ({ dismissalId }: UndoDismissalVars) =>
       call(() =>
         api.DELETE('/dismissals/{dismissalId}', {
@@ -40,6 +38,8 @@ export function useUndoDismissal(predictionId: string) {
       queryClient.setQueryData<PredictionReport>(key, (r) => setItemDismissed(r, itemId, null));
       return { previous };
     },
+    // A report requested before the undo was stored must not bring the dismissal back.
+    onSuccess: () => queryClient.cancelQueries({ queryKey: key }),
     onError: (error, { itemId }, context) => {
       // 404: the dismissal no longer exists, so the item is not dismissed; keep it cleared.
       if (isApiError(error) && error.code === 'not_found') {
@@ -60,13 +60,13 @@ export function useUndoDismissal(predictionId: string) {
   const undo = useCallback(
     (vars: UndoDismissalVars) => {
       const running = queryClient.isMutating({
-        mutationKey: UNDO_KEY,
+        mutationKey: dismissalKeys.undo(predictionId),
         predicate: (m) =>
           (m.state.variables as UndoDismissalVars | undefined)?.dismissalId === vars.dismissalId,
       });
       if (running === 0) mutate(vars);
     },
-    [queryClient, mutate],
+    [queryClient, mutate, predictionId],
   );
   return { ...mutation, mutate: undo };
 }

@@ -90,7 +90,7 @@ export const STALE = {
   overview: 60_000,
   prs: 30_000,
   pr: 30_000,
-  prediction: Infinity,
+  prediction: 60_000,
   graph: Infinity,
   accuracy: 5 * 60_000,
   settings: 0,
@@ -101,5 +101,6 @@ export const POLL = {
   repo: 10_000,
   prs: 15_000,
   pr: 10_000,
+  prediction: 15_000,
   accuracy: 30_000,
 } as const;

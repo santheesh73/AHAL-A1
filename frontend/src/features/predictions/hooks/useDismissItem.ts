@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 
 import type { CreateDismissalRequest } from '@ahal/contracts';
 
+import { dismissalKeys } from '../utils/pendingDismissals';
 import { findItemDismissed, setItemDismissed, type ItemDismissed } from '../utils/setItemDismissed';
 import { useUndoDismissal } from './useUndoDismissal';
 
@@ -11,8 +12,6 @@ import { isApiError } from '@/lib/errors';
 import { queryKeys } from '@/lib/query';
 import type { PredictionReportData as PredictionReport } from '@/lib/types';
 import { notifyApiError } from '@/lib/useApiErrorHandler';
-
-
 
 export interface DismissItemVars extends CreateDismissalRequest {
   itemId: string;
@@ -35,6 +34,7 @@ export function useDismissItem(predictionId: string) {
   const key = queryKeys.prediction(predictionId);
 
   return useMutation({
+    mutationKey: dismissalKeys.create(predictionId),
     mutationFn: ({ itemId, reason, note }: DismissItemVars) =>
       call(() =>
         api.POST('/predictions/{predictionId}/items/{itemId}/dismissals', {
@@ -50,7 +50,9 @@ export function useDismissItem(predictionId: string) {
       );
       return { previous };
     },
-    onSuccess: ({ data }, { itemId }) => {
+    onSuccess: async ({ data }, { itemId }) => {
+      // A report requested before the dismissal was stored must not undo it on screen.
+      await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData<PredictionReport>(key, (r) =>
         setItemDismissed(r, itemId, { dismissalId: data.id, reason: data.reason }),
       );
