@@ -395,6 +395,33 @@ test.describe('F4 · feedback and settings', () => {
     await expect(mark).toBeFocused();
   });
 
+  for (const viewport of [
+    { width: 375, height: 667 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`a 500-character word fits the Mark as wrong dialog at ${viewport.width} px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await open(page, `/predictions/${PRED}`, 'E10:high');
+      await page.getByRole('button', { name: 'Mark as wrong: POST /checkout' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Mark as wrong' });
+      const note = dialog.getByRole('textbox', { name: /^Note/ });
+      const submit = dialog.getByRole('button', { name: 'Mark as wrong' });
+      await expect(submit).toBeVisible();
+      await page.waitForTimeout(300); // the opening zoom
+      const before = (await dialog.boundingBox())!;
+      await note.fill('W'.repeat(500));
+      const after = (await dialog.boundingBox())!;
+      expect(after.width).toBeCloseTo(before.width, 0);
+      expect(after.y).toBeGreaterThanOrEqual(0);
+      expect(after.y + after.height).toBeLessThanOrEqual(viewport.height);
+      const box = (await note.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(after.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(after.x + after.width);
+      expect(await note.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(submit).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   test('settings save sends only the changed fields with If-Match', async ({ page }) => {
     // The ETag the form was built from (mock fixture or the live row's version).
     const loaded = page.waitForResponse(
