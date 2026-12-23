@@ -600,23 +600,24 @@ replaces what the two sections above say about the 503 wait, the user switch, `c
 4. **§10, `unavailable`:** `Wait for Retry-After up to 30 s, then retry. Longer: ErrorState with "Try again in about N minutes." and Retry`
 5. **§10, background refetch:** `403 or 404 replaces the content with the Forbidden or Not-found page. Other errors keep the content with a small notice and Retry`
 
-### Checks (final code, `bd7fb79`)
+### Checks (final code, `762a766`)
 | Check | Result |
 | --- | --- |
 | `lint`, `typecheck`, `build` | pass |
-| `test` | 341 passed |
+| `test` | 344 passed |
 | `graph.test.tsx` 10 times in a row | 10 passed |
 | `e2e:live` on the seeded API of the merged `main` | 182 passed |
-| `e2e` (mocks) | 438 passed, **1 failed**, 260 skipped (screenshots only, opt-in) |
+| `e2e` (mocks) | 439 passed, 260 skipped (screenshots only, opt-in) |
 | `e2e:perf` (throttled production build) | 4 passed, the 500-node graph included |
 | Live production build | no `mockServiceWorker.js`, no MSW or mock chunk |
-| By eye and axe | report, Mark as wrong, PR history, settings conflict, graph list, sign-in error: light and dark, 375 and 1280 px, no violations |
-| 30 s limit in real Chromium | a response whose body never ends shows the error with Retry after 30.7 s, asked once |
+| By eye and axe (at `bd7fb79`; no screen changed since) | report, Mark as wrong, PR history, settings conflict, graph list, sign-in error: light and dark, 375 and 1280 px, no violations |
+| 30 s limit in real Chromium (at `bd7fb79`; that code is unchanged) | a response whose body never ends shows the error with Retry after 30.7 s, asked once |
 
-**The failed test** is "E11 large (500 nodes) is interactive within 3 s", a wall-clock limit on the unbuilt dev server. It took
-3.3 s with two browser suites running at once. Alone on the same machine: `main` 2.5–3.2 s (1 of 10 runs over 3 s, mean
-2.74 s), this branch 2.5–3.1 s (1 of 15 over; mean 2.84 s in the 10 runs taken in turn with `main`). The difference is smaller than the
-spread, so a small slowdown is neither shown nor ruled out. The limit was not changed.
+**A test close to its limit:** "E11 large (500 nodes) is interactive within 3 s" measures wall-clock time on the unbuilt dev
+server. It passed in the final run, but took 3.3 s in an earlier one with two browser suites running at once, and can fail
+on a busy machine. Alone: `main` 2.5–3.2 s (1 of 10 runs over 3 s, mean 2.74 s), this branch 2.5–3.1 s (1 of 15 over; mean
+2.84 s in the 10 runs taken in turn with `main`). The difference is smaller than the spread, so a small slowdown is neither
+shown nor ruled out. The limit was not changed.
 
 ### Not verified
 - Browsers other than Chromium.
@@ -630,6 +631,10 @@ A separate agent checked the diff against the prompt. Fixed, each with a test th
 - The toast's Undo after a successful row Undo ended in "Not found".
 - Two labels showed "undefined" for unknown values.
 - The repository frame stayed around a report that was no longer accessible.
+
+A second look at those fixes found two more, also fixed with tests: when one failing refetch checked two timed-out dismissals
+(or the browser was offline), an item stayed pending and the toast claimed that the report shows what is saved; and an undo
+was ignored if its ID had been undone before.
 
 Fixed without a test of its own: the timeout no longer depends on how a browser names an aborted body read.
 
