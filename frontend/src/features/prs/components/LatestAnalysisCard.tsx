@@ -6,7 +6,7 @@ import { RiskBadge } from '@/components/common/RiskBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatCount } from '@/lib/format';
-import { ANALYSIS_STATUS_LABEL } from '@/lib/labels';
+import { ANALYSIS_STATUS_LABEL, labelFor } from '@/lib/labels';
 import type { Schemas } from '@/lib/types';
 
 type Analysis = Schemas['PullRequestSummary']['latestAnalysis'];
@@ -30,7 +30,7 @@ export function LatestAnalysisCard({ analysis: a }: { analysis: Analysis }) {
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <p className="sr-only" role="status">
-          {a ? `Latest analysis: ${ANALYSIS_STATUS_LABEL[a.status]}` : ''}
+          {a ? `Latest analysis: ${labelFor(ANALYSIS_STATUS_LABEL, a.status)}` : ''}
         </p>
         {!a ? (
           <p className="text-muted-foreground">Not analysed yet.</p>

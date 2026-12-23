@@ -39,7 +39,7 @@ export function TestsPanel({ tests }: { tests: PredictionReportData['tests'] }) 
         )}
         {tests.narrowedFrom && (
           <Badge variant="outline">
-            Narrowed within {NARROWED_FROM_LABEL[tests.narrowedFrom]} affected set
+            Narrowed within {labelFor(NARROWED_FROM_LABEL, tests.narrowedFrom)} affected set
           </Badge>
         )}
       </div>

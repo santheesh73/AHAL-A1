@@ -1,5 +1,6 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -44,6 +45,7 @@ describe('enum values newer than this build', () => {
     );
     renderRoute(`/repos/${REPO}/prs/482`);
     expect((await screen.findAllByText('cancelled', {}, { timeout: 3000 })).length).toBeGreaterThan(1);
+    expect(screen.getByText('Latest analysis: cancelled')).toBeInTheDocument();
     expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
     expect(consoleError).not.toHaveBeenCalled();
   });
@@ -56,6 +58,7 @@ describe('enum values newer than this build', () => {
           ...reportFixture.body,
           risk: { ...reportFixture.body.risk, band: 'critical' },
           tier: 'new_tier',
+          tests: { ...reportFixture.body.tests, narrowedFrom: 'new_scope' },
           items: [{ ...first, kind: 'new_kind', source: 'NEW_SOURCE' }, ...rest],
         }),
       ),
@@ -68,5 +71,7 @@ describe('enum values newer than this build', () => {
     expect(meter).toHaveAttribute('aria-valuetext', expect.stringContaining('critical risk') as string);
     expect(meter.firstElementChild).toHaveClass('bg-muted-foreground');
     expect(screen.getByRole('button', { name: 'new_tier' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /^Tests/ }));
+    expect(await screen.findByText('Narrowed within new_scope affected set')).toBeInTheDocument();
   });
 });
