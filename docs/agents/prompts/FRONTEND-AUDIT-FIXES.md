@@ -41,12 +41,15 @@ skip it.
 
 ## 4. Do these first
 
-**CI · A graph test fails by chance on `main`**
-- `src/routes/graph.test.tsx:62` ("renders the canvas with every node…") waits 3000 ms. It took 2.1 s in the PR's
-  run, and failed on `main` and in a local run at just over 3 s. The other nine tests in the file pass quickly, so the first
-  one probably pays for lazy imports: the Cytoscape chunk, the route chunks, or both.
-- Measure which it is, then load that before the tests (for the graph: `loadGraphCanvas` in
-  `src/features/graph/preload.ts`), so that the wait covers only rendering. No retries and no skip.
+**CI · The first test of a route file times out by chance**
+- Seen so far, always as a 3000 ms `findBy…` timeout: `src/routes/graph.test.tsx:62` (on `main`, on PR 5 and in a local run)
+  and the first test in `src/routes/settings.test.tsx` (on PR 5). Any route test file can be next.
+- Cause: routes are split into chunks (`autoCodeSplitting`), so the first test in each file also waits while Vitest loads and
+  transforms the page's code. Measured locally with that code loaded in `beforeAll`: settings 1141 → 333 ms, graph
+  1574 → 548 ms. Cytoscape is not the cause, because `graph.test.tsx` mocks it.
+- Fix it once for all route tests, in `src/test/`: load the route's chunk and its parents' chunks before the tests
+  (`router.loadRouteChunk` works), with its own longer time limit. The 3000 ms waits then cover only rendering. No retries,
+  no skip, and no longer waits in the tests.
 
 **A2 · High · A failed logout looks like a logout**
 - `src/features/auth/hooks/useLogout.ts` clears the cache and goes to `/login` in `onSettled`, whatever happened. After a
@@ -166,7 +169,7 @@ If you need an API change, add a row to `docs/agents/api-requests.md` and carry 
      cloud sessions: `/opt/pw-browsers/chromium`) for this and the next two
    - `frontend/scripts/live-stack.sh`, then `pnpm --filter @ahal/web e2e:live`
    - `pnpm --filter @ahal/web e2e:perf`, because A19 changes the build
-   - `graph.test.tsx` 10 times in a row, for the CI fix
+   - The whole `test` suite 5 times in a row, for the CI fix. Compare the first test of each route file before and after
    - A live-mode production build contains no `mockServiceWorker.js` and no mock chunk
 5. **Look** at the changed screens in light and dark, at 375 px and 1280 px. axe must report no violations.
 6. **Review:** give an independent review subagent the diff and this prompt. Fix what it finds.
