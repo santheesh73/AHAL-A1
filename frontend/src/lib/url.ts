@@ -4,5 +4,9 @@
  */
 export function httpsUrl(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
-  return URL.canParse(url) && new URL(url).protocol === 'https:' ? url : undefined;
+  try {
+    return new URL(url).protocol === 'https:' ? url : undefined;
+  } catch {
+    return undefined; // not an absolute URL
+  }
 }

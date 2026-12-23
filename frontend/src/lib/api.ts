@@ -69,22 +69,38 @@ export const requestMiddleware: Middleware = {
 /** A request without an answer for this long ends as `network_error` with `timedOut`. */
 export const REQUEST_TIMEOUT_MS = 30_000;
 
-/** Aborts on the caller's signal, or with a TimeoutError. Covers reading the body too. */
-function withTimeout(signal: AbortSignal): AbortSignal {
-  const timeout = new AbortController();
-  // Not cleared: aborting a request that has finished does nothing.
-  setTimeout(
-    () => timeout.abort(new DOMException('No answer in time', 'TimeoutError')),
-    REQUEST_TIMEOUT_MS,
-  );
-  return AbortSignal.any([signal, timeout.signal]);
+/**
+ * `fetch` that gives up after REQUEST_TIMEOUT_MS with a TimeoutError; the caller's own abort stays an
+ * AbortError. It waits for the whole body, since a stalled body would fail outside of here, under a name
+ * that may differ by browser.
+ */
+async function fetchInTime(request: Request): Promise<Response> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort(request.signal.reason);
+  if (request.signal.aborted) cancel();
+  request.signal.addEventListener('abort', cancel);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  try {
+    // Looked up on every call, so MSW (browser or node) and test spies that patch fetch see it.
+    const response = await globalThis.fetch(request, { signal: controller.signal });
+    await response.clone().arrayBuffer();
+    return response;
+  } catch (cause) {
+    throw timedOut ? new DOMException('No answer in time', 'TimeoutError') : cause;
+  } finally {
+    clearTimeout(timer);
+    request.signal.removeEventListener('abort', cancel);
+  }
 }
 
 export const api = createClient<paths>({
   baseUrl: apiBaseUrl,
   credentials: 'include',
-  // Looked up on every call, so MSW (browser or node) and test spies that patch fetch see it.
-  fetch: (request: Request) => globalThis.fetch(request, { signal: withTimeout(request.signal) }),
+  fetch: fetchInTime,
 });
 api.use(requestMiddleware);
 

@@ -13,24 +13,22 @@ type Ref = Pick<Schemas['SymbolRef'], 'file' | 'line' | 'url'>;
 export function FileLink({ target, className }: { target: Ref; className?: string }) {
   const text = `${target.file}:${target.line}`;
   const href = httpsUrl(target.url);
-  const classes = cn(
-    'inline-block max-w-full truncate align-bottom font-mono text-xs [direction:rtl]',
-    href && 'hover:underline',
-    className,
-  );
+  if (!href) return <span className={cn('font-mono text-xs break-all', className)}>{text}</span>;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {href ? (
-          <a href={href} target="_blank" rel="noreferrer" className={classes}>
-            <bdi dir="ltr">{text}</bdi>
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        ) : (
-          <span className={classes}>
-            <bdi dir="ltr">{text}</bdi>
-          </span>
-        )}
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(
+            'inline-block max-w-full truncate align-bottom font-mono text-xs hover:underline [direction:rtl]',
+            className,
+          )}
+        >
+          <bdi dir="ltr">{text}</bdi>
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
       </TooltipTrigger>
       <TooltipContent className="font-mono text-xs">{text}</TooltipContent>
     </Tooltip>
