@@ -50,6 +50,15 @@ describe('S6 report page', () => {
     expect(screen.queryByText(/low risk/i)).not.toBeInTheDocument();
   });
 
+  it('Check run and PR comment are plain text unless the URL is https', async () => {
+    serve({ ...high.body, checkRunUrl: 'javascript:alert(1)', commentUrl: 'http://github.com/o/r' });
+    renderAt(`/predictions/${ID}`);
+    await frameReady();
+    expect(await screen.findByText('Check run')).toBeInTheDocument();
+    expect(screen.getByText('PR comment')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Check run|PR comment/ })).not.toBeInTheDocument();
+  });
+
   it('?tab= selects the tab on load and clicking a tab writes it', async () => {
     const router = renderAt(`/predictions/${ID}?tab=tests`);
     await frameReady();

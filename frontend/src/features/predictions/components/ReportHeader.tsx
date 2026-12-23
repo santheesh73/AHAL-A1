@@ -1,21 +1,11 @@
 import { Link } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { ShortSha } from '@/components/common/ShortSha';
 import { TierBadge } from '@/components/common/TierBadge';
 import { formatDurationMs } from '@/lib/format';
 import type { PredictionReportData } from '@/lib/types';
-
-function External({ href, children }: { href: string; children: string }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-      {children}
-      <ExternalLink aria-hidden="true" className="size-3.5" />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
-  );
-}
 
 /** S6 header: PR link (S5), repo, head SHA, time, tier, run time, Check run and PR comment links. */
 export function ReportHeader({ report, repoName }: { report: PredictionReportData; repoName?: string }) {
@@ -36,9 +26,9 @@ export function ReportHeader({ report, repoName }: { report: PredictionReportDat
       <TierBadge tier={report.tier} />
       <span className="text-muted-foreground text-xs">{formatDurationMs(report.durationMs)}</span>
       <span className="ml-auto flex flex-wrap gap-3 text-sm">
-        {report.checkRunUrl && <External href={report.checkRunUrl}>Check run</External>}
+        {report.checkRunUrl && <ExternalLink url={report.checkRunUrl}>Check run</ExternalLink>}
         {report.commentUrl ? (
-          <External href={report.commentUrl}>PR comment</External>
+          <ExternalLink url={report.commentUrl}>PR comment</ExternalLink>
         ) : (
           <span className="text-muted-foreground">No PR comment</span>
         )}

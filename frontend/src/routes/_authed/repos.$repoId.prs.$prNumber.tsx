@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
 import { z } from 'zod';
 
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { QueryView } from '@/components/common/QueryView';
 import { Badge } from '@/components/ui/badge';
 import { LatestAnalysisCard } from '@/features/prs/components/LatestAnalysisCard';
@@ -47,11 +47,7 @@ function PrDetailPage() {
                 <span>
                   into <code className="font-mono">{pullRequest.baseRef}</code>
                 </span>
-                <a href={pullRequest.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
-                  View on GitHub
-                  <ExternalLink aria-hidden="true" className="size-3.5" />
-                  <span className="sr-only">(opens in a new tab)</span>
-                </a>
+                <ExternalLink url={pullRequest.url}>View on GitHub</ExternalLink>
               </div>
             </div>
 

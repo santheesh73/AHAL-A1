@@ -65,6 +65,19 @@ describe('S5 PR detail', () => {
     for (const li of items.slice(1)) expect(within(li).getByText('uncalibrated')).toBeInTheDocument();
   });
 
+  it('the GitHub link is plain text unless the URL is https', async () => {
+    server.use(
+      http.get(url, () =>
+        HttpResponse.json({ ...detail.body, pullRequest: { ...detail.body.pullRequest, url: 'javascript:alert(1)' } }),
+      ),
+    );
+    renderPage();
+    const heading = await screen.findByRole('heading', { name: new RegExp(`#${detail.body.pullRequest.number}`) }, { timeout: 3000 });
+    const block = heading.parentElement as HTMLElement;
+    expect(within(block).getByText('View on GitHub')).toBeInTheDocument();
+    expect(within(block).queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('failed → "AHAL could not analyse this push" and no score', async () => {
     server.use(withAnalysis({ ...base, status: 'failed', score: null, band: null }));
     renderPage();

@@ -17,4 +17,10 @@ describe('FileLink', () => {
     expect(link.className).toContain('[direction:rtl]');
     expect(link).toHaveAccessibleName(/opens in a new tab/);
   });
+
+  it('is plain text when the URL is not https', () => {
+    renderWithProviders(<FileLink target={{ file: 'src/a.ts', line: 1, url: 'javascript:alert(1)' }} />);
+    expect(screen.getByText('src/a.ts:1')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
 });

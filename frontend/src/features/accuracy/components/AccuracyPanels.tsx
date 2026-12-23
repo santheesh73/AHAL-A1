@@ -1,8 +1,9 @@
-import { CircleAlert, CircleCheck, ExternalLink, LoaderCircle } from 'lucide-react';
+import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import { ChartWithTable } from '@/components/common/ChartWithTable';
 import { CopyButton } from '@/components/common/CopyButton';
+import { ExternalLink } from '@/components/common/ExternalLink';
 import { RelativeTime } from '@/components/common/RelativeTime';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -94,16 +95,11 @@ export function BacktestCard({ backtest }: { backtest: BacktestData }) {
         </dd>
       </dl>
       {backtest.reportUrl && (
-        <a
-          href={backtest.reportUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="text-primary mt-3 inline-flex items-center gap-1 text-sm underline underline-offset-4"
-        >
-          Full backtest report
-          <ExternalLink aria-hidden="true" className="size-3.5" />
-          <span className="sr-only">(opens in a new tab)</span>
-        </a>
+        <div className="mt-3 text-sm">
+          <ExternalLink url={backtest.reportUrl} className="text-primary underline underline-offset-4">
+            Full backtest report
+          </ExternalLink>
+        </div>
       )}
     </Panel>
   );
