@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
@@ -16,6 +16,7 @@ import type { PredictionReportData } from '@/lib/types';
 import { server } from '@/mocks/server';
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), info: vi.fn(), error: vi.fn() }) }));
+const { toast } = await import('sonner');
 
 const body = fixture.body;
 const ID = body.id;
@@ -47,6 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.clearAllMocks();
   qc.clear();
   bindQueryClient(null);
 });
@@ -141,7 +143,7 @@ describe('a refetch while a dismissal or undo is in flight', () => {
   });
   const load = async () => {
     const view = renderHook(
-      () => ({ report: usePrediction(ID), dismiss: useDismissItem(ID), undo: useUndoDismissal(ID) }),
+      () => ({ report: usePrediction(ID), dismiss: useDismissItem(ID), second: useDismissItem(ID), undo: useUndoDismissal(ID) }),
       { wrapper },
     );
     await waitFor(() => expect(view.result.current.report.data).toBeDefined());
@@ -218,6 +220,40 @@ describe('a refetch while a dismissal or undo is in flight', () => {
     it('is taken back too when the report cannot be loaded', async () => {
       await mark(() => server.use(http.get(url(`/predictions/${ID}`), () => new HttpResponse(null, { status: 500 }))));
       await waitFor(() => expect(shown()?.items[0]?.dismissed).toBeNull());
+    });
+
+    it('two items checked by the same failing refetch are both taken back, without claiming otherwise', async () => {
+      const other = body.items[1]!.id;
+      server.use(http.post(url(`/predictions/${ID}/items/:item/dismissals`), () => delay('infinite')));
+      const result = await load();
+      server.use(
+        http.get(url(`/predictions/${ID}`), async () => {
+          requests += 1;
+          await delay(3000);
+          return new HttpResponse(null, { status: 500 });
+        }),
+      );
+      act(() => result.current.dismiss.mutate({ itemId, reason: 'test_only' }));
+      await advance(1000);
+      act(() => result.current.second.mutate({ itemId: other, reason: 'other' }));
+      await waitFor(() => expect(shown()?.items[1]?.dismissed?.dismissalId).toBe('dis_pending'));
+      // The second check starts while the first is waiting, and replaces its request.
+      await advance(31_000);
+      expect(requests).toBe(3);
+      await advance(4000);
+      await waitFor(() => expect(qc.isFetching()).toBe(0));
+      await waitFor(() => expect(shown()?.items.slice(0, 2).map((i) => i.dismissed)).toEqual([null, null]));
+      expect(toast.info).not.toHaveBeenCalled();
+    });
+
+    it('is taken back when the browser is offline by then', async () => {
+      try {
+        await mark(() => onlineManager.setOnline(false));
+        await waitFor(() => expect(shown()?.items[0]?.dismissed).toBeNull());
+        expect(toast.info).not.toHaveBeenCalled();
+      } finally {
+        onlineManager.setOnline(true);
+      }
     });
 
     it('an undo that was stored all the same stays', async () => {

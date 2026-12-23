@@ -68,13 +68,19 @@ export function useUndoDismissal(predictionId: string) {
   const { mutate } = mutation;
   const undo = useCallback(
     (vars: UndoDismissalVars) => {
-      const known = queryClient.getMutationCache().find({
+      const running = queryClient.isMutating({
         mutationKey: dismissalKeys.undo(predictionId),
-        predicate: ({ state }) =>
-          (state.status === 'pending' || state.status === 'success') &&
-          (state.variables as UndoDismissalVars | undefined)?.dismissalId === vars.dismissalId,
+        predicate: (m) =>
+          (m.state.variables as UndoDismissalVars | undefined)?.dismissalId === vars.dismissalId,
       });
-      if (!known) mutate(vars);
+      if (running > 0) return;
+      // Undone already (the toast outlives the row's Undo), or replaced by a newer dismissal.
+      const shown = findItemDismissed(
+        queryClient.getQueryData<PredictionReport>(queryKeys.prediction(predictionId)),
+        vars.itemId,
+      );
+      if (shown !== undefined && shown?.dismissalId !== vars.dismissalId) return;
+      mutate(vars);
     },
     [queryClient, mutate, predictionId],
   );

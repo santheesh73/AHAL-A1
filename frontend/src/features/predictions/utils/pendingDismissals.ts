@@ -29,9 +29,16 @@ export async function showStoredReport(
   rollback: () => void,
 ): Promise<void> {
   const queryKey = queryKeys.prediction(predictionId);
-  // Replaces a refetch already on its way, which may be older than the write.
-  await client.refetchQueries({ queryKey });
-  if (client.getQueryState(queryKey)?.status === 'error') return rollback();
+  // Replaces a refetch already on its way, which may be older than the write; that one's caller then waits
+  // for this one. The query's status cannot tell how it ended: another item's rollback resets it.
+  const refetched = client.refetchQueries({ queryKey }, { throwOnError: true });
+  // Offline: it runs once the browser is back, and then shows what is stored.
+  if (client.getQueryState(queryKey)?.fetchStatus === 'paused') return rollback();
+  try {
+    await refetched;
+  } catch {
+    return rollback();
+  }
   invalidateMetricsOf(client, predictionId);
   toast.info('No answer in time. The report shows what is saved.');
 }

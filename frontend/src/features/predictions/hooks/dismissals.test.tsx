@@ -158,6 +158,29 @@ describe('useUndoDismissal', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('marked again under the same id, it can be undone again', async () => {
+    let deletes = 0;
+    server.use(
+      http.delete(`${apiBaseUrl}/dismissals/dis_1`, () => {
+        deletes += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { result } = renderHook(() => useUndoDismissal(predictionId), { wrapper });
+    act(() => result.current.mutate({ dismissalId: 'dis_1', itemId }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    qc.setQueryData<PredictionReportData>(queryKeys.prediction(predictionId), (r) =>
+      r && {
+        ...r,
+        items: r.items.map((i, n) => (n === 0 ? { ...i, dismissed: { dismissalId: 'dis_1', reason: 'other' } } : i)),
+      },
+    );
+    act(() => result.current.mutate({ dismissalId: 'dis_1', itemId }));
+    await waitFor(() => expect(deletes).toBe(2));
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    expect(dismissedOf()).toBeNull();
+  });
+
   it('on 410 restores the dismissal and toasts', async () => {
     server.use(http.delete(`${apiBaseUrl}/dismissals/dis_1`, () => problem(410, 'undo_window_expired')));
     const { result } = renderHook(() => useUndoDismissal(predictionId), { wrapper });
