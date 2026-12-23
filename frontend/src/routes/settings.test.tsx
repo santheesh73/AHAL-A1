@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import repoBody from '../../../shared/contracts/mocks/E06/default.json';
 import notEligible from '../../../shared/contracts/mocks/E14/not-eligible.json';
@@ -14,6 +14,7 @@ import { apiBaseUrl } from '@/lib/env';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const REPO = settings.body.repoId;
 const url = `${apiBaseUrl}/repos/${REPO}/settings`;
@@ -47,6 +48,8 @@ const form = () => screen.findByRole('form', { name: 'Repository settings' }, { 
 const save = () => screen.getByRole('button', { name: 'Save changes' });
 const threshold = () => screen.getByRole('spinbutton', { name: 'Comment threshold' });
 const setNumber = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
+
+beforeAll(() => loadRoutes('/_authed/repos/$repoId/settings'), LOAD_ROUTES_MS);
 
 describe('S9 settings', () => {
   it('shows the E15 values, the threshold preview and usage; Save waits for a change', async () => {

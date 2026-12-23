@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import me from '../../../shared/contracts/mocks/E04/default.json';
 import backfilling from '../../../shared/contracts/mocks/E05/backfilling.json';
@@ -12,6 +12,7 @@ import { POLL } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 function renderAt(path: string) {
   const router = createAppRouter(testQueryClient(), createMemoryHistory({ initialEntries: [path] }));
@@ -29,6 +30,8 @@ const twoInstallations = () =>
       ],
     }),
   );
+
+beforeAll(() => loadRoutes('/_authed/repos/'), LOAD_ROUTES_MS);
 
 describe('S2 repo list', () => {
   it('rows link to the repo and keep API order', async () => {

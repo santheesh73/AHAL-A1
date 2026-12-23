@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import accuracy from '../../../shared/contracts/mocks/E14/default.json';
 import noBacktest from '../../../shared/contracts/mocks/E14/no-backtest.json';
@@ -14,6 +14,7 @@ import { POLL } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const REPO = accuracy.body.repoId;
 const url = `${apiBaseUrl}/repos/${REPO}/accuracy`;
@@ -37,6 +38,8 @@ const rows = (table: HTMLElement) =>
     .getAllByRole('row')
     .slice(1)
     .map((r) => [...r.querySelectorAll('th, td')].map((c) => c.textContent));
+
+beforeAll(() => loadRoutes('/_authed/repos/$repoId/accuracy'), LOAD_ROUTES_MS);
 
 describe('S8 accuracy', () => {
   it('shows the backtest card with the fingerprint, report link and test selection', async () => {

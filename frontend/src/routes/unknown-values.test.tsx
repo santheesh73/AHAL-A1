@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import prFixture from '../../../shared/contracts/mocks/E09/default.json';
 import reportFixture from '../../../shared/contracts/mocks/E10/high.json';
@@ -10,6 +10,7 @@ import { apiBaseUrl } from '@/lib/env';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 /** New enum values are non-breaking (Contract.md §1): the page shows them as they are. */
 const REPO = 'repo_01JD8Y6Q3W';
@@ -19,6 +20,15 @@ function renderRoute(path: string) {
   const router = createAppRouter(testQueryClient(), createMemoryHistory({ initialEntries: [path] }));
   render(<RouterProvider router={router} />);
 }
+
+beforeAll(
+  () =>
+    loadRoutes(
+      '/_authed/repos/$repoId/prs/$prNumber',
+      '/_authed/predictions/$predictionId',
+    ),
+  LOAD_ROUTES_MS,
+);
 
 describe('enum values newer than this build', () => {
   it('an unknown analysis status does not crash the PR page', async () => {

@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import accuracy from '../../../shared/contracts/mocks/E14/default.json';
 
@@ -10,6 +10,9 @@ import { apiBaseUrl } from '@/lib/env';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
+
+beforeAll(() => loadRoutes('/_authed/repos/$repoId/'), LOAD_ROUTES_MS);
 
 describe('S3 window selector', () => {
   it('refetches only E07 and writes ?window=', async () => {

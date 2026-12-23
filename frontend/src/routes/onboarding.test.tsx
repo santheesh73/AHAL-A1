@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import repoDefault from '../../../shared/contracts/mocks/E06/default.json';
 import noBacktest from '../../../shared/contracts/mocks/E14/no-backtest.json';
@@ -13,6 +13,7 @@ import { apiBaseUrl } from '@/lib/env';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const REPO = 'repo_01JD8Y6Q3W';
 
@@ -32,6 +33,8 @@ const noBacktestYet = () =>
 const card = () => screen.findByRole('region', { name: 'Get started' }, { timeout: 3000 });
 
 afterEach(() => vi.restoreAllMocks());
+
+beforeAll(() => loadRoutes('/_authed/repos/$repoId/'), LOAD_ROUTES_MS);
 
 describe('S3 Get started (F6)', () => {
   it('is hidden when every step is done (default mocks)', async () => {

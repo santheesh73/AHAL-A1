@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import meFixture from '../../../shared/contracts/mocks/E04/default.json';
 import reportFixture from '../../../shared/contracts/mocks/E10/high.json';
@@ -14,6 +14,7 @@ import { queryKeys } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const REPO = 'repo_01JD8Y6Q3W';
 const PRED = reportFixture.body.id;
@@ -43,6 +44,17 @@ function renderRoute(path: string) {
 afterEach(() => {
   toast.dismiss();
 });
+
+beforeAll(
+  () =>
+    loadRoutes(
+      '/login',
+      '/_authed/repos/',
+      '/_authed/repos/$repoId/settings',
+      '/_authed/predictions/$predictionId',
+    ),
+  LOAD_ROUTES_MS,
+);
 
 describe('log out (E03)', () => {
   const logOut = async () => {

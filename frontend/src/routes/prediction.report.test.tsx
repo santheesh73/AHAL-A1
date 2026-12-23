@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import repoBody from '../../../shared/contracts/mocks/E06/default.json';
 import high from '../../../shared/contracts/mocks/E10/high.json';
@@ -13,6 +13,7 @@ import { apiBaseUrl } from '@/lib/env';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const ID = high.body.id;
 
@@ -25,6 +26,8 @@ function renderAt(path: string) {
   return router;
 }
 const serve = (body: object) => server.use(http.get(`${apiBaseUrl}/predictions/${ID}`, () => HttpResponse.json(body)));
+
+beforeAll(() => loadRoutes('/_authed/predictions/$predictionId'), LOAD_ROUTES_MS);
 
 describe('S6 report page', () => {
   it('tab labels carry counts, and Unresolved shows 0', async () => {

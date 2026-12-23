@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { apiBaseUrl } from '@/lib/env';
 import { createAppRouter } from '@/lib/router';
@@ -9,6 +9,7 @@ import { mockEndpointById } from '@/mocks/registry';
 import { server } from '@/mocks/server';
 import { setMockState } from '@/mocks/state';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 // Cytoscape needs a real canvas; the graph tab's container is covered in e2e.
 vi.mock('@/features/graph/components/GraphCanvas', () => ({
@@ -86,6 +87,21 @@ function renderRoute(path: string) {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+beforeAll(
+  () =>
+    loadRoutes(
+      '/login',
+      '/_authed/repos/',
+      '/_authed/repos/$repoId/',
+      '/_authed/repos/$repoId/accuracy',
+      '/_authed/repos/$repoId/settings',
+      '/_authed/repos/$repoId/prs/',
+      '/_authed/repos/$repoId/prs/$prNumber',
+      '/_authed/predictions/$predictionId',
+    ),
+  LOAD_ROUTES_MS,
+);
 
 describe('route smoke tests (every route × every mock state of its endpoints)', () => {
   it.each(cases)('$path with $id:$state', async ({ path, id, state, heading }) => {

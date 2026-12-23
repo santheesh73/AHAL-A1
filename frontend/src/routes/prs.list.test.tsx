@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import defaults from '../../../shared/contracts/mocks/E08/default.json';
 import mixed from '../../../shared/contracts/mocks/E08/mixed-status.json';
@@ -12,6 +12,7 @@ import { POLL } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const REPO = 'repo_01JD8Y6Q3W';
 
@@ -23,6 +24,8 @@ function renderAt(path: string) {
   render(<RouterProvider router={router} />);
   return router;
 }
+
+beforeAll(() => loadRoutes('/_authed/repos/$repoId/prs/'), LOAD_ROUTES_MS);
 
 describe('S4 PR list', () => {
   it('rows are real links to the PR in API order', async () => {

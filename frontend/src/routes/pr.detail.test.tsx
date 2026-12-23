@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import detail from '../../../shared/contracts/mocks/E09/default.json';
 
@@ -10,6 +10,7 @@ import { POLL } from '@/lib/query';
 import { createAppRouter } from '@/lib/router';
 import { server } from '@/mocks/server';
 import { testQueryClient } from '@/test/render';
+import { LOAD_ROUTES_MS, loadRoutes } from '@/test/routes';
 
 const REPO = 'repo_01JD8Y6Q3W';
 const PR = detail.body.pullRequest.number;
@@ -28,6 +29,8 @@ const withAnalysis = (latestAnalysis: unknown) =>
     HttpResponse.json({ ...detail.body, pullRequest: { ...detail.body.pullRequest, latestAnalysis } }),
   );
 const base = detail.body.pullRequest.latestAnalysis;
+
+beforeAll(() => loadRoutes('/_authed/repos/$repoId/prs/$prNumber'), LOAD_ROUTES_MS);
 
 describe('S5 PR detail', () => {
   it('shows the result, counts, Open report and the history newest first', async () => {
