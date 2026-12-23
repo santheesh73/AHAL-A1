@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 type Node = Schemas['GraphResponse']['nodes'][number];
 
 /**
- * S7 node details. Item nodes (`item_…`) also show their evidence from the report and Mark as wrong
+ * S7 node details. A node that is one of the report's items also shows its evidence and Mark as wrong
  * / Undo (ItemDismissal).
  */
 export function NodeDetails({
@@ -32,8 +32,7 @@ export function NodeDetails({
   className?: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const isItem = node.id.startsWith('item_');
-  const item = isItem ? report.items.find((i) => i.id === node.id) : undefined;
+  const item = report.items.find((i) => i.id === node.id);
 
   useEffect(() => {
     if (focusOnOpen) heading.current?.focus();
@@ -77,7 +76,7 @@ export function NodeDetails({
           <ItemDismissal predictionId={report.id ?? ''} item={item} />
         </div>
       )}
-      {isItem && !item && (
+      {!item && !node.isChanged && (
         <p className="text-muted-foreground text-xs">
           Evidence is shown for the report&apos;s top {report.items.length} items; this one is not among them.
         </p>
