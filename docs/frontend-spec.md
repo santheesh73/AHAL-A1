@@ -1,7 +1,7 @@
 # AHAL AI — Frontend Specification (v1)
 
 > **Status:** Draft v1.0 · 2026-11-29
-> **Audience:** Claude Code frontend sessions (and any frontend developer) working in `frontend/`. Originally written for Antigravity; see ADR 0021.
+> **Audience:** Claude Code frontend sessions (and any frontend developer) working in `frontend/`. Originally written for Antigravity; see ADR 0023.
 > **Location in repo:** `docs/frontend-spec.md`
 > **Read with:** `shared/contracts/Contract.md` (API, field names, errors) · `docs/prd.md` Section 6 (UX; the PRD is committed as `docs/AHAL-AI-PRD-v1.0.pdf`) · `frontend/CLAUDE.md` = `frontend/AGENTS.md` (working rules).
 > **Scope:** Stage 1 (Predict) dashboard. Everything here is buildable on mocks before the backend exists.

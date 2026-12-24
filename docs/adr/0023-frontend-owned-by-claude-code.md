@@ -1,6 +1,7 @@
-# ADR 0021 — Claude Code frontend sessions own `frontend/`
+# ADR 0023 — Claude Code frontend sessions own `frontend/`
 
-- Status: accepted (2026-12-19)
+- Status: accepted (2026-12-19) · renumbered from 0021 on 2026-12-24, because
+  [ADR 0021](0021-github-actions-oidc.md) had the same number
 - Deciders: the owner
 - Amends: [ADR 0007](0007-owner-split-layout.md)
 
