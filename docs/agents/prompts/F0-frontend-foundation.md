@@ -3,7 +3,7 @@
 > Location in repo: `docs/agents/prompts/F0-frontend-foundation.md`
 > **Run only after Claude Code's B0 is merged into `main`.** B0 creates `shared/contracts` (schemas, generated types, mocks), `tooling/` and the root workspace that this prompt builds on.
 > Kick off in Antigravity with: **"Read docs/agents/prompts/F0-frontend-foundation.md and execute it. Plan first and wait for my approval."**
-> **Claude Code:** the frontend is now built by Claude Code frontend sessions (ADR 0021). Run this prompt through `docs/agents/prompts/FRONTEND-KICKOFF-CC.md` §6 F0, which says how to adapt it.
+> **Claude Code:** the frontend is now built by Claude Code frontend sessions (ADR 0023). Run this prompt through `docs/agents/prompts/FRONTEND-KICKOFF-CC.md` §6 F0, which says how to adapt it.
 
 ---
 
